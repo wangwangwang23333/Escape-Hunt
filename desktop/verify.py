@@ -16,13 +16,13 @@ TEXT = {'.cjs', '.js', '.mjs', '.html', '.css', '.svg', '.txt'}
 
 def game_files():
     names = {'server.cjs', 'desktop/boot.cjs', 'vendor/qrcode.js', 'vendor/LICENSE.txt',
-             'public/index.html', 'public/app.js', 'public/tutorial.html', 'public/manual.txt'}
+             'public/index.html', 'public/app.js', 'public/screen-music.js', 'public/audio/night-lift.mp3', 'public/tutorial.html', 'public/manual.txt'}
     names.update(p.relative_to(ROOT).as_posix() for p in (ROOT / 'server').glob('*.cjs'))
     for file in (ROOT / 'public').rglob('*'):
-        if not file.is_file() or file.name == '.DS_Store':
+        if not file.is_file() or file.name in {'.DS_Store', 'night-lift-live.wav'}:
             continue
         name = file.relative_to(ROOT)
-        if (file.is_symlink() or file.suffix not in TEXT | {'.png', '.wav', '.webp', '.woff2'}
+        if (file.is_symlink() or file.suffix not in TEXT | {'.png', '.wav', '.mp3', '.webp', '.woff2'}
                 or any(part.startswith('.') or part in {'data', 'floor-saves', 'port.txt'}
                        for part in name.parts)):
             raise ValueError(f'请检查公开资源目录中的文件 {name}')

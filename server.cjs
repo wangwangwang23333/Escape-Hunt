@@ -32,7 +32,7 @@ function qrImage(link) {
 const types = {
   '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8',
   '.js':'text/javascript; charset=utf-8', '.mjs':'text/javascript; charset=utf-8',
-  '.wav':'audio/wav', '.json':'application/json; charset=utf-8', '.txt':'text/plain; charset=utf-8',
+  '.wav':'audio/wav', '.mp3':'audio/mpeg', '.json':'application/json; charset=utf-8', '.txt':'text/plain; charset=utf-8',
   '.svg':'image/svg+xml', '.png':'image/png', '.jpg':'image/jpeg', '.jpeg':'image/jpeg',
   '.ico':'image/x-icon', '.webp':'image/webp', '.avif':'image/avif', '.gif':'image/gif',
   '.woff2':'font/woff2', '.woff':'font/woff', '.otf':'font/otf', '.ttf':'font/ttf'
@@ -103,7 +103,7 @@ function createServer(env = {}) {
         const local = origins.slice(0, 2).includes(current);
         const base = override || (local && ips.length ? origins[2] : current);
         return send(200, {
-          app:'floor-desk', rules:2, build:'home-6', persistent: !!storage,
+          app:'floor-desk', rules:2, build:'home-7', persistent: !!storage,
           base, lan: !origins.slice(0, 2).includes(base), serverTime: Date.now()
         });
       }

@@ -49,8 +49,8 @@ def game(dest):
     files = ['server.cjs', 'vendor/LICENSE.txt', 'vendor/qrcode.js', 'desktop/boot.cjs']
     files.extend(p.relative_to(SOURCE) for p in (SOURCE / 'server').glob('*.cjs'))
     public = SOURCE / 'public'
-    allowed = {'.css','.html','.js','.mjs','.png','.svg','.txt','.wav','.webp','.woff2'}
-    files.extend(p.relative_to(SOURCE) for p in public.rglob('*') if p.suffix in allowed)
+    allowed = {'.css','.html','.js','.mjs','.png','.svg','.txt','.wav','.mp3','.webp','.woff2'}
+    files.extend(p.relative_to(SOURCE) for p in public.rglob('*') if p.suffix in allowed and p.name != 'night-lift-live.wav')
     for name in files:
         src = SOURCE / name
         if src.is_symlink() or not src.is_file() or src.resolve() != src:

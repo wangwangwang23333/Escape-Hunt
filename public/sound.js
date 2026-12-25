@@ -14,7 +14,7 @@ function unlock(){
  context.resume().then(()=>{permission=context.state==='running';paint()}).catch(()=>{});
 }
 export function wireSound(){
- document.addEventListener('click',e=>{if(!e.target.closest('[data-act=sound]'))unlock()},{capture:true});
+ document.addEventListener('click',e=>{if(!e.target.closest('[data-act=sound],.screen-music'))unlock()},{capture:true});
 }
 export function toggle(){
  if(!enabled){enabled=true;unlock()}

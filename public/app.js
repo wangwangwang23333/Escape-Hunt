@@ -21,6 +21,7 @@ const [path='',code='']=location.pathname.split('/').slice(1);
 const host=path==='host', phone=path==='join', root=$('#root'), modal=$('#modal');
 const pathKey=(device,id)=>'floor:'+device+':'+id;
 const key=pathKey(path,code), api='/api/rooms/'+code;
+let music;
 let token=host||phone?localStorage.getItem(key)||'':'';
 let state,cfg,skew=0,busy=false,toastId,sequence=0,stream,retry,order,confirmPos;
 let editVersion, noteTimer, noteQueue=Promise.resolve(), lastCommand=0;
@@ -165,6 +166,7 @@ function render(html){
   const scroll=pending?.querySelector?.('.am-scroll');
   const offset=scroll&&[scroll.scrollLeft,scroll.scrollTop];
   root.innerHTML=view.header(state,host,phone)+html;
+  if(music&&state)root.querySelector('[data-act=toggleCheers]')?.before(music.panel);
   const move=phone&&root.querySelector('#move');
   if(move){
     const owner=JSON.stringify([state.code,state.me,state.round,state.current,state.sheet.job]);
@@ -192,6 +194,7 @@ function entry(){
   if(code)rec.inspect(code,$('.launch')).catch(e=>notify(e.message));
 }
 function fail(msg){
+  music?.close();
   state=null;closePrivate();
   render('<main class="phone"><section class="box launch"><h2>'+esc(msg)+'</h2><p>检查房间号和网络，或重新开房。</p>'+btn('reload','重新连接','primary')+(phone?btn('changeRoom','换个房间','text'):'<a class="text" href="/">回到首页</a>')+'</section></main>');
 }
@@ -267,6 +270,7 @@ function paint(s){
   if(phone||host||path==='screen')showRoll(s,old);
   if(!phone)ui.showCheers();
   if(host){sound.cue(s,old);scheduleBot(s)}
+  music?.update(s,old);
   if(changed&&phone)window.scrollTo(0,0);
   if(review&&modal.open&&modal.dataset.kind==='review')rec.review();
   document.title=code+' · '+stages[s.phase]+' · 客厅主持台';
@@ -297,6 +301,7 @@ function tick(){
   }
   const left=Math.max(0,Math.ceil((paused?s.remaining:s.deadline-now())/1000));
   if(host)sound.timeout(s,left);
+  music?.timer(s,left);
   const hint=$('[data-hint]');
   const info=paused?'已暂停':!left?'时间到':'';
   const reading=time(left);
@@ -841,6 +846,10 @@ async function boot(){
   if(phone){initCards();initRitual();initNotebook();ui.wireSwipe(swipeBy)}
   await play.loadBook();
   cfg=await request('/api/config');skew=cfg.serverTime-Date.now();
+  if(code&&(path==='screen'||(host&&token))){
+    try { music=(await import('./screen-music.js')).screenMusic(notify,cfg.build,code); }
+    catch { notify('音乐控件未加载，可刷新页面重试。'); }
+  }
   if(!path){
     const last=localStorage.floorLast;
     let recent='';

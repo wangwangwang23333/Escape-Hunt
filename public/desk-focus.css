@@ -199,3 +199,28 @@
   .df-lobby .hero{min-height:0}
   .board-view .lb-clock h2{font-size:18px}
 }
+
+/* Keep host and projector music controls clear of the board and QR. */
+.screen-music{display:flex;align-items:center;gap:9px}
+.screen-music button[aria-pressed=true]{color:var(--cyan)}
+.screen-music svg{width:1.34em;height:1.34em;fill:currentColor;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round}
+.screen-music path{fill:none}
+.screen-music [aria-busy=true] svg{opacity:.5}
+#music-volume{padding:0;border:0;background:transparent;margin:0;width:clamp(76px,7vw,124px);height:38px;cursor:pointer;accent-color:var(--cyan)}
+#music-volume[hidden]{display:none}
+@media(max-width:950px){
+  .screen-music{gap:4px}
+  .screen-music button span{display:none}
+  .screen-music button{min-width:34px}
+}
+
+@media(min-width:951px) and (max-width:1440px){
+  .desk-tools:has(.sound) .screen-music{gap:5px}
+  .desk-tools:has(.sound) #music-volume{width:74px}
+  .desk-tools:has(.sound) .df-group{gap:8px}
+}
+@media(min-width:951px) and (max-width:1110px){
+  .desk-tools:has(.sound) .brand span{display:none}
+  .desk-tools:has(.sound) :is(nav,.df-group){gap:6px}
+  .desk-tools:has(.sound) .screen-music svg{display:none}
+}
