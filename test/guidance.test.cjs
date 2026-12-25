@@ -211,30 +211,37 @@ test('手机入座、行动页、三栏说明和本地手册没有外链，速�
   assert.match(guide(2,true),/回座码.*撤销.*重做/);
 });
 
-test('14 个职业各有三条可选建议，只在本人的开局和手机说明书里出现',()=>{
+test('14 个职业发牌时先展示手册完整技能，可直接选出生地，三条建议折叠且只给本人',()=>{
   const {advice}=require('../public/role-advice.js');
   const {roleCard,openingTips}=require('../public/handbook.js');
   const before={code:'1234',me:'p1',phase:'lobby'};
   assert.deepEqual(Object.keys(advice).sort(),jobs.map(([j])=>j).sort());
-  for(const [job] of jobs){
+  for(const [job,description] of jobs){
+    const open=(s,prior)=>openingTips(s,prior,play.row(s.sheet.job)[2]);
     const seat={...before,players:[{id:'p1',seat:3}],phase:'talk',round:1,guided:true,
       sheet:{job,seat:3,ready:false},checks:{openingPending:true}};
     const snapshot=JSON.stringify(seat);
-    const tips=openingTips(seat,before),book=guide(0,true,seat);
+    const tips=open(seat,before),book=guide(0,true,seat);
     assert.match(tips,/class="tips-list"/);
     assert.equal((tips.match(/<dd>/g)||[]).length,3);
-    assert.match(tips,/data-act="close"/);
-    assert.doesNotMatch(tips,/data-sheet|data-act="(?:build|skill|move)"|<form|href=/);
+    const {skills}=require('../public/skill-card.js');
+    assert.ok(tips.split('<details')[0].includes(skills[job].effect),job);
+    assert.ok(tips.includes('<p>'+description+'</p>'),job);
+    assert.ok(tips.indexOf('完整技能')<tips.indexOf('玩法建议'),job);
+    assert.match(tips,/<details class="role-tips"><summary>.*玩法建议.*<\/details>.*data-act="build".*选出生地与加点/);
+    assert.doesNotMatch(tips,/知道了|data-sheet|data-act="(?:skill|move)"|<form|href=/);
+    assert.equal(openingTips(seat,before,''),'');
+    assert.equal(openingTips({...seat,me:'host'},before,description),'');
     assert.ok(book.includes(job+' · 玩法建议'));
     for(const key of ['start','turn','watch']){
       const text=advice[job][key];
       assert.ok(text&&tips.includes(text)&&book.includes(text));
       assert.ok(!guide(0,false,seat).includes(text));
     }
-    assert.equal(openingTips(seat,seat),'');
-    assert.equal(openingTips(seat,null),'');
-    assert.equal(openingTips({...seat,phase:'turn'},before),'');
-    assert.equal(openingTips({...seat,sheet:{...seat.sheet,ready:true}},before),'');
+    assert.equal(open(seat,seat),'');
+    assert.equal(open(seat,null),'');
+    assert.equal(open({...seat,phase:'turn'},before),'');
+    assert.equal(open({...seat,sheet:{...seat.sheet,ready:true}},before),'');
     assert.equal(roleCard({...seat,guided:false}),'');
     assert.equal(roleCard({...seat,me:'p2'}),'');
     assert.ok(roleCard({...seat,sheet:{...seat.sheet,shadow:true}}).includes('职业技能暂时停用'));
@@ -245,4 +252,52 @@ test('14 个职业各有三条可选建议，只在本人的开局和手机说�
     }
     assert.equal(JSON.stringify(seat),snapshot);
   }
+});
+
+test('技能卡、快捷操作与剩余次数一致，已选目标、失败结果和双技能消耗只出现在本人界面',()=>{
+  const {skills,skillReceipt}=require('../public/skill-card.js');
+  assert.deepEqual(Object.keys(skills).sort(),jobs.map(([j])=>j).sort());
+  for(const [job,text] of jobs){
+    const s=player(job,['药片','果汁']);
+    assert.ok(pane(s).includes(skills[job].effect));
+    assert.ok(pane(s).includes('<p>'+text+'</p>'));
+    if(!skills[job].action)assert.doesNotMatch(play.dashboard(s),/class="skill-action"/);
+  }
+  const s=player('催眠师');
+  assert.match(play.dashboard(s),/class="skill-action"/);
+  s.sheet.used.hypnosis=2;
+  Object.assign(s.sheet.plan,{hypnosis:true,skillResults:{hypnosis:'超过 5 步，催眠失败'}});
+  assert.match(pane(s),/剩 2 次.*超过 5 步，催眠失败/);
+  assert.equal(skillReceipt(s.sheet,'hypnosis'),'超过 5 步，催眠失败 · 剩 2 次');
+  assert.doesNotMatch(play.dashboard(s),/class="skill-action"/);
+  assert.doesNotMatch(pane(s),/<form/);
+  const h=player('黑客');
+  assert.match(pane(h,'skill','B101'),/返回技能.*控制室/);
+  h.sheet.used.remote=1;
+  assert.doesNotMatch(pane(h,'skill','B101'),/返回技能|name="mode" value="B101"/);
+  assert.match(pane(h),/秘密关闭/);
+  h.sheet.used.block=1;
+  h.sheet.plan.skillResults={block:'本轮已关闭 B105',remote:'三项属性各 +1'};
+  assert.match(pane(h),/本轮已关闭 B105.*三项属性各 \+1/);
+  assert.doesNotMatch(pane(h),/<form|data-act="skill"/);
+  assert.doesNotMatch(play.dashboard(h),/class="skill-action"/);
+});
+
+test('技能可直接进入唯一可用的调节、加票与结算果汁选择，消耗限制依旧由服务端校验',()=>{
+  const chem=player('化学家');
+  chem.sheet.gas=[];
+  assert.match(pane(chem),/name="room" value="plus".*新毒区伤害 \+2/);
+  assert.doesNotMatch(pane(chem),/<select/);
+  const hacker=player('黑客');
+  hacker.sheet.gas=[];
+  assert.match(pane(hacker,'skill','B101'),/name="room" value="votes"/);
+  hacker.sheet.plan.bonusVotes=true;
+  assert.doesNotMatch(pane(hacker,'skill','B101'),/<form/);
+  const s=player('饮品师',['果汁','果汁']);
+  s.sheet.plan.juice=[{to:1},{to:2}];
+  assert.match(pane(s),/查看安排 · 2 \/ 2 瓶/);
+  s.phase='items';s.checks.items={required:[1],confirmed:[]};
+  assert.match(pane(s),/data-act="stageDrinks"/);
+  s.sheet.shadow=true;
+  assert.doesNotMatch(pane(s),/data-act="stageDrinks"/);
 });

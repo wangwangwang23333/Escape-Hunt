@@ -1,4 +1,5 @@
 import {btn,esc,ext,icon} from './shared.js';
+import {skillCard} from './skill-card.js';
 import {advice} from './role-advice.js';
 
 // Both the on-screen guide and the uploaded rulebook use the same table markup.
@@ -28,13 +29,15 @@ export function roleCard(s,popup=false){
   if(shadow)rows.unshift(['暗影','职业技能暂时停用。可直接跨层，试着去有人补给的房间吸取生命。']);
   const lines='<dl class="tips-list">'+rows.map(([label,text])=>
     '<div><dt>'+label+'</dt><dd>'+esc(text)+'</dd></div>').join('')+'</dl>';
-  return popup?lines+btn('close','知道了','primary tips-ok'):
-    '<details class="role-tips"><summary>'+icon('skill')+'<strong>'+esc(job)+' · 玩法建议</strong>'+icon('down')+'</summary>'+lines+'</details>';
+  return '<details class="role-tips"><summary>'+icon('skill')+'<strong>'+(popup?'':esc(job)+' · ')+'玩法建议</strong>'+icon('down')+'</summary>'+lines+'</details>';
 }
-export function openingTips(s,prior) {
+export function openingTips(s,prior,description) {
   if(prior?.phase!=='lobby'||prior.me!==s.me||prior.code!==s.code||
-     s.phase!=='talk'||s.round!==1||!s.checks?.openingPending||s.sheet?.ready)return '';
-  return roleCard(s,true);
+     s.phase!=='talk'||s.round!==1||!s.checks?.openingPending||s.sheet?.ready||!description)return '';
+  const tips=roleCard(s,true);
+  if(!tips)return '';
+  return skillCard(s.sheet.job,description,{opening:true})+tips+
+    btn('build','选出生地与加点','primary tips-ok','map');
 }
 export function guide(tab=0,phone=false,s=null){
   const tabs='<div class="tabs">'+['现场使用','规则速查','回座与存档'].map((v,i)=>
@@ -63,7 +66,7 @@ export function guide(tab=0,phone=false,s=null){
     ext('questions','待确认清单','list')+ext('video','节目规则讲解','play')+'</details>');
   return tabs+(phone?roleCard(s):'')+all+links()+section('开局与行动',['阶段','操作'],[
     ['入座','手机连同一 Wi-Fi 扫码。电脑也可以点「在本机打开玩家页」。房主设置 1～9 人，一名真人入座后可添加人机。保持房主页打开。'],
-    ['开局准备','默认 10 分钟。看职业技能，分配 10 点基因，点地图上的红色房间并确认。房主结算出生战斗，再抽第 1 轮顺位卡。'],
+    ['开局准备','默认 10 分钟。看技能，选红色出生房，分配 10 点基因。房主结算出生战斗后抽第 1 轮顺位卡。'],
     ['抽取顺位','每轮点一张牌背，翻开后锁定。人机最后抽，房主可替离线玩家代抽。全部抽完后开始讨论。'],
     ['自由讨论','默认 3 分钟。查看顺位和公开信息，完成交易并处理超重。收到交易请求可接受或拒绝，双方仅在接受后交换。人机约 3 秒后回复，只接受让自己提前的顺位。正式局有 9 人、6 轮。'],
     ['依次行动','默认每人 60 秒。在行动页点绿色房间或地图下方的房号，每点一次走一步。点错可退一步，核对整条路线后再确认。私家侦探想跟踪时，在移动前点「改用跟踪」。再用房间功能、抽卡、投票，点「我已完成」。暗影不投票。'],
@@ -72,7 +75,7 @@ export function guide(tab=0,phone=false,s=null){
     ['装备','绳索在选路时自动生效。循环回收装置在移动后使用，每轮一次。回收会超重时无法拾取。'],
     ['抽卡','到达有物资的房间后打开背包。点选牌背，再点可取消。翻牌后结果保存，超重时先处理背包。']
   ])+section('八步结算',['步骤','处理方式'],[
-    ['1～5','全员完成后先核对结算顺序。房主点「开始结算」并确认，先播放房间效果、战斗、暗影、火箭筒和毒气。房主点「开始上交水粮」或「开始确认道具」后才开放手机操作和计时。'],
+    ['1～5','手术结果只通知当事人。大屏从战斗播起，再播暗影、火箭筒和毒气。点战斗或毒气地图放大，手机上的「我」标出结算时的位置。'],
     ['6 · 水粮','第 2 轮起自动勾选背包里的一水一粮。确认后上交，手动取消可保留。每缺一项扣 1 生命。房主可按背包为未确认者代交。'],
     ['7 · 道具','核对本轮生命值和道具预选。每片药恢复 2 点，临时降到 0 仍能用药。肾上腺素下轮生效。没有要用的道具也请确认。'],
     ['7 · 果汁','使用者逐瓶投骰，投屏展示点数与效果。人机由房主代投，每瓶公示后由房主继续。'],
@@ -80,7 +83,7 @@ export function guide(tab=0,phone=false,s=null){
     ['结算回放','每段确认后续播剩余步骤，终局逐名揭晓，再按公开记录颁发荣誉。并列者共享荣誉，不额外加分。可暂停、回看或重播。播放不会推进对局或重复扣血。']
   ])+section('手机常用功能',['入口','功能'],[
     ['地图','绿点只在自己的手机上标记当前位置。点房间查看功能、抽卡上限、初始物资和通路。可用道具名查找房间。左右滑动或点底栏切换页面。放大地图后可拖动查看。'],
-    ['技能','点头像选人。房间较多时，点「选择房间」按楼层筛选，或搜索房号、房名。'],
+    ['技能','点头像选人，按楼层或房号选房。点「完整技能」查原文。用过的技能可在这里核对本轮结果。'],
     ['轮到我','轮到你时，支持振动的手机会在页面打开时短振一次。地图和笔记上方也有返回行动的提示。'],
     ['地图复盘','整局结束后在最终排名点「地图复盘」。选轮次和座号查看路线与操作。点同一房间可轮换玩家，也可直接点下方座号。'],
     ['公示','查看顺位、生命、毒气和结算。大屏按公示血量排列，暗影列在存活者之后。看「顺位」确认行动先后。排名不影响结算。'],

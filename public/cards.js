@@ -95,7 +95,7 @@ export function deck(s) {
     back(i)+'<span class="fd-check" aria-hidden="true"></span></label>').join('');
   return '<form id="take" data-sheet class="fd-deal" data-fd-max="'+max+'">'+
     '<div class="fd-heading"><strong>'+where(location)+'</strong><output aria-live="polite">已选 0 / '+max+'</output></div>'+
-    '<div class="fd-caption" data-fd-tip>本轮只能抽一次</div>'+
+    '<div class="fd-caption" data-fd-tip>每轮限抽 1 次</div>'+
     '<div class="fd-hand" style="--fd-cols:'+(count===5||count===6?3:Math.min(count,4))+'">'+labels+'</div>'+
     '<div class="fd-action"><button type="button" data-fd-clear disabled>清空</button>'+
     '<button type="submit" class="primary" disabled>确认抽取</button></div></form>';
@@ -144,7 +144,7 @@ function update(form,changed) {
   }
   for (const input of inputs) input.disabled=!input.checked && count>=limit;
   form.querySelector('output').textContent='已选 '+count+' / '+limit;
-  form.querySelector('[data-fd-tip]').textContent=count===limit?'本轮只能抽一次，再点选中的牌可取消':'本轮只能抽一次';
+  form.querySelector('[data-fd-tip]').textContent=count===limit?'每轮限抽 1 次 · 再点取消':'每轮限抽 1 次';
   form.querySelector('[data-fd-clear]').disabled=!count;
   const submit=form.querySelector('[type="submit"]');
   submit.disabled=!count || count>limit;

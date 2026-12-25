@@ -70,14 +70,17 @@ function usePanel(s){
   const submitted=x.plan.items;
   const sent=submitted&&JSON.stringify(submitted)===JSON.stringify(d);
   const action=submitted?'重新确认':'确认';
-  const label=sent?'已提交':!cards?'确认无可用道具':used?action+' · 使用 '+used+(used===d.juice?' 瓶':' 张'):action+'不用道具';
-  const limit=Math.min(10,x.hp+2*d.pills);
-  const waste=x.hp+2*d.pills-limit;
+  const label=sent?'已提交':!cards?'无可用道具 · 确认':used?action+' · 使用 '+used+(used===d.juice?' 瓶':' 张'):action+'不用道具';
+  // Hypnosis resolves before this seat's own medication. Never predict dice.
+  const recovery=x.plan.hypno&&x.plan.moved!==false&&x.hp<10?1:0;
+  const limit=Math.min(10,x.hp+recovery+2*d.pills);
+  const waste=x.hp+recovery+2*d.pills-limit;
   return '<div class="item-options"><div class="row"><b>生命 '+x.hp+' / 10</b>'+
-    (d.pills&&limit!==x.hp?'<strong>用药后 '+limit+' / 10</strong>':'')+'</div>'+
-    (x.hp===0?'<p class="caution">第 8 步仍为 0 血将成为暗影。</p>':'')+
+    ((d.pills||recovery)&&limit!==x.hp?'<strong>'+(d.pills?'用药后 ':'催眠恢复后 ')+limit+' / 10</strong>':'')+'</div>'+
+    (recovery&&d.pills?'<p class="small">用药前先恢复 1 血（催眠）</p>':'')+
+    (limit===0?'<p class="caution">结算结束时 0 血将成为暗影。</p>':'')+
     cards+
-    (waste?'<p class="small">超出生命上限，浪费 '+waste+' 点回复。</p>':'')+
+    (waste?'<p class="small">浪费 '+waste+' 点回复。</p>':'')+
     (d.choices.length?drinkSummary(d.choices,x.seat):'')+
     (submitted&&!sent?'<div class="rt-hint rt-modified" role="status">修改未提交</div>':'')+
     btn('itemsDone',label,'primary','check',sent?'disabled':'')+'</div>';

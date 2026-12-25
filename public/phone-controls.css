@@ -53,13 +53,6 @@
 .mobile #build .gene-line button{min-height:46px}
 .mobile #build .gene-left{text-align:right}
 .mobile #build:has(.gene-set)>.primary{font-size:16px}
-.mobile .skill-fold{background:#19334f;border:1px solid #3d6184;padding:0 11px;margin:0}
-.mobile .skill-fold summary{display:flex;align-items:center;gap:6px;min-height:50px;font-size:17px;font-weight:650;color:var(--white)}
-.mobile .skill-fold summary::-webkit-details-marker{display:none}
-.mobile .skill-fold summary .ico:first-child{color:#ffba83}
-.mobile .skill-fold summary small{font-size:14px;color:var(--cyan);margin-left:auto}
-.mobile .skill-fold[open] summary .ico:last-child{transform:rotate(180deg)}
-.mobile .skill-fold p{margin:0 0 12px}
 .mobile .pick-top h2{font-size:17px}
 .mobile .pick-top .panel-time{margin-left:auto}
 .mobile .seat-picks:has(>button:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}

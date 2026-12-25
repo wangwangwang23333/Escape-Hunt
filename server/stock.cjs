@@ -258,25 +258,29 @@ function dog(room, s, target) {
   const deck = stock[target];
   const air = target === '202' ? drops : [];
   const total = deck.length + air.length;
-  const miss = () => {
-    journey.note(room, s, 'dog', target, []);
-    note(s, '猎犬这次没有带回物资');
+  const report = items => {
+    journey.note(room, s, 'dog', target, items);
+    // A failed trip must not reveal whether a room was secretly blocked.
+    const goods = items.join('、');
+    const found = goods === '刀、刀' ? ' 2 把刀' : goods === '果汁、果汁' ? ' 2 瓶果汁' : goods;
+    const text = found ? '猎犬带回' + found : '猎犬没有带回物资';
+    (s.plan.skillResults ??= {}).dog = text;
+    note(s, text);
   };
-  if (!total || blocked.includes(target) || (!LIMIT[target] && target !== '202')) return miss();
+  if (!total || blocked.includes(target) || (!LIMIT[target] && target !== '202')) return report([]);
   const index = randomInt(total);
   const drop = air[index - deck.length];
   const items = drop ? drop.items : [deck[index]];
   const pending = {...s, bag:[...s.bag], bundle:[...s.bundle]};
   collectPackage(pending, {items});
-  if (over(pending)) return miss();
+  if (over(pending)) return report([]);
   if (drop) air.splice(index - deck.length, 1);
   else {
     deck.splice(index, 1);
     deal(room.game, target);
   }
   collectPackage(s, {items});
-  journey.note(room, s, 'dog', target, items);
-  note(s, '猎犬带回：' + items.join('、'));
+  report(items);
 }
 function schedule(room, s, data) {
   const {item} = data;

@@ -47,6 +47,6 @@ export function endChoices(s){
   }
   const missed=l?.canDraw&&!x.shadow;
   return '<div class="turn-check">'+values.map(([k,v])=>'<div><span>'+k+'</span><b>'+esc(v)+'</b></div>').join('')+
-    '</div>'+(missed?'<p class="caution">最多可抽 '+l.limit+' 张，提交后本轮不能再抽。</p>'+btn('bag','去抽卡','primary','list'):'')+
+    '</div>'+(missed?'<p class="caution">还可抽 '+l.limit+' 张，提交即放弃。</p>'+btn('bag','去抽卡','primary','list'):'')+
     '<div class="actions">'+btn('close','返回','secondary')+btn('doneOK',missed?'跳过抽卡并提交':'确认提交',missed?'secondary':'primary')+'</div>';
 }

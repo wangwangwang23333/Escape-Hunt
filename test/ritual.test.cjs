@@ -71,3 +71,16 @@ test('道具页合并连续同人同效果的果汁，换人或改效果保留�
   assert.doesNotMatch(html,/已安排 5 瓶/);
   assert.doesNotMatch(itemsView(s),/drink-targets|三选一|饮品师|普通投骰/);
 });
+
+test('服药前计入已按催眠要求完成移动的回复，未行动不加血，公屏不显示该效果',()=>{
+  resetItems();
+  const s=game('items');
+  s.sheet.hp=8;
+  Object.assign(s.sheet.plan,{hypno:true,moved:true});
+  assert.match(itemsView(s,true),/催眠恢复后 9/);
+  stepItem(s,'pills|1');
+  assert.match(itemsView(s,true),/用药后 10.*催眠.*浪费 1 点回复/);
+  assert.doesNotMatch(itemsView(s),/催眠|浪费/);
+  s.sheet.plan.moved=false;
+  assert.doesNotMatch(itemsView(s,true),/催眠|浪费/);
+});

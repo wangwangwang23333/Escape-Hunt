@@ -43,14 +43,9 @@
 .mobile #modal .gene-line input{padding:2px;font-weight:650;font-variant-numeric:tabular-nums}
 .mobile #modal .gene-line button:disabled{opacity:.36}
 .mobile #modal .gene-line input:invalid{border-color:#ee936e}
-.mobile #modal #build .primary{margin-top:4px}
+.mobile #modal #build .primary{margin-top:4px;position:static;box-shadow:none}
 
 /* One seat per button or checkbox. Long nicknames never push out the seat number. */
-.mobile #modal .skill-blurb{font-size:15px;line-height:1.55}
-.mobile #modal .skill-fold summary{min-height:46px}
-.mobile #modal .skill-fold summary small{font-weight:600}
-.mobile #modal .skill-fold[open] summary{margin-bottom:5px}
-.mobile #modal .skill-blurb p{line-height:1.55}
 .mobile #modal :is(#skill,#juice,#donate,#effect,#bonus,#keep,#useItem){gap:9px}
 .mobile #modal :is(#skill,#juice) .field-native{font-size:14px;color:#c4d8ee;line-height:1.4}
 .mobile #modal :is(#skill,#juice) :is(.small,.seat-picks){font-size:14px;line-height:1.45}
@@ -123,4 +118,40 @@
 }
 @media(max-height:495px){
   .mobile #modal :is(#skill,#bonus,#effect)>.primary{position:static;box-shadow:none}
+}
+
+.mobile .role-skill{display:grid;gap:7px;color:#ebf4ff;background:linear-gradient(123deg,#1b3956,#172b49);border:1px solid #426581;border-radius:14px;padding:12px 13px 0;line-height:1.5}
+.mobile .role-when{display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:#8aeae0;font-size:14px;font-weight:650}
+.mobile .role-when .ico{color:#ffb670;width:19px}
+.mobile .role-when strong{font-size:18px;color:white}
+.mobile .role-when em{font-style:normal;margin-left:auto;white-space:nowrap;color:#ffce93}
+.mobile .role-effect{font-size:16px;text-wrap:pretty}
+.mobile .role-limit{font-size:14px;color:#c5d8ee;text-wrap:pretty}
+.mobile #modal .role-rules{border:0;border-top:1px solid #90c7f52e;margin:2px 0 0;background:none;padding:0}
+.mobile .role-rules summary{display:flex;align-items:center;justify-content:space-between;list-style:none;min-height:42px;color:#8ce5e2;font-size:14px;font-weight:600}
+.mobile .role-rules summary::-webkit-details-marker{display:none}
+.mobile .role-rules[open] .ico{transform:rotate(180deg)}
+.mobile .role-rules p{font-size:15px;line-height:1.6;padding-bottom:12px;color:#d6e7f9}
+.mobile .role-bar{flex-wrap:wrap;gap:4px 8px}
+.mobile .role-bar>.text{padding-inline:3px}
+.mobile .skill-action{display:flex;align-items:center;gap:6px;background:#203c56;border:1px solid #396283;border-radius:10px;min-height:44px;padding:6px 8px}
+.mobile .skill-action span,.mobile .skill-action .ico:last-child{color:#9bf3e6;font-size:14px}
+.mobile .skill-action .ico:first-child{color:#ffb670;width:17px}
+.mobile .skill-back{min-height:44px;align-self:flex-start;color:#90ebe3}
+.mobile #modal[data-hub=skill] #skill>.primary,.mobile #modal #juice>.primary{
+ position:static;box-shadow:none;white-space:normal;line-height:1.35
+}
+.mobile #modal[data-hub=skill] #skill>.primary{margin:0}
+.mobile #modal[data-hub=skill] .role-when{line-height:1.3}
+@media(max-height:700px){
+ .mobile #modal[data-hub=skill] .role-skill{padding:9px 11px 0;gap:4px}
+ .mobile #modal[data-hub=skill] .role-effect{font-size:15px;line-height:1.4}
+ .mobile #modal[data-hub=skill] .role-limit{line-height:1.4}
+ .mobile #modal[data-hub=skill] .pa-forecasts label{min-height:48px;padding-block:3px}
+}
+.mobile #modal .dialog-head h2[tabindex="-1"]:focus{outline:none}
+@media(max-width:370px){
+ .mobile .skill-action .ico:first-child{display:none}
+ .mobile .skill-action{font-size:15px;gap:4px;padding:5px}
+ .mobile .role-bar>.text{font-size:14px}
 }

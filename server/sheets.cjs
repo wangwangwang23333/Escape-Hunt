@@ -19,6 +19,12 @@ function restoreVotes(room){
 }
 function check(ok,message,status=409){if(!ok)throw Object.assign(Error(message),{status})}
 function log(s,text){s.log.push(text);s.log=s.log.slice(-24)}
+const seatNo=n=>String(n).padStart(2,'0');
+function skillResult(s,key,text){
+ // Saved turns from previous versions can still be in progress.
+ (s.plan.skillResults??={})[key]=text;
+ log(s,text);
+}
 function init(r,botJobs=new Map()){
  const assigned=new Set(botJobs.values());
  for(const p of r.personal.values())assigned.add(p.job);
@@ -39,7 +45,7 @@ function onRound(r){
  settle.onRound(r);
  r.report=[];Object.assign(r.game,{blocked:[],news:[],trades:[]});
  for(const s of players(r)){
-  s.plan={moved:false,rocket:'',use:[],juice:[],vote:'',weight:1+(leader(s)?2*(r.sheets.size-1):0),chem:'',forecast:[],hypno:false,path:[]};
+  s.plan={moved:false,rocket:'',use:[],juice:[],vote:'',weight:1+(leader(s)?2*(r.sheets.size-1):0),chem:'',forecast:[],hypno:false,path:[],skillResults:{}};
   if(r.game.interactive)s.plan.ration=null;
   if(r.game.itemStage)s.plan.items=null;
   s.scan=null;s.forced='';
@@ -105,14 +111,15 @@ function allocate(s,d,total,extra=false){
  check(extra||d.speed>=1,'每轮必须移动，请至少保留 1 点速度');
  for(const k of stats)s[k]=(extra?s[k]:0)+d[k];
 }
-function effect(r,s,id,d){
+function effect(r,s,id,d,remote=false){
+ const result=text=>remote?skillResult(s,'remote','远程'+name(id)+' · '+text):log(s,text);
  if(id==='201'){
   for(const k of stats)s[k]++;
   s.scan=players(r).map(t=>[t.seat,t.shadow?0:t.power,t.speed,t.shadow?0:t.load]);
-  log(s,'基因强化完成，三项属性各 +1');
+  result(remote?'三项属性各 +1':'基因强化完成，三项属性各 +1');
   journey.note(r,s,'boost');
  }else if(id==='B304'){
-  allocate(s,d,s.power+s.speed+s.load);log(s,'已重分基因点');
+  allocate(s,d,s.power+s.speed+s.load);result(remote?'武力 '+s.power+'，速度 '+s.speed+'，负重 '+s.load:'已重分基因点');
   journey.note(r,s,'redistribute');
   for(const giver of players(r)){
    const g=giver.plan.gift;
@@ -121,12 +128,12 @@ function effect(r,s,id,d){
    log(s,'原赠礼属性已无法转移，请重新选择基因');
   }
  }else if(id==='B101'){
-  if(d.room==='votes'){check(!s.plan.bonusVotes,'本轮已获得十倍基础票');s.plan.weight+=9;s.plan.bonusVotes=true;log(s,'本轮票数 '+s.plan.weight)}
-  else{check(ids.includes(d.room)&&gassed(r,d.room),'请选择尚未解毒的毒气房间');r.game.safe.push(d.room);log(s,d.room+' 已秘密解毒')}
+  if(d.room==='votes'){check(!s.plan.bonusVotes,'本轮已获得十倍基础票');s.plan.weight+=9;s.plan.bonusVotes=true;result('本轮票数 '+s.plan.weight)}
+  else{check(ids.includes(d.room)&&gassed(r,d.room),'请选择尚未解毒的毒气房间');r.game.safe.push(d.room);result(d.room+' 已秘密解毒')}
   journey.note(r,s,d.room==='votes'?'votes':'detox',d.room);
  }else check(false,'这里没有可执行的操作');
 }
-function move(r,s,path,following=false){
+function move(r,s,path,following=0){
  check(!s.plan.moved,'本轮已经移动');
  check(Array.isArray(path)&&path.length<= (following?1:maxSteps(s))&&path.every(x=>ids.includes(x)),'路线或步数无效');
  const dest=path.at(-1)||s.location;
@@ -143,7 +150,8 @@ function move(r,s,path,following=false){
  }
  s.location=dest;s.plan.moved=true;s.plan.path=path;
  if(path.includes('102')&&!s.shadow&&!r.game.blocked.includes('102'))journey.note(r,s,'laser');
- log(s,'抵达 '+dest+' '+name(dest));
+ if(following)skillResult(s,'track','跟踪 '+seatNo(following)+' 号，抵达 '+dest);
+ else log(s,'抵达 '+dest+' '+name(dest));
  if(!s.shadow&&dest==='201'&&!r.game.blocked.includes(dest))effect(r,s,dest,{});
 }
 function reply(s,text){
@@ -213,21 +221,27 @@ function skill(r,s,d){
  }else if(k==='催眠师'){
   check(t&&!t.shadow&&!t.hypnotized&&!t.plan.moved&&!r.finished.includes(t.seat)&&ids.includes(d.room),'目标必须尚未移动且从未被催眠');
   spend('hypnosis',4);
-  if(distance(t.location,d.room)<=5){t.hypnotized=true;s.targeted.push(t.seat);t.forced=d.room;t.plan.hypno=true;log(t,'被催眠，本轮终点为 '+d.room);log(s,'催眠成功');journey.note(r,s,'hypnosis',t.seat,d.room)}
-  else log(s,'超过 5 步，催眠失败');
+  if(distance(t.location,d.room)<=5){
+   t.hypnotized=true;s.targeted.push(t.seat);t.forced=d.room;t.plan.hypno=true;
+   if(t!==s)log(t,'被催眠，本轮终点为 '+d.room);
+   skillResult(s,'hypnosis',seatNo(t.seat)+' 号催眠成功，终点 '+d.room);
+   journey.note(r,s,'hypnosis',t.seat,d.room);
+  }else skillResult(s,'hypnosis','超过 5 步，催眠失败');
  }else if(k==='黑客'){
-  if(d.mode==='block'){check(ids.includes(d.room),'关闭目标无效');spend('block');r.game.blocked.push(d.room);log(s,'本轮已关闭 '+d.room);journey.note(r,s,'block',d.room)}
-  else{spend('remote');effect(r,s,d.mode,d)}
+  if(d.mode==='block'){check(ids.includes(d.room),'关闭目标无效');spend('block');r.game.blocked.push(d.room);skillResult(s,'block','本轮已关闭 '+d.room);journey.note(r,s,'block',d.room)}
+  else{spend('remote');effect(r,s,d.mode,d,true)}
  }else if(k==='私家侦探'){
   check(!s.forced&&!p.moved&&t&&t!==s&&!s.targeted.includes(t.seat)&&t.location,'无法跟踪该目标');
-  spend('track',3);s.targeted.push(t.seat);move(r,s,[t.location],true);
+  spend('track',3);s.targeted.push(t.seat);move(r,s,[t.location],t.seat);
   journey.note(r,s,'track',t.seat);
  }else if(k==='预言家'){
   check(Array.isArray(d.targets)&&d.targets.length&&d.targets.length<=8&&d.targets.every(n=>n!==s.seat&&bySeat(r,n)?.shadow===false),'请选择其他存活玩家');
   spend('predict',6);p.forecast=[...new Set(d.targets)];
+  skillResult(s,'predict','已预告 '+p.forecast.map(seatNo).join('、')+' 号');
   journey.note(r,s,'predict',p.forecast);
  }else if(k==='化学家'){
   check(d.room==='plus'||ids.includes(d.room)&&gassed(r,d.room),'请选择调节方式');spend('chemical',r.rounds);p.chem=d.room;
+  skillResult(s,'chemical',p.chem==='plus'?'新增毒气楼层伤害 +2':p.chem+' 毒气伤害 −2，最低为 0');
   journey.note(r,s,'chem',p.chem);
  }else if(k==='慈善家'){
   check(t&&t!==s&&!t.shadow&&!s.targeted.includes(t.seat)&&s.bag.includes(d.item),'请选择未受赠的存活玩家和道具');
@@ -236,7 +250,6 @@ function skill(r,s,d){
   p.gift={to:t.seat,from:s.seat,item:d.item};
   log(s,'已预留 1 张'+d.item+'，结算时赠予 '+t.seat+' 号');return;
  }else check(false,'该职业的效果会自动生效');
- log(s,'已发动职业技能 · 第 '+r.round+' 轮');
 }
 function canGive(s,k){return s&&!s.shadow&&stats.includes(k)&&s[k]>(k==='speed'?1:0)}
 function canDeliver(s,item){return s.bag.filter(x=>x===item).length>stock.planned(s,item)}

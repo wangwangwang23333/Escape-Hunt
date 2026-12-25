@@ -74,7 +74,7 @@ dialog:is([data-kind=guide],[data-kind=book]) .dialog-head{z-index:5}
 }
 
 /* Seat-specific play suggestions stay separate from the rule tables. */
-.role-tips,.mobile dialog[data-kind=advice] .tips-list{
+.role-tips{
   margin:0;border-radius:14px;border:1px solid #3b6481;
   background:linear-gradient(115deg,#1d3d56,#192b46);padding:0 13px
 }
@@ -92,3 +92,6 @@ dialog:is([data-kind=guide],[data-kind=book]) .dialog-head{z-index:5}
 .tips-list dd{margin:0;color:#e9f4ff;text-wrap:pretty}
 .mobile [data-kind=advice] .dialog-head h2{font-size:19px}
 .mobile [data-kind=advice] .dialog-body{padding-bottom:max(16px,var(--safe))}
+
+.mobile [data-kind=advice] .dialog-body{gap:12px}
+.mobile [data-kind=advice] .tips-ok{min-height:48px}

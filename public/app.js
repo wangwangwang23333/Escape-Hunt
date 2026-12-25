@@ -1,3 +1,4 @@
+import {skills,skillReceipt} from './skill-card.js';
 import {endChoices} from './player-turn.js';
 import {paneMemory} from './pane-memory.js';
 import {openJourney,syncJourney} from './journey.js';
@@ -70,7 +71,7 @@ function showOpeningAdvice(){
   const {job,me,code,tips}=pendingAdvice;
   pendingAdvice=null;
   if(state?.me===me&&state.code===code&&state.sheet?.job===job&&state.checks?.openingPending&&!state.sheet.ready)
-    dialog(job+' · 玩法建议',tips,'advice');
+    dialog(job+' · 职业技能',tips,'advice');
 }
 function closePrivate(){
   pendingAdvice=null;
@@ -254,7 +255,7 @@ function paint(s){
   }
   render(phone?view.phoneView(s):view.board(s,host,cfg,invite(),prefs));
   if(phone){
-    const tips=openingTips(s,old);
+    const tips=openingTips(s,old,play.row(s.sheet?.job)[2]);
     if(tips)pendingAdvice={job:s.sheet.job,me:s.me,code:s.code,tips};
     if(!s.checks?.openingPending||s.sheet?.ready||pendingAdvice?.job!==s.sheet?.job)pendingAdvice=null;
     showOpeningAdvice();
@@ -489,8 +490,11 @@ async function sheet(d){
     }
     if(d.op==='move'){window.scrollTo(0,0);return;}
     if(d.op==='juice'&&!d.cancel&&moreDrinks(state,state.sheet.plan.juice.length))return click({act:'juice'});
-    if(d.op==='skill'&&state.sheet.plan.predict)notify('已预告 '+state.sheet.plan.forecast.length+' 人');
-    else notify(d.op==='use'||d.op==='juice'?'已更新预选':d.op==='skill'?'技能已提交':state.sheet.log.at(-1)||'完成');
+    if(d.op==='skill'){
+      const x=state.sheet;
+      const key=x.job==='黑客'?(d.mode==='block'?'block':'remote'):x.job==='化学家'?'chemical':skills[x.job]?.key;
+      notify(skillReceipt(x,key)||(x.plan.gift?'已预留'+x.plan.gift.item+'，等待对方选基因':'已使用技能'));
+    }else notify(d.op==='use'||d.op==='juice'?'已更新预选':state.sheet.log.at(-1)||'完成');
   }else if(d.op==='offer'){
     const sent=state.sheet.trades.find(t=>t.from===state.sheet.seat);
     notify(sent?'已发给 '+sent.to+' 号，等待对方确认':state.sheet.plan.tradeReply?.text||'请核对交易状态');
@@ -546,10 +550,14 @@ async function click({act,id,seat,tab,tradeId}){
       if(act==='build'&&id){spawnChoice(id);play.tally()}
       editVersion=s.version;tick();return;
     }
+    const showBirthMap=act==='build'&&modal.open&&modal.dataset.kind==='advice';
     const [title,html,kind]=play.panes(act,s,id);
     dialog(title,html,kind||'sheet',act==='skill'?'skill':'');
     drafts.mark(act,act==='build'?'':id);
-    if(act==='build'){spawnChoice($('#build').elements.location.value);play.tally()}
+    if(act==='build'){
+      if(showBirthMap)$('#build .birth-map').open=true;
+      spawnChoice($('#build').elements.location.value);play.tally();
+    }
     return;
   }
   switch(act){
@@ -611,7 +619,7 @@ async function click({act,id,seat,tab,tradeId}){
       if(s.phase==='items'){drafts.clear();items.changeDrink(s);modal.close();return paint(s)}
       return sheet({op:'juice',cancel:true});
     case 'cancelGift':return sheet({op:act});
-    case 'recycle':return confirm('使用循环回收装置','本轮只能使用一次，从已消耗的牌中随机取回 1 张。'+(s.sheet.weight>=s.sheet.load&&!s.sheet.bag.includes('次元口袋')?'当前负重已满，抽到超重的牌将无法拾取，本轮次数仍会消耗。':'抽到后不能超过负重。'),'recycleOK','确认回收');
+    case 'recycle':return confirm('使用循环回收装置','每轮随机取回 1 张消耗牌。'+(s.sheet.weight>=s.sheet.load&&!s.sheet.bag.includes('次元口袋')?'超重拿不到，仍消耗次数。':''),'recycleOK','确认回收');
     case 'recycleOK':return sheet({op:'recycle'});
     case 'accept':case 'reject':return sheet({op:act,from:+id,tradeId});
     case 'air':return sheet({op:act,round:+id});

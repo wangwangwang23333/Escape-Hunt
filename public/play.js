@@ -1,3 +1,4 @@
+import {skills,skillCard} from './skill-card.js';
 import {roomLine} from './recap-map.js';
 import {$,btn,esc,icon,num,floors,who,tag,done} from './shared.js';
 import {ids,spawn,name,distance} from './routes.mjs';
@@ -102,69 +103,95 @@ export function tally(){
 }
 function effectForm(s,mode=''){
  const x=s.sheet,body=hidden('mode',mode),id=mode||x.location;
- if(id==='B101'&&x.plan.bonusVotes&&!x.gas.length)return hint('本轮已加票，暂无可解毒的房间。');
+ if(id==='B101'&&!x.gas.length)return x.plan.bonusVotes?hint('已加票，无房间可解毒。'):
+  f(mode?'skill':'effect',body+hidden('room','votes'),(mode?'远程加票':'加票')+' · 基础票变为 10 票');
  return f(mode?'skill':'effect',body+(id==='B101'?select('room','控制室 · 选一项',[...(x.plan.bonusVotes?[]:['votes']),...x.gas],a=>a==='votes'?'本轮基础票变为 10 票':'秘密解除 '+roomText(a)+' 的毒气'):
  id==='B304'?pointGrid([x.power,x.speed,x.load],sum(x)):hint(row('201')[3])),mode?'远程执行 '+name(mode):'使用'+name(id));
 }
-const usageLimits={'驯兽师':['dog',4],'催眠师':['hypnosis',4],'私家侦探':['track',3],'预言家':['predict',6]};
-function skill(s,mode){
- const x=s.sheet,j=x.job,p=x.plan;
- const info=esc(row(j)[2]||'本局没有自动分配职业。');
- const active=can(s)&&!x.shadow&&['驯兽师','催眠师','私家侦探','预言家','化学家','慈善家','黑客','饮品师'].includes(j);
- const [key,max]=usageLimits[j]||[];
- const remaining=max?max-(x.used?.[key]||0):null;
- const status=remaining===null?'':remaining>0?'剩 '+remaining+' 次':'次数已满';
- const limit=active&&status&&!p[key]?status:'';
- let h=active?'<details class="skill-blurb skill-fold"><summary>'+icon('skill')+esc(j)+'<small>'+(limit||'技能说明')+'</small>'+icon('down')+'</summary><p>'+info+'</p></details>':
-   '<div class="skill-blurb"><h3>'+icon('skill')+esc(j)+'</h3><p>'+info+'</p></div>';
- if(x.shadow)return h+hint('暗影不能使用职业技能。跨层无需楼梯，累计吸取 2 点生命后下轮复活。');
- if(leader(x)&&!s.initiative?.pending&&!s.checks.openingPending&&s.phase==='talk')h+=short('order','决定本轮顺位');
- if(x.loot.choose||x.loot.gold)return h+short('bag','先选留道具');
- if(j==='慈善家'&&s.phase==='turn'&&p.gift)return h+giftHint(x)+(can(s)?short('cancelGift','取消本轮赠送'):'');
- if(leader(x))return h+tag('本轮毒气票 · '+p.weight+' 票');
- if(['暗影使者','富豪','雇佣兵','入殓师','病毒携带者'].includes(j))return h;
+function skillOptions(s){
+ const x=s.sheet,j=x.job,p=x.plan,u=x.used||{},info=skills[j]||{};
+ const {key,limit}=info;
+ if(x.shadow)return {reason:'暗影不能使用职业技能。吸满 2 点生命，下轮复活。'};
+ if(!info.action)return {};
+ if(j==='意见领袖')return {action:!s.initiative?.pending&&!s.checks.openingPending&&s.phase==='talk'?'order':''};
  if(key&&p[key]){
-  if(key==='predict'&&p.forecast?.length)return h+tag('已预告 '+p.forecast.length+' 人 · '+status)+hint('本轮已用 · '+p.forecast.map(num).join('、')+' 号');
-  return h+tag('本轮已用 · '+status);
+  const targets=key==='predict'&&p.forecast?.length?'已预告 '+p.forecast.map(num).join('、')+' 号':'本轮已用';
+  return {result:p.skillResults?.[key]||targets};
  }
- if(remaining===0)return h+(limit?'':tag(status));
- if(!can(s)){
-  if(j==='饮品师'&&s.phase==='items')return h+hint('在行动页的「道具确认」安排果汁。');
-  return h+hint((status?status+' · ':'')+(j==='饮品师'?'确认移动后可用':j==='私家侦探'?'轮到你时，移动前可跟踪':'轮到你行动时可用'));
+ if(limit&&u[key]>=limit)return {};
+ if(j==='化学家'&&p.chem)return {result:p.skillResults?.chemical||(p.chem==='plus'?'新毒区伤害 +2':p.chem+' 伤害 −2')};
+ if(j==='黑客'&&u.block&&u.remote)return {result:'两项技能次数已用完'};
+ if(j==='慈善家'&&p.gift)return {};
+ if(j==='私家侦探'&&x.forced)return {reason:'被催眠，不能改为跟踪。'};
+ if(j==='私家侦探'&&p.moved)return {reason:'本轮已移动，无法跟踪。'};
+ if(j==='饮品师'){
+  if(!available(x,'果汁'))return {reason:'没有果汁。'};
+  if(s.phase==='items'&&s.checks.items?.required.includes(x.seat))return {action:'stageDrinks'};
+  if(s.phase==='items')return {reason:'行动页 → 道具确认 → 果汁'};
+ }
+ if(!can(s))return {};
+ if(x.loot.choose?.length||x.loot.gold)return {bag:'先选留道具'};
+ if(j==='饮品师'){
+  if(!p.moved)return {reason:'确认移动后可安排果汁。'};
+  if(x.over)return {bag:'先整理背包'};
+  return {action:'juice'};
+ }
+ if(j==='私家侦探'){
+  const people=s.players.map(a=>a.seat).filter(n=>n!==x.seat&&!x.targeted.includes(n));
+  return people.length?{action:'skill',people}:{reason:'已跟踪过所有其他玩家。'};
+ }
+ if(j==='催眠师'){
+  const people=targets(s,false,x.targeted).filter(n=>!s.finished.includes(n)&&!(n===x.seat&&(p.moved||x.hypnotized)));
+  return people.length?{action:'skill',people}:{reason:'没有尚未行动且可催眠的玩家。'};
+ }
+ if(j==='预言家'){
+  const people=targets(s);
+  return people.length?{action:'skill',people}:{reason:'暂无预告目标。'};
+ }
+ if(j==='慈善家'){
+  const people=targets(s,true,x.targeted),stock=unique(x.bag).filter(i=>(x.loot.give?.[i]??count(x.bag,i))>0);
+  if(!people.length)return {reason:'暂无赠送目标。'};
+  return stock.length?{action:'skill',people,stock}:{reason:x.bag.length?'道具已预留，请先取消预选。':'暂无可赠道具。'};
  }
  if(j==='驯兽师'){
   const nearby=ids.filter(id=>id!==x.location&&distance(x.location,id)<=5&&['202','101','B107','B206','B301','B501','B503','B505','B601','B701'].includes(id))
    .sort((a,b)=>distance(x.location,a)-distance(x.location,b));
-  return h+(nearby.length?f('skill',select('room','猎犬目的地 · 5 步内',nearby,id=>roomText(id)+' · '+distance(x.location,id)+' 步')+
-    hint('随机取 1 份。空房、功能关闭或超重也会扣次数。'),'派出猎犬'):hint('5 步内没有其他物资房。'));
+  return nearby.length?{action:'skill',nearby}:{reason:'5 步内没有其他物资房。'};
  }
- if(j==='催眠师'){
-  const people=targets(s,false,x.targeted).filter(n=>!s.finished.includes(n)&&!(n===x.seat&&(p.moved||x.hypnotized)));
-  return h+(people.length?f('skill',chooseTarget(s,people,'催眠目标 · 每人限 1 次')+
-    select('room','指定目的地',ids,roomText)+hint('沿普通通路超过 5 步，催眠失败也扣次数。'),'尝试催眠'):hint('没有尚未行动且可催眠的玩家。'));
+ return {action:'skill'};
+}
+
+function skill(s,mode){
+ const x=s.sheet,j=x.job,p=x.plan,u=x.used||{};
+ const {action,result,reason,bag,people,stock,nearby}=skillOptions(s);
+ let h=skillCard(j,row(j)[2]||'本局没有自动分配职业。',x);
+ if(reason)return h+hint(reason);
+ if(bag)return h+short('bag',bag);
+ if(leader(x))return h+tag('本轮毒气票 · '+p.weight+' 票')+(action?short('order','决定本轮顺位','','primary'):'');
+ if(j==='慈善家'&&s.phase==='turn'&&p.gift)return h+giftHint(x)+(can(s)?short('cancelGift','取消本轮赠送'):'');
+ if(j==='黑客')for(const k of ['block','remote']){
+   if(u[k])h+=callout(p.skillResults?.[k]||(k==='block'?'关闭房间':'远程执行')+' · 已用');
  }
- if(j==='私家侦探'){
-  const people=s.players.map(a=>a.seat).filter(n=>n!==x.seat&&!x.targeted.includes(n));
-  if(p.moved||x.forced)return h+hint(x.forced?'被催眠，不能改为跟踪。':'本轮已移动，跟踪须在移动前使用。');
-  return h+(people.length?f('skill',chooseTarget(s,people,'跟踪目标 · 每人限 1 次'),'放弃移动并跟踪'):hint('已跟踪过所有其他玩家。'));
- }
- if(j==='预言家'){
-  const people=targets(s);
-  return h+(people.length?f('skill',hint('可多选 · 多人算 1 次，每轮只提交一次')+forecasts(s,people),'提交死亡预告'):hint('没有其他存活玩家可预告。'));
- }
- if(j==='化学家')return h+(p.chem?tag('本轮已调节 · '+(p.chem==='plus'?'新毒区 +2':esc(p.chem)+' −2')):f('skill',select('room','调节毒气 · 仅本轮',['plus',...x.gas],a=>a==='plus'?'新增毒气楼层伤害 +2':roomText(a)+' 伤害 −2'),'确认调节'));
- if(j==='慈善家'){
-  const people=targets(s,true,x.targeted),stock=unique(x.bag).filter(i=>(x.loot.give?.[i]??count(x.bag,i))>0);
-  if(!people.length)return h+hint('没有可受赠的存活玩家。');
-  return h+(stock.length?f('skill',chooseTarget(s,people,'受赠玩家 · 每人限 1 次')+select('item','赠送 1 张，对方选 1 点基因转给你',stock,item=>item+' · 可赠 '+(x.loot.give?.[item]??count(x.bag,item))+' 张'),'预订结算赠送'):hint(x.bag.length?'道具均已预选，先在背包取消使用。':'暂无可赠道具。'));
- }
+ if(result)return h+(j==='黑客'?'':callout(result));
+ if(!action)return h;
+ if(j==='驯兽师')return h+f('skill',select('room','猎犬目的地',nearby,id=>roomText(id)+' · '+distance(x.location,id)+' 步'),'派出猎犬');
+ if(j==='催眠师')return h+f('skill',chooseTarget(s,people,'催眠目标')+select('room','指定终点',ids,roomText),'尝试催眠');
+ if(j==='私家侦探')return h+f('skill',chooseTarget(s,people,'跟踪目标'),'放弃移动并跟踪');
+ if(j==='预言家')return h+f('skill',forecasts(s,people),'提交死亡预告');
+ if(j==='化学家'&&!x.gas.length)return h+f('skill',hidden('room','plus'),'新毒区伤害 +2');
+ if(j==='化学家')return h+f('skill',select('room','调节目标',['plus',...x.gas],a=>a==='plus'?'新增毒气楼层伤害 +2':roomText(a)+' 伤害 −2'),'确认调节');
+ if(j==='慈善家')return h+f('skill',chooseTarget(s,people,'受赠玩家')+select('item','赠送 1 张',stock,item=>item+' · 可赠 '+(x.loot.give?.[item]??count(x.bag,item))+' 张'),'预订结算赠送');
  if(j==='黑客'){
-  if(mode)return h+effectForm(s,mode);
-  return h+(x.used.block?tag('关闭房间 · 已用'):f('skill',hidden('mode','block')+select('room','本轮关闭房间功能 · 每局 1 次',ids.filter(name),roomText),'秘密关闭'))+
-    (x.used.remote?tag('远程执行 · 已用'):'<h3 class="pa-remote-title">远程执行 · 每局 1 次</h3><div class="pa-remote">'+['201','B101','B304'].map(id=>short('skill',name(id),id)).join('')+'</div>');
+  const stations=['201','B101','B304'];
+  if(mode&&stations.includes(mode)&&!u.remote)return h+short('skill','‹ 返回技能','','text skill-back')+effectForm(s,mode);
+  return h+(u.block?'':f('skill',hidden('mode','block')+select('room','关闭房间功能',ids.filter(name),roomText),'秘密关闭'))+
+    (u.remote?'':'<h3 class="pa-remote-title">远程执行 · 三选一</h3><div class="pa-remote">'+stations.map(id=>short('skill',name(id),id)).join('')+'</div>');
  }
- if(j==='饮品师')return h+(p.moved&&!x.over&&available(x,'果汁')?short('juice','安排果汁效果卡 · '+available(x,'果汁')+' 瓶','','primary'):
-   hint(!p.moved?'确认移动后可安排果汁。':x.over?'请先处理超重。':'没有可用的果汁。'));
+ if(j==='饮品师'){
+  const total=available(x,'果汁'),arranged=p.juice?.length||0;
+  const label=action==='stageDrinks'?'安排结算果汁':arranged?'查看安排 · '+arranged+' / '+total+' 瓶':'安排果汁效果卡 · '+total+' 瓶';
+  return h+short(action,label,'','primary');
+ }
  return h;
 }
 function giftHint(x){
@@ -190,7 +217,7 @@ function lootActions(s) {
  if(x.over)return '';
  let html='';
  if(l.canDraw)html+=l.deckSize?deck(s):f('take',select('count',name(x.location)+' · 每轮抽一次',Array.from({length:l.limit},(_,i)=>l.limit-i),i=>i+' 张'),'随机抽取');
- if(l.blocked)html+=warn('房间功能本轮已关闭。');
+ if(l.blocked)html+=warn('本轮房间功能关闭。');
  const drop=(op,id,label,list)=>short(op,'<span>'+unique(list).map(thumbnail).join('')+'</span><b>'+esc(label)+'</b>'+icon('next'),id,'fd-loot');
  for(const d of l.drops||[])html+=drop('air',d.round,'取第 '+d.round+' 轮空投 · '+d.items.join('、'),d.items);
  for(const item of unique(l.ground||[]))html+=drop('ground',item,'拾取 '+item,[item]);
@@ -250,18 +277,7 @@ const leader=x=>x.job==='意见领袖';
 function introduction(s){
  const x=s.sheet;
  const effect=row(x.job)[2]||'';
- const excerpts={
-  '驯兽师':'武力和负重各 +1。行动时可派猎犬去 5 步内的其他物资房抽 1 张牌，每局最多 4 次。',
-  '催眠师':'指定一人前往 5 步内的房间，成功后对方结算回 1 血。可选自己，每人限 1 次，每局 4 次。',
-  '黑客':'可秘密关闭一个房间，也可以远程使用基因库、控制室或操作室。两种技能各限一次。',
-  '私家侦探':'移动前可放弃移动，跟踪一名玩家到其所在房间。每人限跟踪一次，全局最多 3 次。',
-  '预言家':'每轮可预告多人，合计 1 次，每局 6 次。结算时你仍存活，每命中一人得 2 点基因、回 1 血。',
-  '饮品师':'开局有 2 瓶果汁，不占负重。可给自己或其他存活玩家，能从自选的 3 种效果中随机抽 1 种。',
-  '病毒携带者':'同房的其他存活玩家叠加感染，出生战斗只叠标记。感染者变成暗影时，你存活就能按层数回血。',
-  '慈善家':'可向一名存活玩家赠送道具，换取对方选择的 1 点基因。每人只能收到一次。',
-  '化学家':'选择一个已有毒气的房间，伤害 −2，或让本轮新增毒气楼层伤害 +2。效果仅持续本轮。'
- };
- const excerpt=excerpts[x.job]||effect;
+ const excerpt=skills[x.job]?.effect||effect;
  return '<button type="button" class="skill-intro" data-act="skill"><span><b>'+icon('skill')+esc(x.job)+'</b>'+
   '<small>技能详情'+icon('next')+'</small></span><span>'+esc(excerpt)+'</span></button>';
 }
@@ -291,7 +307,7 @@ export function dashboard(s){
   if(x.weight>=x.load&&!x.bag.includes('次元口袋'))body+=hint('背包已满，回收失败也会用掉本轮机会。');
  }
  if(active&&!x.shadow){
-  if(x.loot.blocked)body+=warn('房间功能本轮已关闭。');
+  if(x.loot.blocked)body+=warn('本轮房间功能关闭。');
   else if(['B304','B101'].includes(x.location)){
     const operation=x.location==='B304'?'重分基因':'加票或解毒';
     body+=p.effect?tag(name(x.location)+' · 已用'):short('effect',name(x.location)+' · '+operation,'','primary');
@@ -321,7 +337,12 @@ export function dashboard(s){
  // Resource confirmation already shows the player's HP and the selected cards.
  if(['rations','items'].includes(s.phase)&&s.checks?.[s.phase]?.required?.includes(x.seat))
   return '<section class="player-card">'+actions+'</section>';
- const bar='<div class="row"><h2>'+esc(x.job)+'</h2>'+short('map',icon('map')+(x.location?roomText(x.location):'查看地图'),'','text')+'</div>';
+ // The same eligibility drives both the shortcut and the actual form.
+ // Tracking already has a primary alternative next to the movement map.
+ const quick=!intro&&x.job!=='私家侦探'&&(canAct||leader(x)&&talk)?skillOptions(s).action:'';
+ const verb=x.job==='饮品师'&&p.juice?.length?'查看果汁':skills[x.job]?.action;
+ const title=quick?short(quick,icon('skill')+'<b>'+esc(x.job)+'</b><span>'+esc(verb)+'</span>'+icon('next'),'','skill-action'):'<h2>'+esc(x.job)+'</h2>';
+ const bar='<div class="row role-bar">'+title+short('map',icon('map')+(x.location?roomText(x.location):'查看地图'),'','text')+'</div>';
  return '<section class="player-card'+(intro?' is-opening':'')+'">'+
   (intro?introduction(s)+body+(x.ready?metrics:'')+actions:bar+metrics+body+actions)+'</section>';
 }

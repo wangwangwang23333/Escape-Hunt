@@ -40,6 +40,30 @@ function table(...jobs){
 }
 const attributes=p=>[p.power,p.speed,p.load];
 
+test('旧局没有技能回执时按首次有效操作补记，拒绝、重复、换轮都不串入结果',()=>{
+  const {room,person,view,turn,skill,next}=table('黑客','化学家');
+  const s=person(1);
+  assert.deepEqual(view(1).plan.skillResults,{});
+  delete s.plan.skillResults;
+  turn(1);
+  assert.throws(()=>skill(1,{mode:'block',room:'不存在'}),/目标无效/);
+  assert.equal(s.plan.skillResults,undefined);
+  skill(1,{mode:'B101',room:'votes'});
+  skill(1,{mode:'block',room:'B204'});
+  const results={remote:'远程控制室 · 本轮票数 10',block:'本轮已关闭 B204'};
+  assert.throws(()=>skill(1,{mode:'block',room:'B503'}),/次数上限/);
+  assert.deepEqual(view(1).plan.skillResults,results);
+  assert.deepEqual(view(2).plan.skillResults,{});
+  assert.deepEqual(s.log.slice(-2),Object.values(results));
+  assert.doesNotMatch(s.log.join(' '),/已发动职业技能/);
+  assert.doesNotMatch(JSON.stringify(sheets.summary(room)),/skillResults|B204|远程/);
+  next();turn(1);
+  assert.deepEqual(view(1).plan.skillResults,{});
+  assert.deepEqual(s.used,{remote:1,block:1});
+  assert.throws(()=>skill(1,{mode:'201'}),/次数上限/);
+  assert.deepEqual(view(1).plan.skillResults,{});
+});
+
 test('驯兽师加点只奖励一次，猎犬按普通路径限五步，空投计一格，失败占用轮次，四次封顶',()=>{
   const {room,person,view,build,turn,skill,next}=table('驯兽师','入殓师');
   const s=person(1);
@@ -50,7 +74,9 @@ test('驯兽师加点只奖励一次，猎犬按普通路径限五步，空投�
   assert.ok(pathTo('103','B503').length<5 && distance('103','B503')>5);
   for(const room of ['103','B503','无此处'])assert.throws(()=>skill(1,{room}),/5 步/);
   assert.equal(s.used.dog,undefined);
+  assert.deepEqual(s.plan.skillResults,{});
   skill(1,{room:'202'});
+  assert.equal(view(1).plan.skillResults.dog,'猎犬带回 2 把刀');
   assert.deepEqual([s.bag,view(1).weight,room.game.drops.length],[['刀','刀'],1,0]);
   assert.equal(s.plan.moved,false);
   assert.throws(()=>skill(1,{room:'B107'}),/次数上限/);
@@ -60,6 +86,7 @@ test('驯兽师加点只奖励一次，猎犬按普通路径限五步，空投�
   assert.equal(room.game.stock.B107.length,count);
   assert.deepEqual(s.bag,['刀','刀']);
   assert.match(s.log.join(' '),/没有带回/);
+  assert.equal(view(1).plan.skillResults.dog,'猎犬没有带回物资');
   next();turn(1);
   skill(1,{room:'201'});
   assert.equal(s.scan,null);
@@ -82,6 +109,8 @@ test('私家侦探以跟踪替代移动，可抽卡、触发基因库和操作�
   assert.throws(()=>skill(1,{to:1}),/无法跟踪/);
   skill(1,{to:2});
   assert.equal(s.location,'B301');
+  assert.equal(s.plan.skillResults.track,'跟踪 02 号，抵达 B301');
+  assert.equal(s.log.filter(line=>line.includes('抵达 B301')).length,1);
   assert.equal(view(1).loot.canDraw,true);
   act(1,'draw',{count:1});
   assert.equal(s.bag.length,1);
@@ -112,6 +141,8 @@ test('催眠指定五步终点，压过速度和侦探跟踪，正常经过激�
   const t=person(2);
   turn(1);
   skill(1,{to:2,room:'201'});
+  assert.equal(view(1).plan.skillResults.hypnosis,'02 号催眠成功，终点 201');
+  assert.deepEqual(view(2).plan.skillResults,{});
   assert.deepEqual([view(2).maxSteps,view(2).travel.basic,t.forced],[5,true,'201']);
   assert.equal(view(3).forced,'');
   assert.doesNotMatch(JSON.stringify(sheets.summary(room)),/催眠|201/);
@@ -145,6 +176,7 @@ test('催眠不借垃圾管道，失败不锁路线，已移动或暗影不可�
   assert.equal(person(2).forced,'');
   assert.equal(person(2).plan.hypno,false);
   assert.match(person(1).log.join(' '),/催眠失败/);
+  assert.equal(person(1).plan.skillResults.hypnosis,'超过 5 步，催眠失败');
   assert.throws(()=>skill(1,{to:4,room:'B307'}),/次数上限/);
   turn(2);move(2,'B503');
   next();turn(2);move(2,'B502');
@@ -167,6 +199,7 @@ test('黑客关闭与远程执行各一次，移动前不泄露封锁，进入�
   assert.throws(()=>skill(2,{mode:'201'}),{status:403});
   skill(1,{mode:'block',room:'B107'});
   skill(1,{mode:'201'});
+  assert.deepEqual(view(1).plan.skillResults,{block:'本轮已关闭 B107',remote:'远程基因库 · 三项属性各 +1'});
   assert.deepEqual(attributes(s),[4,4,5]);
   assert.deepEqual(s.scan,[[1,4,4,5],[2,3,3,4],[3,0,3,0]]);
   assert.equal(view(2).scan,null);
@@ -191,6 +224,7 @@ test('黑客远程操作室不会移动，也不会额外增加基因；关闭�
   const {person,turn,skill,move}=table('黑客','雇佣兵');
   turn(1);
   skill(1,{mode:'B304',power:5,speed:2,load:3});
+  assert.equal(person(1).plan.skillResults.remote,'远程操作室 · 武力 5，速度 2，负重 3');
   assert.deepEqual(attributes(person(1)),[5,2,3]);
   assert.equal(person(1).plan.moved,false);
   skill(1,{mode:'block',room:'102'});
@@ -205,6 +239,7 @@ test('控制室解毒立即生效，解毒仅限单间并跨轮保留，结果�
   person(2).location='B302';person(3).location='B301';
   turn(1);
   skill(1,{mode:'B101',room:'B301'});
+  assert.equal(person(1).plan.skillResults.remote,'远程控制室 · B301 已秘密解毒');
   assert.deepEqual(room.game.safe,['B301']);
   assert.throws(()=>skill(1,{mode:'201'}),/次数上限/);
   act(1,'vote',{level:'B7'});
@@ -224,12 +259,14 @@ test('化学家减伤只影响指定已中毒房间且不低于零，增伤仅�
   assert.throws(()=>skill(1,{room:'B501'}),/调节/);
   assert.throws(()=>skill(1,{room:'B401'}),/调节/);
   skill(1,{room:'B302'});
+  assert.match(person(1).plan.skillResults.chemical,/B302 毒气伤害 −2/);
   assert.throws(()=>skill(1,{room:'plus'}),/次数上限/);
   resolve();
   assert.deepEqual([person(2).hp,person(3).hp],[10,9]);
   next();turn(1);
   assert.equal(person(1).plan.chem,'');
   skill(1,{room:'plus'});
+  assert.equal(person(1).plan.skillResults.chemical,'新增毒气楼层伤害 +2');
   act(1,'vote',{level:'B4'});
   assert.equal(resolve(),'rations');
   assert.deepEqual([person(2).hp,person(3).hp,person(4).hp],[8,7,6]);
@@ -249,6 +286,7 @@ test('预言家不能调整顺位，秘密批量预告只扣一次，按实际�
   for(const targets of [[],[1],[2,1],[5]])assert.throws(()=>skill(1,{targets}),{status:409});
   assert.equal(oracle.used.predict,undefined);
   skill(1,{targets:[2,2,3]});
+  assert.equal(oracle.plan.skillResults.predict,'已预告 02、03 号');
   assert.throws(()=>skill(1,{targets:[4]}),/次数上限/);
   assert.equal(oracle.used.predict,1);
   assert.deepEqual(oracle.plan.forecast,[2,3]);

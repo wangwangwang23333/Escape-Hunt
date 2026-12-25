@@ -152,7 +152,7 @@ export function touchFields(panel,picker,s) {
         if(el.name==='room')return ({votes:'加票',plus:'毒气 +2',cancel:'取消袭击'})[el.value]||el.value;
         return el.value;
       }).filter(Boolean);
-      if(multi.length&&selected.length)label.push(selected.length+' 人');
+      if(multi.length&&selected.length)label.push(selected.length<=3?selected.map(el=>num(el.value)).join('、')+' 号':selected.length+' 人');
       submit.textContent=label.length?caption+' · '+label.join(' → '):caption;
     };
     form.addEventListener('change',refresh);refresh();
