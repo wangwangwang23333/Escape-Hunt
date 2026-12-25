@@ -1,0 +1,141 @@
+name: 桌面版打包与发布
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '留空只打包。填写新版本号（如 v2.0.1）将从 main 创建标签并公开发布'
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: 运行测试并构建双端程序
+    if: github.event.deleted != true
+    runs-on: macos-15
+    timeout-minutes: 20
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      commit: ${{ steps.version.outputs.commit }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: 检查发布版本
+        id: version
+        shell: bash
+        env:
+          MANUAL_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          tag=""
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_TYPE" == tag ]]; then
+            tag="$GITHUB_REF_NAME"
+          elif [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && -n "$MANUAL_VERSION" ]]; then
+            [[ "$GITHUB_REF" == refs/heads/main ]] || { echo '请在 main 分支手动发布'; exit 1; }
+            tag="$MANUAL_VERSION"
+          fi
+          if [[ -n "$tag" && ! "$tag" =~ ^v(0|[1-9][0-9]{0,5})[.](0|[1-9][0-9]{0,5})[.](0|[1-9][0-9]{0,5})$ ]]; then
+            echo '版本号格式应为 v2.0.1'
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version: '1.25.x'
+          cache: false
+      - name: 测试、打包及核对文件
+        shell: bash
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$TAG" ]]; then
+            ./一键打包.command --version "${TAG#v}"
+          else
+            ./一键打包.command
+          fi
+          cd dist
+          shasum -a 256 -c SHA256SUMS.txt
+          mv 禁闭逃杀-Mac.zip Escape-Hunt-Mac-universal.zip
+          mv 禁闭逃杀-Windows.zip Escape-Hunt-Windows-x64.zip
+          shasum -a 256 Escape-Hunt-*.zip > SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop
+          path: |
+            dist/Escape-Hunt-*.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+          overwrite: true
+
+  windows:
+    name: Windows 启动、入座与断线续局
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: desktop
+          path: dist
+      - name: 用独立临时存档验证实际启动程序
+        shell: pwsh
+        run: ./desktop/smoke-windows.ps1 -Archive ./dist/Escape-Hunt-Windows-x64.zip
+
+  publish:
+    name: 发布 GitHub Release
+    needs: [build, windows]
+    if: needs.build.outputs.tag != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    concurrency: release-${{ needs.build.outputs.tag }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: desktop
+          path: dist
+      - name: 核实版本并上传两个平台的 ZIP 和校验值
+        working-directory: dist
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.tag }}
+          COMMIT: ${{ needs.build.outputs.commit }}
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS.txt
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            refs=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq '.[].ref')
+            if grep -Fxq "refs/tags/$TAG" <<< "$refs"; then
+              echo '该标签已存在，请使用新版本号，或重新运行原标签的工作流'
+              exit 1
+            fi
+            options=(--target "$COMMIT")
+          else
+            actual=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)
+            [[ "$actual" == "$COMMIT" ]] || { echo '标签已移动，停止发布'; exit 1; }
+            options=(--verify-tag)
+          fi
+          gh release create "$TAG" "${options[@]}" --title "禁闭逃杀 · 职业版 $TAG" \
+            --notes '下载对应系统的 ZIP，完整解压，打开「禁闭逃杀」。电脑开房，手机连同一 Wi-Fi 扫码。Windows 支持 x64，Mac 支持 macOS 13.5 以上的 Apple 芯片和 Intel。启动器未经商业签名，Mac 版未公证。请先阅读包内的「先读我」。' \
+            'Escape-Hunt-Mac-universal.zip#Mac 通用版' \
+            'Escape-Hunt-Windows-x64.zip#Windows x64 版' SHA256SUMS.txt

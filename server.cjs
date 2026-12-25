@@ -8,10 +8,13 @@ const qr = require('./vendor/qrcode.js');
 const { createRooms } = require('./server/rooms.cjs');
 const { createStorage, restoreBackup } = require('./server/persistence.cjs');
 
-function addresses() {
-  const devices = Object.entries(os.networkInterfaces())
-    .filter(([name]) => !/^(docker|utun|tailscale|veth|tun|vmnet|vboxnet)/.test(name))
-    .sort(([a], [b]) => Number(b === 'en0') - Number(a === 'en0'));
+function addresses(interfaces = os.networkInterfaces()) {
+  // Windows often enumerates a VM/WSL adapter before the household Wi-Fi.
+  const wireless = /^(?:wi[-‐‑ ]?fi|wlan|无线(?:局域网|网络)|en0\b|wl[a-z0-9]+)/i;
+  const virtual = /^(docker|utun|tailscale|veth|tun|tap[- ]|vmnet|vboxnet|vmware|virtualbox|zerotier|vethernet|本地连接\*)/i;
+  const devices = Object.entries(interfaces)
+    .filter(([name]) => !virtual.test(name))
+    .sort(([a], [b]) => Number(wireless.test(b)) - Number(wireless.test(a)));
   return [...new Set(devices.flatMap(([, list]) => list || [])
     .filter(ip => !ip.internal && ip.family === 'IPv4' &&
       /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip.address))
@@ -34,7 +37,7 @@ const types = {
   '.ico':'image/x-icon', '.webp':'image/webp', '.avif':'image/avif', '.gif':'image/gif',
   '.woff2':'font/woff2', '.woff':'font/woff', '.otf':'font/otf', '.ttf':'font/ttf'
 };
-const root = path.resolve(__dirname, 'public');
+const root = fs.realpathSync(path.resolve(__dirname, 'public'));
 const artwork = new Set(['section.svg', 'skyline.svg', 'logo.svg', 'team.png', 'faces.png','backs.png','supplies.png']);
 
 function dataDirectory() {
@@ -181,4 +184,4 @@ if (require.main === module) {
     process.exitCode = 1;
   }
 }
-module.exports = { createServer, qrImage };
+module.exports = { createServer, qrImage, addresses };

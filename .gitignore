@@ -15,3 +15,11 @@ floor-saves/
 *.zip
 node_modules/
 coverage/
+
+# 桌面包、下载缓存和本地构建中间文件
+/dist/
+/.desktop-cache/
+__pycache__/
+*.pyc
+*.syso
+*.exe
