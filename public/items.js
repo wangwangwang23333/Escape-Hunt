@@ -62,10 +62,10 @@ function usePanel(s){
     const control=key==='adrenaline'?btn('stepItem',d.adrenaline?'取消':'选用','item-tap','','data-id="adrenaline" aria-label="选用肾上腺素" aria-pressed="'+d.adrenaline+'"'):
       key==='juice'&&x.job==='饮品师'?btn('stageDrinks',d.juice?'修改安排':'安排果汁','item-tap'):
         '<div class="item-step">'+add('minus',-1,!d[key])+'<b>'+d[key]+'</b>'+add('plus',1,d[key]>=n)+'</div>';
-    return '<div class="supply'+(d[key]?' chosen':'')+'">'+picture(key)+'<div><b>'+label+' × '+n+'</b><small>'+summary+'</small></div>'+control+'</div>';
+    return '<div class="supply'+(d[key]?' chosen':'')+'">'+picture(key)+'<div><b>'+label+' × '+n+'</b>'+(summary?'<small>'+summary+'</small>':'')+'</div>'+control+'</div>';
   };
   const cards=row('pills','药片','每张 +2 血')+row('adrenaline','肾上腺素','下轮速度 10，生命保底 1')+
-    row('juice','果汁',x.job==='饮品师'?(d.juice?'已安排 '+d.juice+' 瓶':'投骰或三选一'):'每瓶投骰 1～6 点');
+    row('juice','果汁',x.job==='饮品师'?(d.juice?'':'投骰或三选一'):'每瓶投骰 1～6 点');
   const used=d.pills+d.juice+Number(d.adrenaline);
   const submitted=x.plan.items;
   const sent=submitted&&JSON.stringify(submitted)===JSON.stringify(d);

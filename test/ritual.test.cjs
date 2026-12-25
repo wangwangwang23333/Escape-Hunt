@@ -68,5 +68,6 @@ test('道具页合并连续同人同效果的果汁，换人或改效果保留�
   const html=itemsView(s,true);
   assert.match(html,/自己 × 2 瓶.*3 \/ 4 \/ 5.*02 号 × 1 瓶.*普通投骰.*自己 × 1 瓶.*3 \/ 4 \/ 5.*自己 × 1 瓶.*2 \/ 4 \/ 6/);
   assert.match(html,/使用 5 瓶/);
+  assert.doesNotMatch(html,/已安排 5 瓶/);
   assert.doesNotMatch(itemsView(s),/drink-targets|三选一|饮品师|普通投骰/);
 });

@@ -90,6 +90,7 @@
   .mobile dialog[open][data-hub]:not([data-hub=""]){border-inline:1px solid #2d455f}
 }
 .mobile .identity [data-compact-clock]{font:700 17px/1.1 var(--num);letter-spacing:.04em;color:var(--cyan)}
+.mobile .phone-phase .countdown.in-header{visibility:hidden}
 .mobile .identity [data-compact-clock].due{color:#ffad7b}
 .mobile .identity small:has([data-compact-clock]:not([hidden])) .pocket-room{display:none}
 .drink-targets{display:grid;gap:6px}

@@ -303,7 +303,8 @@ function tick(){
   if(face.textContent!==reading)face.textContent=reading;
   const compact=phone&&$('[data-compact-clock]');
   if(compact){
-    const scrolled=face.getBoundingClientRect().bottom<compact.closest('header').getBoundingClientRect().bottom+8;
+    const scrolled=face.getBoundingClientRect().top<compact.closest('header').getBoundingClientRect().bottom;
+    face.classList.toggle('in-header',scrolled);
     compact.hidden=!scrolled;
     if(scrolled){
       const text=paused?'已暂停':reading;
