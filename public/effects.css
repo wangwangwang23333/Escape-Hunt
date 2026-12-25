@@ -1,0 +1,119 @@
+/* The text report beneath the scene remains the accessible source of truth. */
+.fx-scene{
+  --fx-ink:#ff985d;--fx-soft:#ffad734f;--fx-glow:#f4673438;
+  width:100%;min-width:0;flex:none;container-type:inline-size;
+  border:1px solid var(--fx-soft);border-radius:12px;overflow:hidden;
+  color:var(--fx-ink);background:#0b1425;
+}
+.fx-gas{--fx-ink:#b8fa76;--fx-soft:#77ffb052;--fx-glow:#20e6a034}
+.fx-cut{
+  height:clamp(78px,29cqi,128px);display:grid;align-items:center;container-type:size;
+  grid-template-columns:59% 41%;position:relative;isolation:isolate;
+  background:radial-gradient(ellipse 46% 110% at 30% 43%,var(--fx-glow),transparent),
+    linear-gradient(116deg,#0000 56%,var(--fx-soft) 56.2%,#101f32 56.6%),
+    radial-gradient(circle,#c5e4fe19 .8px,transparent 1px) 0 0/5px 5px;
+}
+.fx-cut:before,.fx-cut:after{
+  content:"";position:absolute;right:2.5%;height:4px;width:27%;opacity:.62;
+  background:repeating-linear-gradient(115deg,transparent 0 4px,currentColor 4px 8px);
+}
+.fx-cut:before{top:0}
+.fx-cut:after{bottom:0}
+.fx-scene .fx-art{display:block;width:100%;height:100%;min-width:0;min-height:0;overflow:visible}
+.fx-targets{
+  display:grid;align-items:center;justify-items:center;min-width:0;
+  gap:clamp(3px,1cqi,7px);padding-right:5%;position:relative;text-align:center;
+}
+.fx-targets b{
+  font:800 clamp(22px,8.6cqi,36px)/1 var(--num,system-ui);
+  font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:.015em;
+  color:var(--fx-ink);text-shadow:0 2px 0 #040918,0 0 16px var(--fx-glow);
+}
+.fx-targets b:only-of-type{font-size:min(51cqh,clamp(28px,11cqi,54px));transform:skewX(-7deg)}
+.fx-targets span{font-size:min(20cqh,clamp(13px,4.4cqi,21px));font-weight:650;letter-spacing:.09em;line-height:1.2;color:#eff6ff}
+.fx-cols-2,.fx-cols-3{grid-template-columns:46% 54%}
+.fx-cols-2 .fx-targets{grid-template-columns:repeat(2,minmax(0,1fr))}
+.fx-cols-3 .fx-targets{grid-template-columns:repeat(3,minmax(0,1fr))}
+.fx-cols-2 b,.fx-cols-3 b{
+  width:100%;border-radius:5px;border:1px solid var(--fx-soft);background:#111e30;
+  line-height:1.2;padding:2px 0;font-size:clamp(14px,6cqi,27px);
+}
+.fx-cols-3 b{font-size:clamp(12px,4.6cqi,20px)}
+.fx-cols-2 b:nth-child(3):last-child{grid-column:1/-1;width:50%}
+
+/* All motion follows one clock. The recap reader restores its negative
+   delay after a pause, a refresh or a room update. */
+.fx-flight{animation-name:fx-flight}
+.fx-wave{animation-name:fx-wave}
+.fx-burst{animation-name:fx-burst}
+.fx-sparks{animation-name:fx-sparks}
+.fx-plume{animation-name:fx-plume}
+.fx-cloud{animation-name:fx-cloud}
+.fx-mist{animation-name:fx-mist}
+.fx-bubbles{animation-name:fx-bubbles}
+.fx-alert{animation-name:fx-alert}
+.fx-art g,.fx-art .fx-wave{
+  transform-origin:0 0;animation-duration:3000ms;animation-fill-mode:both;
+  animation-timing-function:linear;animation-delay:var(--rc-delay,0ms);
+}
+.rc-held .fx-scene *{animation-play-state:paused}
+@keyframes fx-flight{
+  0%{transform:translate(30px,26px);animation-timing-function:ease-in}
+  24%{transform:translate(82px,55px);opacity:1}
+  25%,100%{transform:translate(82px,55px);opacity:0}
+}
+@keyframes fx-wave{
+  0%,23%{transform:scale(.25);opacity:0}
+  25%{transform:scale(.45);opacity:1}
+  42%,100%{transform:scale(3.1);opacity:0}
+}
+@keyframes fx-burst{
+  0%,23%{transform:scale(.1);opacity:0}
+  28%{transform:scale(1.05);opacity:1}
+  36%{transform:scale(.68)}
+  49%,100%{transform:scale(.32);opacity:0}
+}
+@keyframes fx-sparks{
+  0%,24%{transform:scale(.1);opacity:0}
+  28%{transform:scale(.62);opacity:1}
+  42%{transform:scale(1.08);opacity:1}
+  61%,100%{transform:translateY(28px) scale(1.23);opacity:0}
+}
+@keyframes fx-plume{
+  0%,24%{transform:scale(.08);opacity:0}
+  32%{transform:scale(1.03,.81);opacity:1}
+  40%{transform:scale(.83,.89)}
+  61%{transform:scale(.72,.65)}
+  83%{transform:scale(.55,.61)}
+  100%{transform:scale(.52,.47);opacity:1}
+}
+@keyframes fx-cloud{
+  0%{transform:scale(.49,.19);opacity:.72}
+  22%{transform:scale(.87,.8)}
+  46%{transform:scale(1,.97);opacity:1}
+  69%{transform:translateX(-6px) scale(.98,.92)}
+  100%{transform:translateX(3px) scale(1,.95)}
+}
+@keyframes fx-mist{
+  0%{transform:scale(.22,.5);opacity:.65}
+  35%{transform:scale(.82,1);opacity:1}
+  62%{transform:translateX(2px) scale(1,.85)}
+  100%{transform:translateX(-5px) scale(1.08,1)}
+}
+@keyframes fx-bubbles{
+  0%{transform:translate(2px,22px);opacity:0}
+  30%{opacity:1}
+  54%{transform:translate(-3px,-5px)}
+  100%{transform:translate(6px,-23px);opacity:.45}
+}
+@keyframes fx-alert{
+  0%{transform:translateY(4px) scale(.58)}
+  20%{transform:translateY(-3px) scale(1.05)}
+  26%,100%{transform:scale(1)}
+}
+@media(prefers-reduced-motion:reduce){
+  .fx-scene *{animation:none!important}
+  .fx-flight,.fx-wave{opacity:0}
+  .fx-plume,.fx-cloud{transform:scale(.9,.85)}
+  .fx-burst{transform:scale(.74)}
+}

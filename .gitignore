@@ -1,0 +1,17 @@
+# 本地对局与运行日志
+data/
+floor-saves/
+*.sqlite*
+*.db
+*.db-*
+*.log
+
+# 本地设置和打包文件
+.DS_Store
+.env
+.env.*
+*.pem
+*.key
+*.zip
+node_modules/
+coverage/

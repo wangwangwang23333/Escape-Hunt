@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0a1426">
+  <title>禁闭逃杀 · 说明模式</title>
+  <link rel="icon" href="/logo.svg">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/effects.css">
+  <link rel="stylesheet" href="/directory.css">
+  <link rel="stylesheet" href="/cards.css">
+  <link rel="stylesheet" href="/avatars.css">
+  <link rel="stylesheet" href="/room-info.css">
+  <link rel="stylesheet" href="/handbook.css">
+  <link rel="stylesheet" href="/tutorial.css">
+  <link rel="stylesheet" href="/tutorial-phone.css">
+  <link rel="stylesheet" href="/tutorial-route.css">
+  <link rel="stylesheet" href="/tutorial-hand.css">
+  <link rel="stylesheet" href="/tutorial-supplies.css">
+  <link rel="stylesheet" href="/tutorial-practice.css">
+  <link rel="stylesheet" href="/journey-map.css">
+  <link rel="stylesheet" href="/journey.css">
+  <link rel="stylesheet" href="/tutorial-class.css">
+  <link rel="stylesheet" href="/tutorial-combat.css">
+  <link rel="stylesheet" href="/tutorial-explore.css">
+  <link rel="stylesheet" href="/tutorial-survival.css">
+  <link rel="stylesheet" href="/tutorial-live.css">
+  <script src="/tutorial.js" type="module"></script>
+</head>
+<body class="teaching">
+  <div id="tour">
+    <header class="tour-top">
+      <a href="/" class="brand" aria-label="返回首页"><img src="/logo.svg" alt="">禁闭逃杀<span>说明模式</span></a>
+      <nav class="teach-tools" aria-label="讲解工具">
+        <button data-tour="menu">目录</button>
+        <button data-tour="rules">规则手册</button>
+        <button data-tour="map">九层地图</button>
+        <button data-tour="tools">房主工具</button>
+        <button data-tour="full">全屏</button>
+        <a href="/">退出</a>
+      </nav>
+    </header>
+    <main id="classroom" aria-label="游戏规则与互动示例"></main>
+  </div>
+  <div id="tour-pointer" aria-hidden="true">
+    <svg viewBox="0 0 36 42"><path d="M4 3 32 23 19 24 13 36Z" fill="#fff8e9" stroke="#132640" stroke-width="2.4" stroke-linejoin="round"/></svg>
+  </div>
+  <dialog id="journey" aria-labelledby="jr-title"></dialog>
+  <dialog id="toc" aria-label="步骤目录"></dialog>
+  <dialog id="rules" aria-label="规则手册" data-kind="book"></dialog>
+  <dialog id="building" aria-label="九层地图"></dialog>
+</body>
+</html>

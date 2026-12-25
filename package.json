@@ -1,0 +1,8 @@
+{
+  "name":"floor-desk",
+  "version":"2.0.0",
+  "private":true,
+  "description":"禁闭逃杀职业版 · 局域网联机、自动结算与存档",
+  "engines":{"node":">=22.13"},
+  "scripts":{"start":"node server.cjs","test":"node --test test/*.test.cjs"}
+}

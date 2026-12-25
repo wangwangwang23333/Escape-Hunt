@@ -1,0 +1,61 @@
+/* Only the room's public projection appears in this list. */
+.public-now {
+  grid-template-columns:minmax(0,1fr);gap:9px;
+  --pi-faded:#afc4dd;--pi-mint:#85ecdb;font-variant-numeric:tabular-nums
+}
+.public-now .pi-top,.pi-heading,.pi-heading small {
+  display:flex;align-items:center;justify-content:space-between;gap:6px
+}
+.public-now .pi-top h3 {font-size:16px;margin:0}
+.pi-heading {margin-top:3px;font-size:14px}
+.public-now .pi-top small,.pi-heading small {font-size:13px;color:var(--pi-faded);white-space:nowrap}
+.pi-heading small {gap:4px;font-weight:500}
+.pi-heading .ico {width:15px;height:15px}
+.public-now .dispatch {
+  grid-template-columns:18px minmax(0,1fr);gap:8px;padding:10px 11px;
+  background:#173348;border:1px solid #345c70;border-radius:10px
+}
+.public-now .dispatch .ico {width:18px;height:18px;margin-top:2px;color:var(--pi-mint)}
+.public-now .dispatch p,.public-now .pi-news p {
+  color:#e8f3ff;line-height:1.5;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere;margin:0
+}
+.public-now .pi-news {display:grid;gap:4px;padding-left:10px;border-left:2px solid #6184ad}
+.public-now .pi-news p {color:#cadcf4;font-size:14px}
+.public-now .public-tags {display:flex;flex-wrap:wrap;gap:4px 15px}
+.public-now .public-tags span {color:var(--pi-faded);overflow-wrap:anywhere}
+.public-now .public-tags span b {margin-left:4px;color:#dcc2fa}
+.public-now .public-tags .pi-gas b {color:#ffac85}
+.public-now .public-list {
+  grid-template-columns:minmax(0,1fr);gap:1px;overflow:hidden;border:1px solid #304863;
+  background:#29405a;border-radius:13px
+}
+.public-now .public-list .public-row {
+  align-items:center;min-width:0;min-height:47px;gap:7px;padding:7px 9px 7px 6px;
+  border:0;border-radius:0;background:#152942;line-height:1.34
+}
+.public-now .public-list .public-row.is-active {background:#49312f;box-shadow:inset 3px 0 #ff955c}
+.public-now .public-row .pi-rank {
+  flex:none;min-width:17px;text-align:center;color:#9db6d4;font:600 14px/1.2 var(--num)
+}
+.public-now .public-row .avatar {width:30px;flex:none;border-radius:8px}
+.public-now .public-row .pi-name {min-width:0;flex:1}
+.public-now .public-row .pi-name strong {color:#f3f7ff;font-size:15px;line-height:1.3;font-weight:650}
+.public-now .public-row .pi-name small {
+  display:inline-block;color:var(--pi-mint);font-size:12px;font-weight:660;vertical-align:1px
+}
+.public-now .public-row em {color:#b3cbe2;font-size:13px;white-space:nowrap;font-weight:520;flex:none}
+.public-now .public-row.is-active em {color:#ffcc9e;font-weight:700}
+.public-now .public-row:is(button,div)>b:last-child {
+  flex:none;text-align:right;width:auto;min-width:2.6em;max-width:32%;
+  overflow-wrap:anywhere;font-size:14px;font-weight:650;color:#ffc396
+}
+.public-now .public-row:is(button,div)>b.sh-label {color:#dcc4fe}
+.public-now button.public-row:focus-visible {outline-offset:-3px}
+.public-now .public-list button.public-row:active {background:#234668;transform:none}
+@media(max-width:359px) {
+  .public-now .public-list .public-row {gap:5px;padding-inline:5px 7px}
+  .public-now .public-row .pi-rank {min-width:13px;font-size:13px}
+  .public-now .public-row .avatar {width:26px}
+  .public-now .public-row .pi-name strong {font-size:14px}
+  .public-now .public-row em {font-size:12px}
+}

@@ -1,0 +1,184 @@
+'use strict';
+
+const http = require('node:http');
+const os = require('node:os');
+const fs = require('node:fs');
+const path = require('node:path');
+const qr = require('./vendor/qrcode.js');
+const { createRooms } = require('./server/rooms.cjs');
+const { createStorage, restoreBackup } = require('./server/persistence.cjs');
+
+function addresses() {
+  const devices = Object.entries(os.networkInterfaces())
+    .filter(([name]) => !/^(docker|utun|tailscale|veth|tun|vmnet|vboxnet)/.test(name))
+    .sort(([a], [b]) => Number(b === 'en0') - Number(a === 'en0'));
+  return [...new Set(devices.flatMap(([, list]) => list || [])
+    .filter(ip => !ip.internal && ip.family === 'IPv4' &&
+      /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip.address))
+    .map(ip => ip.address))];
+}
+
+function qrImage(link) {
+  const matrix = qr(0, 'M');
+  matrix.addData(link);
+  matrix.make();
+  return matrix.createSvgTag({ scalable: true, cellSize: 1 })
+    .replace('<svg ', '<svg shape-rendering="crispEdges" ');
+}
+
+const types = {
+  '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8',
+  '.js':'text/javascript; charset=utf-8', '.mjs':'text/javascript; charset=utf-8',
+  '.wav':'audio/wav', '.json':'application/json; charset=utf-8', '.txt':'text/plain; charset=utf-8',
+  '.svg':'image/svg+xml', '.png':'image/png', '.jpg':'image/jpeg', '.jpeg':'image/jpeg',
+  '.ico':'image/x-icon', '.webp':'image/webp', '.avif':'image/avif', '.gif':'image/gif',
+  '.woff2':'font/woff2', '.woff':'font/woff', '.otf':'font/otf', '.ttf':'font/ttf'
+};
+const root = path.resolve(__dirname, 'public');
+const artwork = new Set(['section.svg', 'skyline.svg', 'logo.svg', 'team.png', 'faces.png','backs.png','supplies.png']);
+
+function dataDirectory() {
+  if (process.env.FLOOR_DATA_DIR) return path.resolve(process.env.FLOOR_DATA_DIR);
+  const work = path.resolve(__dirname, '../../work');
+  return path.basename(path.dirname(__dirname)) === 'outputs' && fs.existsSync(work)
+    ? path.join(work, 'floor-saves') : path.join(__dirname, 'data');
+}
+
+async function serveFile(res, pathname, send) {
+  if (/^\/(?:join(?:\/\d{4})?|(?:screen|host)\/\d{4})?\/?$/.test(pathname)) pathname = '/index.html';
+  const name = decodeURIComponent(pathname).slice(1);
+  const mime = types[path.extname(name).toLowerCase()];
+  if (!mime || !name.split('/').every(part => /^[\p{L}\p{N}_-][\p{L}\p{N}_. -]*$/u.test(part))) {
+    return send(404, { error:'未找到页面' });
+  }
+  try {
+    const file = await fs.promises.realpath(path.join(root, name));
+    if (!file.startsWith(root + path.sep)) return send(404, { error:'未找到页面' });
+    const bytes = await fs.promises.readFile(file);
+    if (artwork.has(name)) res.setHeader('Cache-Control', 'public, max-age=86400');
+    if (!res.destroyed) send(200, bytes, name==='map.png'?'image/webp':mime);
+  } catch {
+    if (!res.destroyed) send(404, { error:'未找到页面' });
+  }
+}
+
+// Programmatic use remains in-memory unless the caller opts into a directory.
+function createServer(env = {}) {
+  const override = env.JOIN_ORIGIN && new URL(env.JOIN_ORIGIN).origin;
+  const storage = env.FLOOR_DATA_DIR ? createStorage(env.FLOOR_DATA_DIR) : null;
+  let rooms;
+  try { rooms = createRooms({storage}); }
+  catch (error) { storage?.close(); throw error; }
+  const server = http.createServer(async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    res.setHeader('Permissions-Policy', 'microphone=(), camera=(), geolocation=()');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    function send(status, data, mime) {
+      res.writeHead(status, {'Content-Type': mime || 'application/json; charset=utf-8'});
+      res.end(mime ? data : JSON.stringify(data));
+    }
+    try {
+      const port = server.address().port;
+      const ips = env.HOST === '127.0.0.1' ? [] : addresses();
+      const origins = ['127.0.0.1', 'localhost', ...ips].map(ip => new URL('http://' + ip + ':' + port).origin);
+      if (override) origins.push(override);
+      const current = origins.find(origin => new URL(origin).host === req.headers.host);
+      if (!current) return send(403, {error:'请使用启动窗口中的访问地址'});
+      if (req.method === 'POST' && ((req.headers.origin && req.headers.origin !== current) ||
+          !/^application\/json\s*(?:;|$)/i.test(req.headers['content-type'] || ''))) {
+        return send(403, {error:'请求来源或格式无效'});
+      }
+      const url = new URL(req.url, current);
+      if (url.origin !== current || /(^|\/)\.{1,2}(\/|$)|\\|%2e|%2f|%5c/i.test(req.url.split('?')[0])) {
+        return send(400, {error:'请求地址无效'});
+      }
+      if (rooms.handle(req, res, url)) return;
+      if (req.method !== 'GET') return send(405, {error:'请求方式无效'});
+      if (url.pathname === '/api/config') {
+        const local = origins.slice(0, 2).includes(current);
+        const base = override || (local && ips.length ? origins[2] : current);
+        return send(200, {
+          app:'floor-desk', rules:2, build:'home-6', persistent: !!storage,
+          base, lan: !origins.slice(0, 2).includes(base), serverTime: Date.now()
+        });
+      }
+      if (url.pathname === '/qr.svg') {
+        const link = url.searchParams.get('link') || '';
+        if (!origins.some(origin => link.startsWith(origin + '/') &&
+            /^\/join(?:\/\d{4})?\/?$/.test(link.slice(origin.length)))) {
+          return send(400, {error:'邀请链接无效'});
+        }
+        return send(200, qrImage(link), 'image/svg+xml');
+      }
+      return await serveFile(res, url.pathname, send);
+    } catch {
+      if (!res.headersSent) send(400, {error:'无法处理请求'});
+      else res.destroy();
+    }
+  });
+  let closed = false, warned = false;
+  function checkpoint() {
+    try { rooms.checkpoint(); warned = false; }
+    catch {
+      if (!warned) console.error('倒计时存盘失败，请检查磁盘空间和存档目录权限。');
+      warned = true;
+    }
+  }
+  const timer = storage && setInterval(checkpoint, 10000).unref();
+  function release() {
+    if (closed) return;
+    closed = true;
+    clearInterval(timer);
+    if (storage) checkpoint();
+    try { rooms.close(); } finally { storage?.close(); }
+  }
+  server.once('close', release);
+  server.on('error', () => { if (!server.listening) release(); });
+  return server;
+}
+
+function main() {
+  const directory = dataDirectory();
+  if (process.argv[2] === '--restore-backup' || process.argv[2] === '--rebuild-backup') {
+    const fromPrimary = process.argv[2] === '--rebuild-backup';
+    restoreBackup(directory, fromPrimary);
+    console.log(fromPrimary ? '已从主档重新建立备份。' : '已从备份恢复主档。');
+    return;
+  }
+  const port=process.env.PORT || '8080';
+  if(!['8080','8088','5173'].includes(port)){
+    console.error('请选择网页端口 8080、8088 或 5173。');
+    process.exitCode=1;return;
+  }
+  const server = createServer({...process.env, FLOOR_DATA_DIR:directory});
+  const host = process.env.HOST || '0.0.0.0';
+  server.on('error', err => {
+    console.error(err.code === 'EADDRINUSE' ? '端口已占用，可改用 PORT=8088 node server.cjs' : '服务无法启动，请检查网络和端口设置。');
+    process.exitCode = 1;
+  });
+  function stop() {
+    server.close();
+    server.closeAllConnections();
+  }
+  process.once('SIGINT', stop);
+  process.once('SIGTERM', stop);
+  server.listen(Number(port), host, () => {
+    const port = server.address().port;
+    console.log('\n  禁闭逃杀   ·   客厅主持台\n\n  大屏    http://127.0.0.1:' + port + '/');
+    if (host !== '127.0.0.1') {
+      for (const ip of addresses()) console.log('  手机    http://' + ip + ':' + port + '/join');
+    }
+    console.log('\n  本机存档    ' + directory);
+    console.log('  保持本窗口打开。按 Ctrl+C 保存并停止，重启后可继续。\n');
+  });
+}
+if (require.main === module) {
+  try { main(); }
+  catch (error) {
+    console.error(error.code === 'FLOOR_STORAGE' ? error.message : '启动失败，请检查配置。');
+    process.exitCode = 1;
+  }
+}
+module.exports = { createServer, qrImage };

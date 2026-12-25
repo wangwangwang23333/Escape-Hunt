@@ -1,0 +1,126 @@
+/* Compact player-only controls. The route map, timer and dock size themselves. */
+.mobile .player-card{grid-template-columns:minmax(0,1fr);gap:8px}
+.mobile .player-card>.row .text{gap:6px;font-size:15px}
+.mobile .player-card>.row .text .ico{width:17px}
+.mobile .player-card>.metrics{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.2fr)}
+.mobile .player-card>.metrics span{align-items:center;justify-content:center;gap:2px;line-height:1.28}
+.mobile .player-card>.metrics b{font-size:21px;line-height:1.12;font-variant-numeric:tabular-nums}
+.mobile .player-card>.metrics .pa-over b{color:#ffb085}
+.mobile .player-card .action-grid:has(>button:only-child){grid-template-columns:1fr}
+.mobile .player-card .action-grid:has(>button:only-child) button{
+  min-height:44px;padding:6px;background:transparent;border-color:transparent;color:#b5cbe4
+}
+.mobile .player-card .room-loot small{margin-left:auto;color:#c2ebe9;font-size:14px;font-weight:500}
+.mobile .player-card .room-loot .ico:last-child{margin-left:0}
+.mobile .pa-shadow{
+  display:flex;align-items:center;gap:8px;min-height:42px;padding:5px 9px;
+  border-radius:10px;background:#252949;color:#dbd3ff;font-size:14px
+}
+.mobile .pa-shadow>.avatar{width:27px}
+.mobile .pa-shadow>span:last-child{margin-left:auto}
+.mobile .player-card .room-details{margin:0}
+.mobile .player-card :is(.small,.callout,.caution){font-size:14px;line-height:1.48}
+.mobile .skill-intro{font-size:15px;line-height:1.48;padding:10px 12px}
+.mobile .skill-intro>span:first-child{margin-bottom:4px}
+.mobile .player-card.is-opening .start-chart{gap:4px}
+
+/* Keep the gene budget and limit feedback next to the number controls. */
+.mobile #modal #build{gap:8px}
+.mobile #modal #build .spawn-info{font-size:13px;line-height:1.5}
+.mobile .pa-gene-head,.mobile .pa-bottle-head{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  font-size:16px;line-height:1.45
+}
+.mobile .pa-gene-head b{white-space:nowrap}
+.mobile #build .pa-gene-head{border-top:1px solid #34516f;padding-top:9px}
+.mobile .gene-left{font-size:14px;font-weight:600;text-align:right}
+.mobile .gene-left.pa-error,.mobile .pa-load-warning{color:#ffb082}
+.mobile #modal .gene-line{grid-template-columns:minmax(0,1fr) 46px minmax(56px,21%) 46px;gap:6px}
+.mobile .gene-line>span{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 7px;line-height:1.25}
+.mobile .gene-line>span b{font-size:16px}
+.mobile .gene-line>span small{font-size:13px;color:#bcd0e8;white-space:nowrap}
+.mobile #modal .gene-line :is(input,button){height:46px;min-height:46px}
+.mobile #modal .gene-line input{padding:2px;font-weight:650;font-variant-numeric:tabular-nums}
+.mobile #modal .gene-line button:disabled{opacity:.36}
+.mobile #modal .gene-line input:invalid{border-color:#ee936e}
+.mobile #modal #build .primary{margin-top:4px}
+
+/* One seat per button or checkbox. Long nicknames never push out the seat number. */
+.mobile #modal .skill-blurb{font-size:15px;line-height:1.55}
+.mobile #modal .skill-fold summary{min-height:46px}
+.mobile #modal .skill-fold summary small{font-weight:600}
+.mobile #modal .skill-fold[open] summary{margin-bottom:5px}
+.mobile #modal .skill-blurb p{line-height:1.55}
+.mobile #modal :is(#skill,#juice,#donate,#effect,#bonus,#keep,#useItem){gap:9px}
+.mobile #modal :is(#skill,#juice) .field-native{font-size:14px;color:#c4d8ee;line-height:1.4}
+.mobile #modal :is(#skill,#juice) :is(.small,.seat-picks){font-size:14px;line-height:1.45}
+.mobile #modal :is(#skill,#juice) .seat-picks{gap:6px;margin-top:-2px}
+.mobile #modal .pa-forecasts{gap:6px}
+.mobile #modal .pa-forecasts label{
+  min-width:0;min-height:54px;padding:5px 8px;line-height:1.3;
+  gap:7px;background:#192e4a;border-color:#395977;touch-action:manipulation
+}
+.mobile #modal .pa-forecasts .avatar{width:32px;flex:none}
+.mobile #modal .pa-forecasts label>span:last-child{min-width:0;flex:1}
+.mobile #modal .pa-forecasts :is(b,bdi){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mobile #modal .pa-forecasts b{font-size:14px}
+.mobile #modal .pa-forecasts bdi{font-size:13px;color:#c8d8ec}
+.mobile #modal .pa-forecasts input{order:1;width:21px;height:21px}
+.mobile #modal .pa-forecasts label:has(:checked){
+  border-color:#7ef0dd;background:#14484b;box-shadow:inset 0 0 0 1px #7ef0dd
+}
+.mobile #modal .pa-forecasts label:has(:checked) bdi{color:#d6fff7}
+.mobile #modal .pa-forecasts label:focus-within{outline:2px solid #afe6ff;outline-offset:1px}
+.mobile .pa-remote-title{font-size:15px;margin-top:8px;font-weight:600;color:#c4d8ee}
+.mobile .pa-remote{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.mobile .pa-remote button{padding:5px 3px;font-size:15px}
+.mobile #modal :is(#skill,#bonus,#effect)>.primary{
+  position:sticky;z-index:2;bottom:var(--form-base);min-height:48px;
+  box-shadow:0 0 0 5px #121f35,0 -6px 12px #08152777
+}
+
+/* Keep the draw and stock counter together without shrinking card targets. */
+.mobile #modal .fd-bag{gap:9px}
+.mobile #modal .fd-bag #take.fd-deal{gap:8px;padding:10px}
+.mobile #modal .fd-pack{min-height:55px;padding-block:6px}
+.mobile #modal .fd-history{min-height:44px;font-size:14px}
+.mobile #modal .fd-caption{color:#c0d2e8;line-height:1.45}
+.mobile #modal .fd-heading strong{font-size:16px}
+.mobile #modal .fd-item .fd-desc{font-size:14px;line-height:1.42}
+.mobile #modal .fd-item .actions button{min-height:44px}
+.mobile #modal .fd-info{margin-top:0;color:#b8d7ef}
+.mobile #modal .fd-item .fd-title>span{font-size:12px}
+
+/* The same bottle editor also opens from settlement. */
+.mobile .pa-bottle-head{color:#e2f4ff}
+.mobile .pa-bottle-head .pa-finish{
+  width:auto;padding:7px 20px;min-height:44px;
+  color:#9cf6e6;background:#15414b;border-color:#5bacac
+}
+.mobile .pa-bottles{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.mobile .pa-bottles li{
+  display:flex;align-items:center;justify-content:space-between;gap:4px 10px;
+  flex-wrap:wrap;padding:8px 10px;border-radius:9px;background:#1a334d;
+  color:#bcd9ef;line-height:1.4;font-size:13px
+}
+.mobile .pa-bottles li b{font-size:14px;color:#9ef1dd;font-weight:600}
+.mobile .pa-bottle-list{margin:0;padding:0;background:transparent;border:none}
+.mobile .pa-bottle-list summary{min-height:44px;line-height:44px;color:#9fe8ee}
+.mobile #modal #juice .juice-subset .small{margin:0 0 6px}
+.mobile #modal #juice .juice-cards{gap:6px}
+.mobile #modal #juice .juice-cards label{min-height:83px;padding:7px 3px;gap:4px}
+.mobile #modal #juice .juice-cards b{font-size:30px}
+.mobile #modal #juice .juice-mode label{font-size:14px}
+.mobile #modal .pa-revoke{min-height:44px;color:#ffc49f;font-size:14px}
+@media(max-width:350px){
+  .mobile #modal :is(#skill,#juice) .seat-picks button{gap:4px;padding-inline:5px}
+  .mobile #modal :is(#skill,#juice) .seat-picks .avatar{width:27px}
+  .mobile #modal .pa-forecasts label{gap:5px;padding-inline:6px}
+  .mobile #modal .pa-forecasts .avatar{width:27px}
+  .mobile #modal .gene-line>span{flex-direction:column;gap:2px}
+  .mobile #modal #juice .juice-mode label{font-size:13px}
+  .mobile .pa-shadow{gap:5px;font-size:13px}
+}
+@media(max-height:495px){
+  .mobile #modal :is(#skill,#bonus,#effect)>.primary{position:static;box-shadow:none}
+}

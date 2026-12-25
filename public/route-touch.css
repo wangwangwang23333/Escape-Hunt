@@ -1,0 +1,64 @@
+/* Inline movement occupies the action tab. Keep the reference map independent. */
+.mobile .personal .spy-action{width:100%;min-height:44px;margin-top:7px}
+.mobile .player-card:has(#move){margin-top:0;gap:6px;grid-template-columns:minmax(0,1fr)}
+.mobile .player-card:has(#move)>.row{margin-bottom:-4px}
+.mobile .player-card:has(#move) .metrics{grid-template-columns:1fr 1fr 1fr 1.16fr;gap:4px}
+.mobile .player-card:has(#move) .metrics span{flex-flow:row wrap;align-items:center;justify-content:center;gap:3px;padding:5px 0;line-height:1.1}
+.mobile .player-card:has(#move) .metrics b{font-size:17px}
+.mobile .phone.has-dock:has(#move[data-scale]:not([data-scale="1"])){touch-action:pan-x pan-y pinch-zoom}
+#move{overflow-anchor:none;gap:8px}
+#move :is(.am-scroll,.am-picture){aspect-ratio:1080/914}
+#move .am-scroll{width:100%;scrollbar-width:none}
+#move:is(:not([data-scale]),[data-scale="1"]) .am-scroll{overscroll-behavior-y:auto}
+#move [data-am-zoom]{display:none}
+#move[data-scale]:not([data-scale="1"]) [data-am-zoom]{display:block;min-height:44px;color:var(--cyan);border-radius:11px;background:#1e3854}
+#move .sm-node.near:not(.focus){--room:#6debc6;--outline:#befff0;color:#082e39}
+#move .sm-node.near.gas{--outline:#ff8366}
+#move .am-dests{grid-template-columns:repeat(auto-fit,minmax(86px,1fr));padding:0;gap:6px;max-height:176px;scrollbar-width:thin}
+#move .am-dests:empty{display:none}
+#move .am-dests button{background:linear-gradient(145deg,#184750,#153942);color:#c3efe9;border:1px solid #368078;border-radius:11px;min-height:50px;padding:5px 3px;scroll-margin-block:6px}
+#move .am-dests b{font:750 18px/1.1 var(--num);color:#a2ffea}
+#move .am-dests span{font-size:13px;line-height:1.25}
+#move .am-dests button.am-risk{background:#402d3a;border-color:#ee8a71;color:#ffb699}
+#move .am-risk b{color:#ffe1d3}
+#move .am-dests button:active{background:#206359;border-color:#adffe9}
+#move:has([data-am-undo]:disabled) .am-preview{display:none}
+#move .am-preview .room-facts{padding:9px 10px}
+#move .am-commit{display:grid;min-width:0;grid-template-columns:minmax(0,1fr);gap:5px}
+#move .am-pathline{border:0;padding:0;gap:9px;min-height:28px}
+#move .am-itinerary{white-space:nowrap;overflow-x:auto;scrollbar-width:none;line-height:1.55;font-variant-numeric:tabular-nums}
+#move .am-itinerary b{font-size:17px}
+#move .am-itinerary span{font-size:14px}
+#move .am-left{font-size:14px;color:#a8f6e3;font-weight:650;white-space:nowrap}
+#move [data-am-reset]{color:#bbd0ec;background:none;border:0;min-height:38px;padding:0 6px;margin-block:-4px;font-size:14px}
+#move [data-am-reset][hidden]{display:none}
+#move .am-tips{line-height:1.4;color:#ffbf90}
+#move .am-commands{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px}
+#move .am-commands button{display:flex;align-items:center;justify-content:center;position:static;min-height:48px;gap:4px;font-size:16px;padding:8px 12px;border-radius:11px}
+#move [data-am-undo]{background:#233954;border:1px solid #405b79}
+#move .am-commands .primary:disabled{opacity:1;filter:none;color:#b8cbe4;background:#304864;border-color:#395575;box-shadow:none}
+@media(min-height:495px){
+ html:has(body.mobile #move){scroll-padding-bottom:calc(206px + env(safe-area-inset-bottom,0px))}
+ .mobile main.phone:has(#move){padding-bottom:calc(var(--dock) + 148px)}
+ .mobile #move .am-commit{position:fixed;bottom:var(--dock);inset-inline:0;width:min(100%,540px);margin:auto;z-index:4;padding:6px 12px 8px;background:#111f35;box-shadow:0 -6px 16px #0712216b;border-top:1px solid #314966}
+ .mobile:has(#move) #toast{bottom:calc(var(--dock) + 119px)}
+}
+@media(max-height:760px) and (min-height:495px){
+ .mobile main.phone:has(#move){padding-top:5px}
+ .mobile .personal:has(#move){padding-top:6px}
+ .mobile .personal:has(#move) .phone-phase{padding-bottom:5px}
+ .mobile .personal:has(#move) .countdown{font-size:28px}
+ .mobile .personal:has(#move) .timing:empty{display:none}
+ .mobile .player-card:has(#move)>.row{display:none}
+ .mobile .player-card:has(#move){margin-top:5px}
+ #move .am-scroll{width:min(100%,calc((100dvh - 365px) * 1.18));min-width:min(260px,100%)}
+ #move .am-dests button{min-height:46px}
+}
+@media(max-width:355px){
+ .mobile .player-card:has(#move) .metrics span{font-size:12px}
+ .mobile .player-card:has(#move) .metrics b{font-size:16px}
+ #move .am-commands button{padding-inline:9px;font-size:15px}
+ #move .am-pathline{gap:6px}
+ #move .am-itinerary b{font-size:16px}
+ #move .am-dests button{min-height:46px}
+}

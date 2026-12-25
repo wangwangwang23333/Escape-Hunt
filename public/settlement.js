@@ -1,0 +1,55 @@
+import {done,esc,icon,num} from './shared.js';
+
+const steps=['房间','战斗','暗影','火箭筒','毒气','水粮','道具','生死'];
+export const waitingForHost=s=>s.guided&&s.phase==='turn'&&done(s);
+const timeline=(current,completed)=>'<ol class="st-track" aria-label="本轮结算进度">'+
+  steps.map((title,i)=>'<li'+(i+1===current?' aria-current="step"':i<completed?' class="checked"':'')+
+    '><b>'+(i<completed?icon('check'):i+1)+'</b>'+title+'</li>').join('')+'</ol>';
+
+// A projection of the server phase. Browsing public results is always read-only.
+export function settlement(s,phone=false){
+  if(!s.guided)return '';
+  const c=s.checks||{};
+  if(waitingForHost(s)){
+    if(phone){
+      const food=s.round===1?'首轮免交水粮':c.interactive?'第 6 步确认水粮':'按预选上交水粮';
+      return '<section class="st-live" aria-label="结算准备">'+timeline(0,0)+
+        '<div class="st-next">'+food+(c.itemStage?' · 第 7 步确认道具':'')+'</div>'+
+        (c.warning?'<p class="caution">'+esc(c.warning)+'</p>':'')+'</section>';
+    }
+    const stage=(mark,title,desc)=>'<li><b>'+mark+'</b><div><strong>'+title+'</strong><p>'+desc+'</p></div></li>';
+    const skip=s.round===1?'首轮免交水粮。':c.interactive?'需要交水粮的玩家在手机确认。':'按本轮预选上交水粮。';
+    return '<section class="st-preview" aria-label="结算准备"><div class="st-title">'+icon('list')+'<h2>本轮结算顺序</h2></div>'+
+      '<ol>'+stage('1–5','房间、战斗、暗影、火箭筒、毒气','房主开始结算后，按顺序自动处理。')+
+      stage('6','水粮',skip)+stage('7','道具与回血',c.itemStage?'存活玩家确认道具，果汁逐瓶投骰。':'依次执行已安排的道具。')+
+      stage('8','生死判定','此时生命为 0 的玩家才成为暗影。达成复活条件的暗影下轮回归。')+'</ol>'+
+      (c.warning?'<p class="caution">'+esc(c.warning)+'</p>':'')+
+      '<div class="st-footer">'+icon('clock')+'核对参与者后，由房主开始结算</div></section>';
+  }
+  const step={rations:6,items:7,dice:7,review:8}[s.phase];
+  if(!step)return '';
+  const isReview=s.phase==='review',dice=c.dice;
+  // The phone already shows the current phase and clock. Keep the progress
+  // strip and its recap anchor without repeating the heading above the form.
+  if(phone&&!isReview)return '<section class="st-live" aria-label="结算第 '+step+' 步">'+timeline(step,step-1)+'</section>';
+  const content=s.phase==='rations'?'确认水粮':s.phase==='items'?'确认道具':
+    s.phase==='dice'?'果汁 · 第 '+Number(dice?.index||1)+' 瓶':'已结算 · 核对结果';
+  const next=s.phase==='rations'?'接下来确认道具':s.phase==='items'?'之后投骰或判定生死':
+    s.phase==='dice'?(dice?.result?'等待房主继续':'等待 '+num(s.current)+' 号投骰'):c.ended?'下一步揭晓排名':'下一步进入第 '+(s.round+1)+' 轮';
+  return '<section class="st-live" aria-label="本轮结算进度"><div class="st-title"><strong>'+
+    (isReview?'8 步完成':'第 '+step+' 步')+'</strong>'+(phone?'':'<b>'+content+'</b>')+'<small>'+next+'</small></div>'+
+    (isReview?'':timeline(step,step-1))+'</section>';
+}
+export function publicChanges(s){
+  if(!s.guided||s.phase!=='review')return '';
+  const old=s.history?.find(h=>h.round===s.round-1)?.scores||s.checks?.opening?.scores;
+  if(!old)return '';
+  const changes=[];
+  for(const {seat,score} of s.players){
+    const before=old.find(r=>r.seat===seat);
+    const n=before?.score??before?.hp;
+    if(!Number.isInteger(n)||!Number.isInteger(score)||n===score)continue;
+    changes.push('<span class="'+(n<score?'up':'down')+'"><b>'+num(seat)+' 号</b> '+n+' → '+score+'</span>');
+  }
+  return '<section class="st-health"><h3>生命变化</h3>'+(changes.length?'<div>'+changes.join('')+'</div>':'<small>全员生命持平</small>')+'</section>';
+}

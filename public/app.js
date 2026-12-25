@@ -1,0 +1,855 @@
+import {endChoices} from './player-turn.js';
+import {paneMemory} from './pane-memory.js';
+import {openJourney,syncJourney} from './journey.js';
+import {turnAlert} from './turn-alert.js';
+import {myCard} from './initiative.js';
+import {syncRecap} from './recap.js';
+import * as items from './items.js';
+import {initNotebook,syncNotebook,restoreNotebook,focusPlayer,recordScan} from './notebook.js';
+import {spawnChoice} from './atlas.js';
+import {spawn} from './routes.mjs';
+import * as ui from './handset.js';
+import {reveal,initCards} from './cards.js';
+import {initRitual,showRoll} from './ritual.js';
+import * as play from './play.js';
+import * as sound from './sound.js';
+import {$,esc,num,time,stages,advanceText,locationFields,who,done,btn,icon,floors} from './shared.js';
+import {guide,openingTips} from './handbook.js';
+import * as view from './views.js';
+import {recoveryUI} from './recovery.js';
+const [path='',code='']=location.pathname.split('/').slice(1);
+const host=path==='host', phone=path==='join', root=$('#root'), modal=$('#modal');
+const pathKey=(device,id)=>'floor:'+device+':'+id;
+const key=pathKey(path,code), api='/api/rooms/'+code;
+let token=host||phone?localStorage.getItem(key)||'':'';
+let state,cfg,skew=0,busy=false,toastId,sequence=0,stream,retry,order,confirmPos;
+let editVersion, noteTimer, noteQueue=Promise.resolve(), lastCommand=0;
+const reference=$('#reference'),picker=$('#touch-picker');
+const drafts=paneMemory(modal);
+const topPanel=()=>reference.open?reference:modal;
+let robotTimer,likeAfter=0,showFinalMap=location.hash==='#journey';
+let prefs={guided:true,rounds:6,opening:600,talk:180,turn:60,review:90,jobs:[]};
+try{Object.assign(prefs,JSON.parse(sessionStorage.getItem(key+':settings')||'{}'))}catch{}
+const now=()=>Date.now()+skew;
+const invite=()=>cfg.base+'/join/'+code;
+const me=()=>state?.players.find(p=>p.id===state.me);
+function notify(text){
+  const toast=$('#toast');toast.textContent=text;toast.className='show';
+  clearTimeout(toastId);toastId=setTimeout(()=>toast.className='',3200);
+}
+function dialog(title,body,kind='',hub=''){
+  const tools=phone&&state?.me&&['map','floor','public','personal','guide','book','history'].includes(kind);
+  const el=tools?reference:modal;
+  const hubs={map:'map',floor:'map',personal:'private',public:'public',guide:'guide',book:'guide'};
+  const backToForm=tools&&modal.open&&!modal.dataset.hub;
+  const active=phone&&state?.me&&!backToForm&&(hub||tools&&hubs[kind])||'';
+  el.dataset.hub=active||'';
+  const shortcuts=phone&&state?.me&&!active&&['sheet','map','floor','personal','public','guide','book','history','order','draw'].includes(kind);
+  if(!tools)editVersion=state?.version;
+  el.dataset.kind=kind;
+  delete el.dataset.page;
+  const timed=phone&&state?.me&&(active||['sheet','draw','order','confirm'].includes(kind));
+  const clock=timed?'<span class="panel-time" data-panel-time></span>':'';
+  // Primary tabs already have a way out. A reference opened in a form must return to that form.
+  const dismiss=body.includes('data-act="close"')||kind==='draw'&&body.includes('data-act="collect"');
+  const exit=backToForm?btn('close','返回','text map-return','back'):active||dismiss?'':
+    btn('close','','square','close','aria-label="关闭"');
+  el.innerHTML='<div class="dialog-head"><h2 id="'+(tools?'reference':'dialog')+'-title" tabindex="-1"'+(phone?' autofocus':'')+'>'+esc(title)+'</h2>'+clock+
+    (shortcuts?ui.shortcuts(kind):'')+exit+'</div><div class="dialog-body">'+body+'</div>';
+  if(active)el.insertAdjacentHTML('beforeend',ui.dock(state,active));
+  if(phone&&!tools)ui.touchFields(el,picker,state);
+  if(!el.open)el.showModal();
+  el.scrollTop=0;
+  if(tools||timed)tick();
+}
+// Players can be reading the handbook or writing a note when the host starts.
+let pendingAdvice;
+function showOpeningAdvice(){
+  if(!pendingAdvice||document.hidden||reference.open||modal.open)return;
+  const {job,me,code,tips}=pendingAdvice;
+  pendingAdvice=null;
+  if(state?.me===me&&state.code===code&&state.sheet?.job===job&&state.checks?.openingPending&&!state.sheet.ready)
+    dialog(job+' · 玩法建议',tips,'advice');
+}
+function closePrivate(){
+  pendingAdvice=null;
+  drafts.clear();
+  clearTimeout(noteTimer);picker.close();reference.close();modal.close();
+}
+function updateReference(s,old){
+  if(!reference.open)return;
+  if(reference.dataset.hub&&(!!s.sheet!==!!old?.sheet||s.phase!==old?.phase)){
+    const dock=reference.querySelector('.phone-dock');
+    if(dock)dock.outerHTML=ui.dock(s,reference.dataset.hub);
+  }
+  const kind=reference.dataset.kind,body=reference.querySelector('.dialog-body');
+  if(kind==='guide'&&(s.sheet?.job!==old?.sheet?.job||s.sheet?.shadow!==old?.sheet?.shadow)){
+    const tab=Number(reference.querySelector('[data-act=guide].on')?.dataset.id||0);
+    body.innerHTML=guide(tab,true,s);
+  }
+  if(kind==='public'){
+    const open=[...body.querySelectorAll('details')].map(d=>d.open), offset=reference.scrollTop;
+    body.innerHTML=view.publicInfo(s);
+    body.querySelectorAll('details').forEach((d,i)=>{if(open[i]!==undefined)d.open=open[i]});
+    reference.scrollTop=offset;
+  }
+  if(kind==='personal'){
+    const f=$('#notes');
+    if(!f)return;
+    if(s.phase==='lobby'&&old?.phase!=='lobby'){
+      clearTimeout(noteTimer);reference.close();forgetDraft(s);return;
+    }
+    if(!f.dataset.dirty&&s.private.notes!==old?.private?.notes){
+      restoreNotebook(s.private.notes);
+    }
+    syncNotebook(s);
+  }
+  if(['map','floor'].includes(kind)&&(
+    old?.sheet?.location!==s.sheet?.location||JSON.stringify([s.flags,s.checks?.hazards])!==JSON.stringify([old?.flags,old?.checks?.hazards])
+  ))dialog('九层剖面图',view.mapPage(s,phone),'map');
+}
+function confirm(title,msg,act,label,id=''){
+  confirmPos=state&&locationFields(state);
+  dialog(title,'<p>'+esc(msg)+'</p><div class="actions">'+btn('close','取消','secondary')+btn(act,label,'primary','','data-id="'+esc(id)+'"')+'</div>','confirm');
+}
+function erase(){
+  closePrivate();forgetDraft(state);
+  if(localStorage.getItem(key)===token)localStorage.removeItem(key);
+  if(host&&localStorage.floorLast===code)localStorage.removeItem('floorLast');
+  token='';
+}
+async function request(url,data,credential){
+  const headers={};
+  if(data)headers['Content-Type']='application/json';
+  if(credential)headers.Authorization='Bearer '+credential;
+  const controller=new AbortController(),t=setTimeout(()=>controller.abort(),12000);
+  try{
+    const r=await fetch(url,{headers,method:data?'POST':'GET',body:data&&JSON.stringify(data),signal:controller.signal});
+    const result=await r.json();
+    if(!r.ok)throw Object.assign(new Error(result.error||'请求未完成'),{status:r.status});
+    return result;
+  }catch(e){if(e.status)throw e;throw Error('连接失败，请检查局域网和电脑服务。')}
+  finally{clearTimeout(t)}
+}
+function accept(room,result){
+  if(!result.token||!result.state?.me)throw Error('未能恢复座位');
+  localStorage.setItem(pathKey('join',room),result.token);
+  localStorage.floorName=result.state.players.find(p=>p.id===result.state.me).name;
+  location.replace('/join/'+room);
+}
+const expectedTypes=['initiative','capacity','addBot','fillBots','botAct','roll','start','demo','remove','order','advance','pause','resume','extend','publish','undo','redo','reset'];
+async function perform(type,data={}){
+  const used=token;
+  if(host&&type==='advance'&&state.guided&&!state.demo){
+    data.showSteps=true;data.settlementMode='confirm';data.itemStage=true;data.initiative=true;data.waitForSettlement=true;
+    if(data.force&&state.phase==='rations')data.fallbackRations='available';
+  }
+  if(document.body.classList.contains('offline'))throw Error('正在重新连接。请等进度同步后再操作。');
+  const expected=expectedTypes.includes(type)&&host?{expectedVersion:modal.open?editVersion:state.version}:{};
+  let r;
+  try{r=await request(api+'/action',{type,...expected,...data},token)}
+  catch(e){
+    if(!e.status){await connectSnapshot();throw Error('连接中断，提交结果待核对。请检查当前状态后再操作。')}
+    throw e;
+  }
+  if(!used||used!==token)return;
+  if(type==='leave'){erase();location.replace('/join');return}
+  if(modal.open)modal.close();
+  paint(r.state);
+}
+const rec=recoveryUI({query:$,esc,number:num,dialog,modal,request,notify,perform,room:()=>state,clock:now,accept});
+function render(html){
+  // A note autosave or an unrelated seat update must not discard a route.
+  // Changed player, turn, travel permissions, position or hazards invalidate it.
+  const pending=phone&&root.querySelector('#move');
+  const scroll=pending?.querySelector?.('.am-scroll');
+  const offset=scroll&&[scroll.scrollLeft,scroll.scrollTop];
+  root.innerHTML=view.header(state,host,phone)+html;
+  const move=phone&&root.querySelector('#move');
+  if(move){
+    const owner=JSON.stringify([state.code,state.me,state.round,state.current,state.sheet.job]);
+    move.dataset.owner=owner;
+    if(pending&&pending.dataset.owner===owner&&pending.dataset.amOptions===move.dataset.amOptions){
+      move.replaceWith(pending);
+      if(offset)scroll.scrollTo(...offset);
+      const trail=pending.querySelector('.am-itinerary');
+      trail.scrollLeft=trail.scrollWidth;
+    }
+  }
+  if(!cfg?.persistent){
+    const preview=document.createElement('div');preview.className='preview';preview.textContent='预览房间 · 仅临时保存';
+    root.append(preview);
+  }
+  document.body.classList.toggle('mobile',phone);
+  syncRecap(root,state);
+  syncJourney(state);
+  if(showFinalMap&&state?.phase==='ended'&&state.journeys?.length){showFinalMap=false;openJourney(state)}
+}
+function entry(){
+  alertTurn(null);
+  state=null;
+  render(view.entry(code,localStorage.floorName||''));
+  if(code)rec.inspect(code,$('.launch')).catch(e=>notify(e.message));
+}
+function fail(msg){
+  state=null;closePrivate();
+  render('<main class="phone"><section class="box launch"><h2>'+esc(msg)+'</h2><p>检查房间号和网络，或重新开房。</p>'+btn('reload','重新连接','primary')+(phone?btn('changeRoom','换个房间','text'):'<a class="text" href="/">回到首页</a>')+'</section></main>');
+}
+const alertTurn=turnAlert();
+const incoming=s=>s?.sheet?.trades?.filter(t=>t.to===s.sheet.seat)||[];
+function refreshTrade(s,old){
+  const next=s.sheet?.plan?.tradeReply;
+  const added=incoming(s).find(t=>!incoming(old).some(q=>q.id===t.id&&q.from===t.from&&q.item===t.item));
+  if(modal.open&&modal.querySelector('.tr-panel')&&old?.sheet&&(
+      JSON.stringify([s.sheet?.trades,next,s.order,s.sheet?.bag])!==
+      JSON.stringify([old.sheet.trades,old.sheet.plan.tradeReply,old.order,old.sheet.bag]))){
+    const form=modal.querySelector('#offer');
+    const draft=form?new FormData(form):null;
+    picker.close();
+    if(s.phase!=='talk'||!s.sheet||s.initiative?.pending||s.checks?.openingPending)modal.close();
+    else{
+      const [title,markup]=play.panes('trade',s);
+      dialog(title,markup,'sheet');drafts.mark('trade');
+      for(const [field,value] of draft||[]){
+        const select=modal.querySelector('#offer')?.elements.namedItem(field);
+        if(select&&[...select.options].some(opt=>opt.value===value)){
+          select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));
+        }
+      }
+    }
+  }
+  if(added)notify(num(added.from)+' 号请求交易'+added.item+'，请确认');
+  else if(next&&next.id!==old?.sheet?.plan?.tradeReply?.id)notify(next.text);
+}
+function paint(s){
+  if(state&&s.version<state.version)return;
+  if(phone&&!s.me){erase();modal.close();entry();return}
+  const old=state;
+  const changed=old&&((s.phase==='turn'&&done(s)!==done(old))||s.initiative?.pending!==old.initiative?.pending||s.checks?.openingPending!==old.checks?.openingPending||s.checks?.dice?.id!==old.checks?.dice?.id||s.phase!==old.phase||s.current!==old.current||s.round!==old.round);
+  const review=JSON.stringify(old?.recoveryRequests)!==JSON.stringify(s.recoveryRequests);
+  state=s;
+  if(phone)drafts.sync(s);
+  if(s.phase!=='items')items.resetItems();
+  if(phone&&old?.phase!=='lobby'&&s.phase==='lobby'&&old)forgetDraft(s);
+  if(modal.open&&['sheet','draw'].includes(modal.dataset.kind)){
+    if(changed||s.sheet?.job!==old?.sheet?.job||!s.sheet||
+      (modal.dataset.kind==='draw'&&JSON.stringify(s.sheet?.lastDraw)!==JSON.stringify(old?.sheet?.lastDraw))){
+      picker.close();modal.close();
+    }
+    else if(JSON.stringify(s.sheet)===JSON.stringify(old.sheet)&&JSON.stringify(s.order)===JSON.stringify(old.order)&&editVersion===old.version)editVersion=s.version;
+  }
+  if(modal.open&&s.phase==='dice'&&s.checks.dice.result&&modal.querySelector('[data-act=rollFor]'))modal.close();
+  if(changed&&modal.open&&['confirm','order','publish','settings','floor','capacity'].includes(modal.dataset.kind))modal.close();
+  if(phone&&modal.open&&modal.dataset.kind==='advice'&&
+    (!s.checks?.openingPending||s.sheet?.ready||s.sheet?.job!==old?.sheet?.job))modal.close();
+  if(phone)updateReference(s,old);
+  if(modal.open&&modal.dataset.kind==='confirm'&&['items','rations'].includes(s.phase)&&s.version!==editVersion)modal.close();
+  if(phone)refreshTrade(s,old);
+  if(phone&&alertTurn(s,navigator,!document.hidden)){
+    if(modal.open && !['personal','waiting','pin'].includes(modal.dataset.kind))modal.close();
+    if(reference.open?!reference.dataset.hub:modal.open)notify('轮到你行动');
+  }
+  render(phone?view.phoneView(s):view.board(s,host,cfg,invite(),prefs));
+  if(phone){
+    const tips=openingTips(s,old);
+    if(tips)pendingAdvice={job:s.sheet.job,me:s.me,code:s.code,tips};
+    if(!s.checks?.openingPending||s.sheet?.ready||pendingAdvice?.job!==s.sheet?.job)pendingAdvice=null;
+    showOpeningAdvice();
+  }
+  const flipped=phone&&old&&myCard(s)&&(!myCard(old)||s.round!==old.round);
+  root.classList.toggle('ord-fresh',!!flipped);
+  if(flipped){
+    notify('你抽到第 '+myCard(s).rank+' 位');
+  }else if(phone&&s.phase==='talk'&&s.sheet&&old?.round===s.round&&!s.initiative?.pending&&
+    !s.checks?.openingPending&&old.sheet&&!old.initiative?.pending&&!s.sheet.plan.tradeReply&&s.order.indexOf(s.sheet.seat)!==old.order.indexOf(s.sheet.seat)){
+    notify('顺位已调整，你现在是第 '+(s.order.indexOf(s.sheet.seat)+1)+' 位');
+  }else if(phone&&changed&&s.phase==='turn'&&s.sheet&&s.order[s.finished.length+1]===s.sheet.seat)notify('下一位是你，请准备');
+  if(phone||host||path==='screen')showRoll(s,old);
+  if(!phone)ui.showCheers();
+  if(host){sound.cue(s,old);scheduleBot(s)}
+  if(changed&&phone)window.scrollTo(0,0);
+  if(review&&modal.open&&modal.dataset.kind==='review')rec.review();
+  document.title=code+' · '+stages[s.phase]+' · 客厅主持台';
+  tick();
+}
+function scheduleBot(s){
+  clearTimeout(robotTimer);
+  if(s.phase!=='turn'||s.remaining!==null||done(s)||!s.players.some(p=>p.bot&&p.seat===s.current))return;
+  robotTimer=setTimeout(()=>{
+    if(state!==s||document.body.classList.contains('offline'))return;
+    if(busy||modal.open){scheduleBot(s);return}
+    lock(()=>click({act:'botAct'}));
+  },1800);
+}
+function tick(){
+  const face=$('[data-time]');
+  if(!face||!state){
+    const compact=phone&&$('[data-compact-clock]');
+    if(compact)compact.hidden=true;
+    reference.querySelector('.ref-turn')?.remove();
+    for(const clock of document.querySelectorAll('dialog[open] [data-panel-time]'))clock.textContent='';
+    return;
+  }
+  const s=state, paused=s.remaining!==null;
+  if(s.guided&&s.phase==='turn'&&done(s)){
+    reference.querySelector('.ref-turn')?.remove();
+    return;
+  }
+  const left=Math.max(0,Math.ceil((paused?s.remaining:s.deadline-now())/1000));
+  if(host)sound.timeout(s,left);
+  const hint=$('[data-hint]');
+  const info=paused?'已暂停':!left?'时间到':'';
+  const reading=time(left);
+  if(face.textContent!==reading)face.textContent=reading;
+  const compact=phone&&$('[data-compact-clock]');
+  if(compact){
+    const scrolled=face.getBoundingClientRect().bottom<compact.closest('header').getBoundingClientRect().bottom+8;
+    compact.hidden=!scrolled;
+    if(scrolled){
+      const text=paused?'已暂停':reading;
+      if(compact.textContent!==text)compact.textContent=text;
+      compact.classList.toggle('due',!paused&&left<=10);
+    }
+  }
+  if(phone&&(modal.open||reference.open)){
+    for(const timer of document.querySelectorAll('dialog[open] [data-panel-time]')){
+      const text=paused?'已暂停':time(left);
+      if(timer.textContent!==text)timer.textContent=text;
+      timer.classList.toggle('due',!paused&&left<=10);
+    }
+  }
+  if(hint&&hint.textContent!==info)hint.textContent=info;
+  const container=face.closest('.clockface,.phone-phase')||face.parentElement;
+  container.classList.toggle('urgent',!paused&&left<=10);
+  container.classList.toggle('expired',!paused&&!left);
+  if(reference.open){
+    const mine=s.phase==='turn'&&!done(s)&&me()?.seat===s.current;
+    const ration=s.phase==='rations'&&s.checks.rations.required.includes(me()?.seat)&&!s.checks.rations.confirmed.includes(me()?.seat);
+    const dice=s.phase==='dice'&&me()?.seat===s.current&&!s.checks.dice.result;
+    const call=reference.querySelector('.ref-turn');
+    const item=s.phase==='items'&&s.checks.items.required.includes(me()?.seat)&&!s.sheet?.plan.items;
+    const trades=s.phase==='talk'&&incoming(s).length;
+    const opening=s.checks?.openingPending&&s.sheet&&!s.sheet.ready;
+    const action=opening?'选出生地':trades?trades+' 条交易':s.initiative?.pending&&!myCard(s)?'抽顺位':item?'确认道具':mine?'轮到你':ration?'交水粮':dice?'投骰':'';
+    if(action&&reference.dataset.hub){
+      const el=call||document.createElement('button');
+      el.type='button';el.className='ref-turn';el.dataset.act='home';
+      if(el.dataset.label!==action){
+        el.dataset.label=action;
+        el.innerHTML=esc(action)+icon('next');
+        el.setAttribute('aria-label',action+'，回到行动页');
+      }
+      if(!call)reference.querySelector('.dialog-head').append(el);
+    }else call?.remove();
+  }
+  const caption=(!left&&!paused?'时间到 · ':'')+code+' · '+stages[s.phase]+' · 客厅主持台';if(document.title!==caption)document.title=caption;
+}
+function status(text){
+  const online=$('.online');if(online)online.textContent=text||'已连接';
+  document.body.classList.toggle('offline',!!text);
+}
+async function connect(){
+  if(!code||((host||phone)&&!token))return;
+  const gen=++sequence;
+  stream?.abort();clearTimeout(retry);stream=new AbortController();
+  try{
+    const r=await fetch(api+'/events',{headers:token?{Authorization:'Bearer '+token}:{},signal:stream.signal});
+    if(gen!==sequence)return;
+    if(!r.ok)throw Object.assign(new Error('房间已关闭或凭证已失效'),{status:r.status});
+    const reader=r.body.getReader(),decoder=new TextDecoder();
+    let buffer='';
+    while(gen===sequence){
+      const {value,done}=await reader.read();
+      if(done)break;
+      buffer+=decoder.decode(value,{stream:true});
+      const lines=buffer.split('\n');buffer=lines.pop();
+      for(const line of lines){
+        if(gen!==sequence)return;
+        if(line.startsWith(':cheer ')&&!phone){ui.fly(JSON.parse(line.slice(7)));continue}
+        if(!line.startsWith('data:'))continue;
+        const s=JSON.parse(line.slice(5));
+        if(phone&&!s.me){sequence++;erase();modal.close();entry();notify('已离开或已在新设备回座');return}
+        status('');paint(s);
+      }
+    }
+    throw Error('连接中断');
+  }catch(e){
+    if(gen!==sequence)return;
+    if(e.status===401||e.status===404){
+      erase();modal.close();
+      if(phone&&e.status===401){entry();return}
+      fail(e.message);return;
+    }
+    if(!state)fail('连接中断，正在重试');
+    status('重连中');retry=setTimeout(connect,2100);
+  }
+}
+async function lock(fn){
+  if(busy)return;
+  busy=true;
+  try{await fn()}catch(e){
+    if(e.status===409&&token&&(e.message.includes('版本')||e.message.includes('进度')||e.message.includes('状态已')||e.message.includes('刷新')||e.message.includes('房间已更新'))){
+      drafts.clear();picker.close();
+      if(!['personal','claim'].includes(modal.dataset.kind))modal.close();
+      await connectSnapshot();notify('房间进度已变化，已重新同步。请核对后再操作。');return;
+    }
+    if(e.status===401&&token){connect();return}
+    if(topPanel().open){
+      const target=topPanel().querySelector('.dialog-body')||topPanel();
+      const el=target.querySelector('.err')||target.appendChild(document.createElement('p'));
+      el.className='err';el.textContent=e.message;el.scrollIntoView({block:'nearest'});
+    }else notify(e.message);
+  }finally{busy=false}
+}
+async function saved(room){
+  const prev=localStorage.getItem(pathKey('join',room));
+  if(prev)try{
+    const s=await request('/api/rooms/'+room,undefined,prev);
+    if(s.me){location.replace('/join/'+room);return true}
+  }catch(e){if(e.status!==401)throw e}
+  return false;
+}
+async function connectSnapshot(){
+  try{const next=await request(api,undefined,token);paint(next)}
+  catch{connect()}
+}
+async function archives(){
+  const keys=Object.keys(localStorage).filter(k=>/^floor:host:[0-9]{4}$/.test(k));
+  const rooms=[];
+  for(let i=0;i<keys.length;i+=8){
+    await Promise.all(keys.slice(i,i+8).map(async k=>{
+      try{
+        const s=await request('/api/rooms/'+k.split(':')[2],undefined,localStorage.getItem(k));
+        if(s.me==='host')rooms.push(s);
+      }catch(e){if(![401,404].includes(e.status))throw e}
+    }));
+  }
+  rooms.sort((a,b)=>(b.savedAt||0)-(a.savedAt||0));
+  dialog('本机存档','<p>此浏览器可继续主持的房间</p>'+
+    (rooms.length?rooms.map(r=>'<a class="archive" href="/host/'+r.code+'"><span><b>'+r.code+'</b>　'+(r.demo?'演示 · ':'')+(r.round?'第 '+r.round+' 轮 · ':'')+stages[r.phase]+'<small>'+r.players.length+' 人　'+(r.savedAt?new Date(r.savedAt).toLocaleString('zh-CN'):'')+'</small></span>'+icon('next')+'</a>').join(''):'<p>暂无可继续的房间</p>'),'archives');
+}
+function draftKey(s){return key+':draft:'+s.me}
+function forgetDraft(s){try{if(s?.me)sessionStorage.removeItem(draftKey(s))}catch{}}
+function memo(){
+  dialog('笔记',view.personal(state),'personal');
+  const f=$('#notes');
+  try{
+    const draft=JSON.parse(sessionStorage.getItem(draftKey(state))||'null');
+    if(draft&&draft.notes!==state.private.notes&&draft.base===state.private.notes){
+      restoreNotebook(draft.notes);f.dataset.dirty='1';
+      f.querySelector('.draft-hint').textContent='已恢复本机草稿，请保存';
+    }
+  }catch{}
+
+}
+function saveNotes(f,quiet=false){
+  if(!f||!token||!me())return;
+  const data=Object.fromEntries(new FormData(f));
+  const id=me().id, used=token;
+  const msg=f.querySelector('.draft-hint');
+  if((!('job' in data)||data.job===state.private?.job)&&data.notes===state.private?.notes&&!f.dataset.dirty)return;
+  if(msg)msg.textContent='保存中…';
+  noteQueue=noteQueue.catch(()=>{}).then(async()=>{
+    if(!token||used!==token||me()?.id!==id)return;
+    const result=await request(api+'/action',{type:'save',...data},used);
+    if(used===token&&me()?.id===id&&result.state.version>=state.version)paint(result.state);
+    if(used===token&&me()?.id===id&&f.elements.job?.value===data.job&&f.elements.notes?.value===data.notes){
+      try{if(JSON.parse(sessionStorage.getItem(draftKey(state))||'null')?.notes===data.notes)forgetDraft(state)}catch{}
+      delete f.dataset.dirty;if(msg)msg.textContent='已保存';
+    }
+  }).catch(e=>{
+    if(msg)msg.textContent='保存失败。请检查连接，保留窗口后重试。';
+    if(!quiet)throw e;
+    if(!f.isConnected)notify('笔记未保存，请重新检查网络');
+  });
+  return noteQueue;
+}
+async function sheet(d){
+  const previous=JSON.stringify(state.sheet?.scan);
+  const expectedVersion=modal.open?editVersion:state.version;
+  await perform('sheet',{...d,expectedVersion});
+  if(!state?.sheet)return;
+  if(state.sheet.scan&&JSON.stringify(state.sheet.scan)!==previous){
+    const [title,body]=play.panes('scan',state);
+    dialog(title,body,'sheet');return;
+  }
+  if(d.op==='draw'&&state.sheet.lastDraw?.round===state.round){
+    dialog('抽取结果',reveal(state),'draw');return;
+  }
+  if(['draw','keep','pick','recycle','air','take','skill','discard','juice','use','move'].includes(d.op)){
+    if(state.sheet.over||state.sheet.loot.choose||state.sheet.loot.gold){
+      const [title,body]=play.panes('bag',state);
+      dialog(title,body,'sheet');drafts.mark('bag');return
+    }
+    if(d.op==='move'){window.scrollTo(0,0);return;}
+    if(d.op==='juice'&&!d.cancel&&moreDrinks(state,state.sheet.plan.juice.length))return click({act:'juice'});
+    if(d.op==='skill'&&state.sheet.plan.predict)notify('已预告 '+state.sheet.plan.forecast.length+' 人');
+    else notify(d.op==='use'||d.op==='juice'?'已更新预选':d.op==='skill'?'技能已提交':state.sheet.log.at(-1)||'完成');
+  }else if(d.op==='offer'){
+    const sent=state.sheet.trades.find(t=>t.from===state.sheet.seat);
+    notify(sent?'已发给 '+sent.to+' 号，等待对方确认':state.sheet.plan.tradeReply?.text||'请核对交易状态');
+    window.scrollTo(0,0);
+  }else if(['accept','reject'].includes(d.op))notify(state.sheet.plan.tradeReply?.text||'已更新交易');
+  else if(!['build','vote','ration','items'].includes(d.op))notify('已确认');
+}
+function moreDrinks(s,count){
+  return s.sheet.job==='饮品师'&&count<s.sheet.bag.filter(c=>c==='果汁').length;
+}
+function swipeBy(direction){
+  const panel=topPanel();
+  if(!phone||!state?.me||picker.open||(panel.open&&!panel.dataset.hub))return;
+  const active=panel.open?panel.dataset.hub:'home';
+  const pages=['home','map',state.sheet?'skill':'guide','public','private'];
+  const index=active==='guide'?2:pages.indexOf(active);
+  if(index===-1)return;
+  const tab=pages[(index+direction+pages.length)%pages.length];
+  lock(async()=>{
+    await click({act:'tab',tab});
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      const target=topPanel().open?topPanel().querySelector('.dialog-body'):$('.phone.has-dock');
+      target?.animate([{opacity:.62,translate:(direction*35)+'px 0'},{opacity:1,translate:'0 0'}],{duration:180,easing:'ease-out'});
+    }
+  });
+}
+async function click({act,id,seat,tab,tradeId}){
+  if(act==='tab'&&tab===topPanel().dataset.hub&&topPanel().open){
+    if(!['book','floor'].includes(topPanel().dataset.kind)){
+      topPanel().scrollTo(0,0);return;
+    }
+  }
+  if(reference.open&&reference.dataset.kind==='personal'&&$('#notes')?.dataset.dirty){
+    clearTimeout(noteTimer);await saveNotes($('#notes'));
+  }
+  if(['advance','done','force','advanceOK','applyUndo','applyRedo','extend','begin','reorder'].includes(act)){
+    const key=act==='advance'&&['rations','items'].includes(state.phase)?act+':'+state.phase:act;
+    if(Date.now()-lastCommand<450&&key===click.previous)return;
+    lastCommand=Date.now();click.previous=key;
+  }
+  const s=state,pos=s&&locationFields(s);
+  if(act==='tab'){
+    if(tab==='skill'){
+      reference.close();
+      if(modal.open&&modal.dataset.hub==='skill')return;
+    }
+    act=tab;
+  }
+  if(['build','bonus','skill','bag','logs','effect','scan','trade','use','rocket','vote','donate','juice'].includes(act)){
+    if(!s?.sheet)return;
+    if(modal.open)drafts.hold();
+    if(drafts.restore(act,act==='build'?'':id)){
+      if(act==='build'&&id){spawnChoice(id);play.tally()}
+      editVersion=s.version;tick();return;
+    }
+    const [title,html,kind]=play.panes(act,s,id);
+    dialog(title,html,kind||'sheet',act==='skill'?'skill':'');
+    drafts.mark(act,act==='build'?'':id);
+    if(act==='build'){spawnChoice($('#build').elements.location.value);play.tally()}
+    return;
+  }
+  switch(act){
+    case 'journey':return openJourney(s);
+    case 'home':{
+      const wasHome=!reference.open&&!modal.open;
+      reference.close();drafts.hold();modal.close();
+      if(wasHome)window.scrollTo(0,0);
+    }
+      return;
+    case 'drawHistory':if(s.sheet?.lastDraw)return dialog('本轮抽取结果',reveal(s),'draw');return;
+    case 'drawSeat':{
+      if(!s.initiative?.pending||myCard(s))return;
+      return perform('initiative',{back:Number(id),round:s.round,expectedVersion:s.version});
+    }
+    case 'fillOrder':{
+      const waiting=s.players.filter(p=>!p.bot&&!s.initiative.revealed.some(row=>row.seat===p.seat));
+      return confirm('代抽剩余顺位卡',waiting.map(p=>num(p.seat)).join('、')+' 号还没抽卡。只为未抽的玩家分配剩余牌，随后开始自由讨论。','fillOrderOK','代抽并开始讨论');
+    }
+    case 'fillOrderOK':return perform('initiative',{fill:true,round:s.round,expectedVersion:editVersion});
+    case 'stepItem':items.stepItem(s,id);return paint(s);
+    case 'itemsDone':return perform('items',{...items.selection(s),expectedVersion:s.version});
+    case 'stageDrinks':{
+      if(drafts.restore('stageDrinks')){editVersion=s.version;tick();return}
+      dialog('安排果汁',items.stageDrinks(s),'sheet');drafts.mark('stageDrinks');return;
+    }
+    case 'collect':{
+      if(s.sheet?.over||s.sheet?.loot.choose||s.sheet?.loot.gold)return click({act:'bag'});
+      return modal.close();
+    }
+    case 'capacity':return dialog('房间人数',view.capacity(s),'capacity');
+    case 'addBot':case 'fillBots':return perform(act,{expectedVersion:s.version});
+    case 'botAct':return perform('botAct',pos);
+    case 'roll':{
+      if(s.phase!=='dice'||s.checks.dice.result)return;
+      if(host&&!s.players.find(p=>p.seat===s.current)?.bot)return confirm('由房主代投','请先确认 '+num(s.current)+' 号无法在手机投骰。本瓶只会结算一次。','rollFor','代为投骰',s.checks.dice.id);
+      return perform('roll',{id:s.checks.dice.id,expectedVersion:s.version});
+    }
+    case 'rollFor':return perform('roll',{id,expectedVersion:editVersion});
+    case 'toggleCheers':localStorage.floorCheers=ui.cheerOn()?'off':'on';ui.showCheers();return notify(ui.cheerOn()?'点赞弹幕已开启':'本屏已隐藏点赞弹幕');
+    case 'cheer':{
+      if(Date.now()<likeAfter)return;
+      likeAfter=Date.now()+1500;
+      await request(api+'/action',{type:'cheer'},token);
+      const b=$('.like-key');if(b){b.classList.add('cheered');b.lastChild.textContent='已赞';setTimeout(()=>{b.classList.remove('cheered');b.lastChild.textContent='点赞'},1350)}
+      return;
+    }
+    case 'sound':return sound.toggle();
+    case 'book':
+      dialog('职业版规则手册',play.rulebook(id),'book');
+      topPanel().dataset.section=id||'';
+      return;
+    case 'plusGene':case 'minusGene':{
+      const el=modal.querySelector('[name="'+id+'"]');
+      if(act==='plusGene')el.stepUp();else el.stepDown();play.tally();return;
+    }
+    case 'cast':return sheet({op:'vote',level:id});
+    case 'clearJuice':
+      if(s.phase==='items'){drafts.clear();items.changeDrink(s);modal.close();return paint(s)}
+      return sheet({op:'juice',cancel:true});
+    case 'cancelGift':return sheet({op:act});
+    case 'recycle':return confirm('使用循环回收装置','本轮只能使用一次，从已消耗的牌中随机取回 1 张。'+(s.sheet.weight>=s.sheet.load&&!s.sheet.bag.includes('次元口袋')?'当前负重已满，抽到超重的牌将无法拾取，本轮次数仍会消耗。':'抽到后不能超过负重。'),'recycleOK','确认回收');
+    case 'recycleOK':return sheet({op:'recycle'});
+    case 'accept':case 'reject':return sheet({op:act,from:+id,tradeId});
+    case 'air':return sheet({op:act,round:+id});
+    case 'ground':return sheet({op:'take',item:id});
+    case 'discard':return confirm('确认丢弃','将 1 张'+id+'留在当前房间？','discardOK','确认丢弃',id);
+    case 'discardOK':return sheet({op:'discard',item:id});
+    case 'gold':return confirm('使用金条','消耗 1 金条，检视库存并额外挑选 1 张非金条道具。','goldOK','确认使用');
+    case 'goldOK':return sheet({op:'gold'});
+    case 'reload':return location.reload();
+    case 'create':{
+      const room=await request('/api/rooms',{});
+      localStorage.setItem(pathKey('host',room.code),room.token);
+      localStorage.floorLast=room.code;location.href='/host/'+room.code;return;
+    }
+    case 'full':
+      if(document.fullscreenElement)return document.exitFullscreen();
+      if(document.documentElement.requestFullscreen)return document.documentElement.requestFullscreen();
+      return notify('浏览器未提供全屏功能');
+    case 'archives':return archives();
+    case 'undo':case 'redo':{
+      const label=act==='undo'?'撤销':'重做';
+      const target=act==='undo'?s.undoLabel:s.redoLabel;
+      if(!target)return;
+      return confirm(label+'上一步',label+'「'+target+'」？所有设备将同步到恢复后的进度。计时将暂停，核对后再继续。',act==='undo'?'applyUndo':'applyRedo','确认'+label);
+    }
+    case 'applyUndo':case 'applyRedo':{
+      await perform(act==='applyUndo'?'undo':'redo');
+      return notify('进度已更新，请核对当前阶段');
+    }
+    case 'close':{
+      const el=topPanel();
+      if(el===modal&&phone)drafts.hold();
+      el.close();
+      return;
+    }
+    case 'guide':return dialog(phone?'说明书':'主持台说明书',guide(Number(id)||0,phone,phone?s:null),'guide');
+    case 'map':{
+      dialog('九层剖面图',view.mapPage(s,phone),'map');
+      if(id)reference.querySelector('[data-map-room="'+id+'"]')?.click();
+      return;
+    }
+    case 'floor':return dialog(id+' · 楼层详情',view.floorPage(id,s,host),'floor');
+    case 'mark':{
+      if(!floors.includes(id))return;
+      const set=new Set(s.flags);if(!set.delete(id))set.add(id);
+      await perform('publish',{...pos,flags:[...set]});return notify('已更新全场楼层标记');
+    }
+    case 'qr':return dialog('扫码入座或回座',view.qrLarge(invite()),'qr');
+    case 'copy':
+      try{await navigator.clipboard.writeText(invite());notify('已复制入房链接');if(modal.open)modal.close()}
+      catch{dialog('入房链接','<input readonly value="'+esc(invite())+'">');modal.querySelector('input').select()}
+      return;
+    case 'changeRoom':
+      closePrivate();state=null;
+      render(view.entry('',localStorage.floorName||''));
+      $('#join [name=code]').focus();return;
+    case 'recover':{
+      const f=$('#join [name=code]');
+      if(f&&!f.reportValidity())return;
+      const room=f?.value||code;
+      if(room&&!await saved(room))return rec.inspect(room,$('.launch'),true);
+      return;
+    }
+    case 'pin':return rec.secret();
+    case 'claim':return rec.select(seat);
+    case 'apply':return rec.apply(seat);
+    case 'review':return rec.review();
+    case 'deny':return perform('recovery',{id,approve:false});
+    case 'seat':return perform('seat',{seat:Number(id)});
+    case 'ready':return perform('ready',{ready:!me().ready});
+    case 'remove':return confirm('管理座位','移出 '+s.players.find(p=>p.id===id).name+' 并取消其回座凭证？','removeOK','移出',id);
+    case 'removeOK':return perform('remove',{id});
+    case 'leave':return confirm('离开房间','离开后会释放你的座位并删除你的私人笔记。','leaveOK','离开');
+    case 'leaveOK':return perform('leave');
+    case 'sortScan':{
+      if(!s.sheet?.scan||!modal.querySelector('.gp-scan'))return;
+      const el=modal.querySelector('.dialog-body');
+      el.innerHTML=play.panes('scan',s,id)[1];return;
+    }
+    case 'saveScan':{
+      if(!s.sheet?.scan||!modal.querySelector('.gp-scan'))return;
+      memo();
+      if(recordScan()){
+        clearTimeout(noteTimer);
+        await saveNotes($('#notes'));
+        notify('基因快照已记入第 '+s.round+' 轮');
+      }
+      return;
+    }
+    case 'noteSeat':memo();focusPlayer(Number(id));return;
+    case 'private':return memo();
+    case 'public':return dialog('公示',view.publicInfo(s),'public');
+    case 'history':return dialog('回合记录',view.history(s,true),'history');
+    case 'settings':return dialog('流程设置',view.settings(prefs),'settings');
+    case 'start':case 'demo':{
+      const n=s.players.length;
+      const prompt=prefs.guided?(n?(n===9&&prefs.rounds===6?'职业版 · 9 人。':'练习局 · '+n+' 人。')+'每人会收到秘密职业，请用手机完成加点与出生地选择。':'使用九个演示座位，模拟移动和投票。'):n?'已入座 '+n+' 人，其中 '+s.players.filter(p=>p.ready).length+' 人准备好。'+(prefs.jobs.length?'将随机发放候选职业。':'由玩家自行记录职业。'):'生成 9 个示例座位，不开放真人入座。用大屏可手动完成整套流程。';
+      return confirm(n?'确认人员已到齐':'体验主持流程',prompt+(prefs.guided&&n?'首轮准备 '+time(prefs.opening)+'。':'')+'共 '+prefs.rounds+' 轮，计时到点只提醒。','begin',n?'确认开始':'开始演示',act);
+    }
+    case 'begin':{
+      const {rounds,jobs,guided,...durations}=prefs;
+      if(!guided)delete durations.opening;
+      return perform(id,{rounds,durations,guided,interactive:guided&&id==='start',openingBattle:guided&&id==='start',itemStage:guided&&id==='start',initiative:guided&&id==='start',...(id==='demo'?{}:{jobs})});
+    }
+    case 'publish':return dialog('编辑公示',view.publish(s),'publish');
+    case 'order':order=s.order.slice();return dialog('调整本轮顺序',view.editOrder(s,order),'order');
+    case 'up':case 'down':{
+      const i=Number(id),j=i+(act==='up'?-1:1);
+      if(j<0||j>=order.length)return;
+      [order[i],order[j]]=[order[j],order[i]];
+      modal.querySelector('.dialog-body').innerHTML=view.editOrder(s,order);return;
+    }
+    case 'reorder':if(phone)return sheet({op:'order',order});return perform('order',{...pos,order});
+    case 'pause':case 'resume':case 'extend':return perform(act,pos);
+    case 'done':
+      if(s.guided){
+        confirmPos=pos;
+        return dialog('确认本轮行动',endChoices(s),'confirm');
+      }
+      return perform('done',pos);
+    case 'doneOK':return perform('done',{...confirmPos,expectedVersion:editVersion});
+    case 'advance':
+      if(s.phase==='playback'){
+        if($('.rc-reader .rc-stage'))return confirm('提前结束本段播放？','全场将进入手机操作，届时才开始计时。已经结算的结果仍可回看。','advanceOK',advanceText(s));
+        return perform('advance',pos);
+      }
+      if(s.phase==='items'){
+        const c=s.checks.items,missing=c.required.filter(n=>!c.confirmed.includes(n));
+        return missing.length?confirm('还有人未确认道具',missing.join('、')+' 号尚未确认。强制继续会沿用他们在行动时的预选，没有预选就不使用。生命为 0 的玩家可能因此变成暗影。','force','按预选结算'):
+          confirm('确认使用道具','按本次选择消耗道具。有果汁时请逐瓶投骰，再检查生死。','advanceOK','结算道具');
+      }
+      if(s.phase==='rations'){
+        const c=s.checks.rations,missing=c.required.filter(n=>!c.confirmed.includes(n));
+        return missing.length?confirm('还有人未交水粮',missing.join('、')+' 号尚未确认。代交会从这些玩家的背包中各取最多 1 水、1 粮，已确认的选择保持不变。','force','按背包代交并结算'):
+          confirm('确认水粮','全员已确认，按本次选择消耗水粮并继续结算。','advanceOK','结算水粮');
+      }
+      if(s.phase==='dice'){
+        if($('.rt-rolling')?.getAnimations({subtree:true}).some(a=>a.playState==='running'&&a.effect.getTiming().iterations!==Infinity))return notify('请等骰子落定');
+        return perform('advance',pos);
+      }
+      if(s.guided&&s.phase==='talk'&&s.checks.warning)return confirm('还有玩家未就绪',s.checks.warning+'建议取消后等待。强制推进会让未加点玩家使用 3 / 3 / 4 和 103 房，未处理的超重仍需在手机处理。','force','仍要推进');
+      if(s.checks?.openingPending)return confirm('结算出生战斗','确定锁定初始加点和出生房吗？同房的玩家先进行战斗或乱斗，公示后抽取第 1 轮顺位卡。','advanceOK','结算并公示');
+      if(s.guided&&s.phase==='turn'&&done(s)&&s.checks.warning)return confirm('仍有玩家未确认',s.checks.warning+'强制结算将取消未确认的赠礼。','force','取消未确认赠礼并结算');
+      if(s.guided&&s.phase==='turn'&&done(s))return confirm('开始八步结算',s.checks.interactive?'先播房间、战斗、暗影、火箭筒和毒气。看完后由房主开启手机操作，播放期间不计时。':'结算结果会显示在大屏，可撤销和重做。','advanceOK','开始结算');
+      if(s.phase==='turn'&&!done(s)&&!s.demo)return confirm('该座位尚未确认',s.current+' 号还没有点「我已完成」。请当面核对，继续后将结束该座位的本次行动。','force','代为确认');
+      if(s.phase==='review')return confirm('确认本轮结算','请核对楼层和公开数值。确认后将保存本轮记录。','advanceOK',advanceText(s));
+      return perform('advance',{...pos,force:s.demo});
+    case 'force':case 'advanceOK':return perform('advance',{...confirmPos,force:act==='force'});
+    case 'reset':return confirm('返回大厅','真人座位会保留。换座、增删成员或开新局前，可撤销这次返回并恢复本局。','resetOK','确认返回');
+    case 'resetOK':return perform('reset');
+  }
+}
+document.addEventListener('click',e=>{
+  const start=e.target.closest('[data-birth],[data-start-room]');
+  if(start){
+    const id=start.dataset.birth||start.dataset.startRoom;
+    if(start.closest('#build')&&spawn.includes(id)){spawnChoice(id);play.tally()}
+    else lock(()=>click({act:!start.closest('#build')&&spawn.includes(id)?'build':'map',id}));
+    return;
+  }
+  const b=e.target.closest('[data-act]');
+  if(b&&!b.disabled)lock(()=>click(b.dataset));
+});
+document.addEventListener('submit',e=>{
+  e.preventDefault();const f=e.target,fd=new FormData(f),d=Object.fromEntries(fd);
+  lock(async()=>{
+    if((f.dataset.sheet!==undefined||f.id==='move')&&f.querySelector('button.primary')?.disabled)return;
+    if(f.id==='juice'&&state.phase==='items'){
+      drafts.clear();items.changeDrink(state,play.sheetData(f,fd));modal.close();paint(state);
+      if(moreDrinks(state,items.selection(state).juice))return click({act:'stageDrinks'});
+      return;
+    }
+    if(f.id==='ration')return perform('ration',{water:fd.has('water'),food:fd.has('food'),expectedVersion:state.version});
+    if(f.dataset.sheet!==undefined||f.id==='move')return sheet(play.sheetData(f,fd));
+    if(f.id==='capacity'){
+      await perform('capacity',{capacity:+d.capacity});return notify('已设置房间人数为 '+d.capacity+' 人');
+    }
+    if(f.id==='claim'||f.classList.contains('approve-seat'))return rec.submit(f,d);
+    if(f.id==='join'){
+      if(!await saved(d.code))accept(d.code,await request('/api/rooms/'+d.code+'/join',{name:d.name.trim()}));
+    }else if(f.id==='notes'){
+      clearTimeout(noteTimer);await saveNotes(f);reference.close();notify('已保存');
+    }else if(f.id==='settings'){
+      const custom=[...new Set(d.jobs.split(/[\n,，、]/).map(x=>x.trim()).filter(Boolean))];
+      if(d.guided==='1'&&custom.some(x=>!play.knownJob(x)))throw Error('有职业名称不在手册内，请按手册名称填写或留空随机分配。');
+      if(d.guided!=='1'&&state.players.some(p=>p.bot))throw Error('人机需要职业版模式，请先移除人机。');
+      prefs={guided:d.guided==='1',opening:+d.opening,talk:+d.talk,turn:+d.turn,review:+d.review,rounds:+d.rounds,jobs:custom};
+      sessionStorage.setItem(key+':settings',JSON.stringify(prefs));modal.close();paint(state);
+    }else if(f.id==='publish'){
+      await perform('publish',{...locationFields(state),notice:d.notice,flags:fd.getAll('flag'),scores:state.players.map(p=>({seat:p.seat,score:Number(d['score'+p.seat])}))});
+      notify('公示已同步');
+    }
+  });
+});
+document.addEventListener('input',e=>{
+  if(e.target.closest('.gene-set'))play.tally();
+  if(e.target.id==='find-rule')play.findRule(e.target);
+  const form=e.target.form;
+  if(form?.id==='notes'&&['notes','job'].includes(e.target.name)){
+    try{sessionStorage.setItem(draftKey(state),JSON.stringify({notes:form.elements.notes.value,base:state.private.notes}))}catch{}
+    form.dataset.dirty='1';form.querySelector('.draft-hint').textContent='未保存';
+    clearTimeout(noteTimer);noteTimer=setTimeout(()=>saveNotes(form,true),650);
+  }
+});
+modal.addEventListener('cancel',()=>{if(phone)drafts.hold()});
+modal.addEventListener('close',()=>{if(!modal.open){picker.close();showOpeningAdvice()}});
+reference.addEventListener('close',()=>{
+  if(reference.open)return;
+  reference.replaceChildren();
+  showOpeningAdvice();
+});
+picker.addEventListener('close',()=>{if(!picker.open){picker.replaceChildren();picker.onclick=null}});
+reference.addEventListener('cancel',e=>{
+  if(reference.dataset.kind==='personal'&&$('#notes')?.dataset.dirty){
+    e.preventDefault();lock(()=>click({act:'close'}));
+  }
+});
+function shield(){
+  if(reference.open&&reference.dataset.kind==='personal'&&$('#notes')?.dataset.dirty){
+    clearTimeout(noteTimer);void saveNotes($('#notes'),true);
+  }
+  picker.close();reference.close();
+  if(phone)drafts.hold();
+  if(['draw','sheet','order','confirm'].includes(modal.dataset.kind)&&phone){modal.replaceChildren();modal.close()}
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)shield();else if(code)connect()});
+window.addEventListener('pagehide',shield);
+window.addEventListener('pageshow',e=>{if(e.persisted)connect()});
+window.addEventListener('online',connect);
+async function boot(){
+  if(host)sound.wireSound();
+  if(phone){initCards();initRitual();initNotebook();ui.wireSwipe(swipeBy)}
+  await play.loadBook();
+  cfg=await request('/api/config');skew=cfg.serverTime-Date.now();
+  if(!path){
+    const last=localStorage.floorLast;
+    let recent='';
+    if(last&&/^\d{4}$/.test(last)){
+      try{const r=await request('/api/rooms/'+last,undefined,localStorage.getItem(pathKey('host',last)));if(r.me==='host')recent=last}catch{}
+    }
+    return render(view.home(recent,cfg.persistent));
+  }
+  if(host&&!token){location.replace('/screen/'+code);return}
+  if(phone&&(!code||!token))return entry();
+  setInterval(tick,250);await connect();
+}
+boot().catch(e=>fail(e.message));

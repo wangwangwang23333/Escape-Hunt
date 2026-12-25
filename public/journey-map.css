@@ -1,0 +1,86 @@
+.jm-map {
+  position:relative;
+  isolation:isolate;
+  display:grid;
+  place-items:center;
+  container-type:size;
+  aspect-ratio:1080 / 894;
+  border-radius:10px;
+  background:#09192a;
+}
+/* The hit targets and the SVG share a single letterboxed content rectangle. */
+.jm-map .jm-canvas {
+  position:relative;
+  width:min(100cqw,calc(100cqh * 1080 / 894));
+  aspect-ratio:1080 / 894;
+}
+.jm-map .jm-board {
+  display:block;
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  overflow:visible;
+  pointer-events:none;
+}
+.jm-map button[data-jm-room] {
+  position:absolute;
+  margin:0;
+  padding:0;
+  min-width:0;
+  min-height:0;
+  border:0;
+  border-radius:9px;
+  background:transparent;
+  box-shadow:none;
+  touch-action:manipulation;
+  cursor:pointer;
+}
+.jm-map button[data-jm-room]:focus-visible,
+.jm-map button[data-jm-room]:active {outline:2px solid white;outline-offset:-1px}
+@media(hover:hover) {
+  .jm-map button[data-jm-room]:hover {outline:2px solid #cdf9ff;outline-offset:-1px;background:#fff1}
+}
+.jm-map .sm-stop,.jm-map .sm-stop-number,.jm-map .sm-link.special {display:none}
+.jm-map .sm-node {opacity:.76}
+.jm-map .sm-node.visited {opacity:1;--room:#523720;--outline:#ffbd5b}
+.jm-map .sm-node.visited :is(.sm-icon,.sm-number,.sm-name),.jm-map .sm-link.active {display:none}
+.jm-map .sm-link.chute.active ~ .sm-link.arrows {display:none}
+.jm-map .jm-place {--accent:#6cffe3;--tile:#073944}
+.jm-map .jm-place.is-via {--accent:#ffbd5b}
+.jm-map .jm-place.is-current {--accent:#ffda64;--tile:#553416}
+.jm-map .jm-card {fill:var(--tile);stroke:var(--accent);stroke-width:4.5}
+.jm-map .jm-gas {fill:#ff7064}
+.jm-map .jm-code {fill:#fff;font:800 31px Arial,'PingFang SC',sans-serif;text-rendering:geometricPrecision}
+.jm-map .jm-badge rect {fill:#8bf8e9}
+.jm-map .jm-badge.is-shadow rect {fill:#d0b0ff}
+.jm-map .jm-badge.is-picked rect {fill:#ffda64}
+.jm-map .jm-digit {fill:#0b2432;font:900 36px Arial,sans-serif}
+.jm-map .jm-digit.compact {font-size:26px}
+.jm-map .jm-trail path {fill:none;stroke-linecap:round;stroke-linejoin:round}
+.jm-map .jm-track {stroke:#291d11;stroke-width:16}
+.jm-map .jm-line {stroke:#ffcf47;stroke-width:10}
+.jm-map .jm-trail .jm-jump {stroke:#291d11;stroke-width:12;stroke-linecap:butt;stroke-dasharray:11 18}
+.jm-map .jm-arrow {stroke:#fff9dd;stroke-width:5}
+.jm-map .jm-stop rect {fill:#332817;stroke:#ffcf47;stroke-width:3}
+.jm-map .jm-number {font:800 31px Arial,sans-serif;text-rendering:geometricPrecision;fill:#fff9de;dominant-baseline:central}
+.jm-map .jm-origin rect {fill:#ffda64;stroke:#392008;stroke-width:2}
+.jm-map .jm-start {font:800 20px 'PingFang SC',sans-serif;fill:#392008;dominant-baseline:central}
+.jm-map .jm-move {display:none}
+.jm-map .jm-move circle {fill:#ffda64;stroke:#382308;stroke-width:4}
+@media(prefers-reduced-motion:no-preference) {
+  .jm-map .jm-move {
+    display:inline;
+    animation:jm-travel var(--jm-flight) linear both;
+    filter:drop-shadow(0 0 9px #ffcd37);
+  }
+  .jm-map .jm-badge.is-picked {animation:jm-land var(--jm-flight) linear both}
+  @keyframes jm-travel {
+    0%,100% {opacity:0}
+    6%,92% {opacity:1}
+  }
+  @keyframes jm-land {
+    0%,91% {opacity:0}
+    100% {opacity:1}
+  }
+}

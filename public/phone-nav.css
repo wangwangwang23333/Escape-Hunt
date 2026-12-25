@@ -1,0 +1,97 @@
+/* Joined tabs occupy the viewport. Short forms and confirmations stay bottom sheets. */
+.mobile{--top-safe:env(safe-area-inset-top,0px);--tab-top:calc(56px + var(--top-safe))}
+.mobile dialog[open][data-hub]:not([data-hub=""]){
+  height:100vh;height:100dvh;max-height:100vh;max-height:100dvh;
+  border:0;border-radius:0;margin:0 auto;overscroll-behavior-y:contain;
+  scroll-padding-top:calc(var(--tab-top) + 8px);background:#0f1e33
+}
+.mobile dialog[data-hub]:not([data-hub=""]) .dialog-head,.mobile header.pocket-bar{
+  padding:calc(6px + var(--top-safe)) 14px 6px;min-height:var(--tab-top);
+  background:#0c192d;border-color:#2b425e;gap:10px
+}
+.mobile header.pocket-bar{padding-inline:max(12px,calc((100% - 488px)/2))}
+.mobile dialog[data-hub]:not([data-hub=""]) .dialog-head h2{font-size:19px;font-weight:680}
+.mobile dialog[data-hub]:not([data-hub=""]) .dialog-body{padding-bottom:22px}
+.mobile .pocket-bar .identity{gap:8px}
+.mobile .pocket-bar .identity h2{font-size:16px}
+.mobile .pocket-bar nav{gap:6px}
+.mobile .pocket-bar nav button{min-width:45px;min-height:44px;font-size:14px;font-weight:600;border-radius:9px;padding-inline:4px}
+.mobile .pocket-bar nav button:active,.mobile .tool-key:active{background:#1f3954}
+.mobile .pocket-bar nav [data-act=pin]{color:#bfd1e9}
+.mobile .pocket-bar nav [data-act=guide]{color:var(--cyan)}
+.mobile .phone-phase .timing:empty{display:none}
+.mobile .panel-time{font:700 20px/1.2 var(--num);font-variant-numeric:tabular-nums}
+.mobile .dialog-head .ref-turn{
+  position:static;display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  background:#ff955f;color:#241407;padding:0 10px;border-radius:10px;min-height:44px;
+  white-space:nowrap;width:auto;font-size:14px
+}
+.mobile .dialog-head .ref-turn .ico{width:16px}
+.mobile #reference:has(.ref-turn){scroll-padding-top:calc(var(--tab-top) + 8px)}
+.mobile #reference[data-hub=guide] .rule-bar,.mobile #reference:has(.ref-turn) .rule-bar{top:var(--tab-top)}
+.mobile dialog:is([data-kind=guide],[data-kind=book]) .dialog-head{z-index:7}
+.mobile .dialog-head .map-return{min-height:44px;flex:none}
+.mobile .phone-dock .dock-key{font-size:13px;font-weight:600;gap:2px}
+.mobile .phone-dock .dock-key[aria-current]{background:#26354b;color:#ffae7e}
+.mobile .phone-dock .dock-key[aria-current] .ico{stroke-width:2.2}
+.mobile :is(.phone-dock,.dialog-head,.action-grid,.chairs,.pocket-bar) button{touch-action:manipulation}
+.mobile dialog:not(:has(.phone-dock)) .dialog-head .square{flex:0 0 44px}
+.mobile dialog .dialog-head:has(.panel-tools){padding:6px 8px 6px 13px;gap:3px}
+.mobile dialog .dialog-head:has(.panel-tools) .panel-time{font-size:16px;margin-right:2px}
+.mobile dialog .dialog-head:has(.panel-tools) .panel-tools button{width:44px;height:44px}
+.mobile .dialog-body [role=group].seat-picks{gap:7px}
+.mobile .seat-picks button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #87ecda}
+.mobile .launch .join-art{height:clamp(105px,20svh,175px)}
+.mobile .launch h1{font-size:24px}
+.mobile .launch:has(.joined-room){padding:16px}
+.mobile .launch .joined-room{display:flex;align-items:center;justify-content:space-between;color:#c3d6ed;font-size:16px;margin-top:10px}
+.mobile .launch .joined-room b{font:700 32px var(--num);letter-spacing:.06em;color:var(--cyan);vertical-align:middle}
+.mobile .joined-room .text{margin:0;min-height:44px;font-size:15px}
+.mobile #join input{min-height:50px;font-size:17px}
+.mobile #join .primary,.mobile [data-act=ready]{min-height:50px}
+.mobile .chairs{margin:12px 0 15px;gap:7px}
+.mobile .chairs button{position:relative;gap:5px;min-height:80px;padding:7px 3px;background:#172c47}
+.mobile .chairs button:disabled{opacity:1}
+.mobile .chairs button:enabled{background:#152841;color:#cbddf2;border:1px dashed #567694}
+.mobile .chairs button:enabled:active{border-color:var(--cyan);background:#234960}
+.mobile .chairs button .avatar{width:clamp(38px,min(13vw,7.4svh),62px);margin-bottom:0}
+.mobile .chairs button:enabled .avatar{opacity:.62}
+.mobile .chairs button.mine{background:#49332e;border-color:#ff9e64}
+.mobile .chairs button>.ico{position:absolute;right:4px;top:4px;width:19px;height:19px;padding:2px;color:#0a312a;background:#76e3c7;border-radius:50%}
+.mobile .phone [data-act=leave]{min-height:44px;justify-self:center;padding:0 16px;color:#acc1da}
+.mobile .phone[data-phase=lobby] .personal .row h2{font-size:17px}
+.mobile.offline #root:after,.mobile.offline dialog[open]:before{position:fixed;inset:auto 0 var(--dock);background:#963c22;text-align:center;color:white;padding:9px;font-size:14px;z-index:10;content:"连接中断，正在重试"}
+.mobile.offline:has(dialog[open]) #root:after{content:none}
+.mobile.offline dialog[open]:not([data-hub]),.mobile.offline dialog[data-hub=""]{padding-bottom:38px}
+.mobile.offline dialog[open]:not([data-hub]):before,.mobile.offline dialog[data-hub=""]:before{bottom:0}
+@media(max-width:370px){
+  .mobile .pocket-bar .identity h2{font-size:14px}
+  .mobile .pocket-bar nav button{font-size:13px;padding-inline:2px}
+  .mobile .pocket-bar .identity .avatar{width:32px}
+  .mobile header.pocket-bar{padding-inline:9px;gap:5px}
+  .mobile .pocket-bar nav{gap:3px}
+  .mobile dialog[data-hub]:not([data-hub=""]) .dialog-head{padding-inline:11px;gap:6px}
+  .mobile dialog[data-hub]:not([data-hub=""]) .dialog-head h2{font-size:17px}
+  .mobile dialog:not(:has(.phone-dock)) .dialog-head:has(.panel-time):has(.panel-tools){display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:auto auto;column-gap:4px;row-gap:0;padding-block:6px}
+  .mobile dialog:not(:has(.phone-dock)) .dialog-head:has(.panel-time):has(.panel-tools) :is(.panel-tools,.square){grid-row:1/3}
+  .mobile dialog .dialog-head .panel-tools{grid-column:2}
+  .mobile dialog .dialog-head .square{grid-column:3}
+  .mobile dialog .dialog-head:has(.panel-tools) .panel-time{grid-area:2/1;margin:0}
+  .mobile .phone-dock .dock-key{font-size:12px}
+  .mobile .chairs button{min-height:74px}
+}
+@media(max-height:670px){
+  .mobile .chairs{margin:8px 0 10px}
+  .mobile .chairs button .avatar{width:37px}
+  .mobile .chairs button{min-height:70px;gap:3px;padding-block:4px}
+  .mobile .launch .join-art{height:92px}
+}
+@media(min-width:650px){
+  .mobile dialog[open][data-hub]:not([data-hub=""]){border-inline:1px solid #2d455f}
+}
+.mobile .identity [data-compact-clock]{font:700 17px/1.1 var(--num);letter-spacing:.04em;color:var(--cyan)}
+.mobile .identity [data-compact-clock].due{color:#ffad7b}
+.mobile .identity small:has([data-compact-clock]:not([hidden])) .pocket-room{display:none}
+.drink-targets{display:grid;gap:6px}
+.drink-targets span{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;background:#0f1e33;padding:8px 10px;border-radius:10px;color:#c1d6ee;font-size:14px;font-variant-numeric:tabular-nums}
+.drink-targets b{color:#a8f7e8;font-weight:600}

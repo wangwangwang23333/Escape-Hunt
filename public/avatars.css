@@ -1,0 +1,88 @@
+/* Keep the portrait's box unchanged, including compact turn and ranking rows. */
+.avatar.avatar-shadow{
+  position:relative;isolation:isolate;overflow:visible;
+  border-color:#d9beff;
+  box-shadow:0 0 0 1px #9769de,0 0 9px #a378fa64;
+}
+.avatar-shadow::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;
+  pointer-events:none;
+  background:linear-gradient(138deg,#d2adff60,#7554bc19 46%,#62349a7d);
+  box-shadow:inset 1px 1px 3px #d7bdff91,inset -1px -2px 3px #46247c96;
+}
+.sh-ghost{display:block;position:absolute;height:auto;pointer-events:none}
+.avatar-shadow>.sh-ghost{
+  width:clamp(18px,59%,32px);right:-3px;bottom:-2px;
+  filter:drop-shadow(0 1px 1px #200739a6);
+}
+.sh-label{font-style:normal;font-weight:650;color:#e1caff}
+.identity .sh-label,.playername .sh-label{margin-left:.45em}
+.playername:has(.sh-label) small{font-size:clamp(11px,.9vw,16px);line-height:1.3}
+.public-row>.avatar{width:30px;flex:none;border-radius:8px}
+.public-row>b.sh-label{color:#e1caff}
+.public-row:has(.avatar){gap:7px;padding-block:7px}
+.public-row:has(.avatar) em{flex:none}
+.ord-grid .ord-face.sh-card:disabled{background:linear-gradient(145deg,#594283,#2a2f51)}
+.sh-card>.sh-ghost{top:3px;right:3px;width:clamp(17px,21%,24px)}
+.sh-seat{position:relative}
+.sh-seat>.sh-ghost{width:11px;right:-2px;top:-4px}
+.ord-line .sh-seat:not(.self),.turns .sh-seat:not(.now){background:#48366d;color:#eadcff}
+.ord-line .sh-seat.acting{outline-color:var(--cyan);color:var(--cyan)}
+@media(max-width:360px){
+  .public-row:has(.avatar){gap:5px;padding-inline:6px}
+  .public-row>.avatar{width:27px}
+  .public-row:has(.avatar)>b:last-child{width:auto;min-width:2.3em}
+  .identity .sh-label{margin-left:4px}
+}
+
+.seat-badges{display:flex;align-items:center;flex-wrap:wrap;gap:3px;min-width:0;margin-top:2px}
+.infection-badge,.adrenaline-badge{
+  display:inline-flex;flex:none;align-items:center;vertical-align:middle;
+  width:fit-content;padding:1px 5px;border:1px solid #ff919f;border-radius:6px;
+  background:#6a233b;color:#fff2f4;font-size:12px;font-weight:700;line-height:1.22;
+  white-space:nowrap;letter-spacing:0;font-variant-numeric:tabular-nums
+}
+.adrenaline-badge{color:#e3fff6;background:#145047;border-color:#68e8c2}
+.adrenaline-badge.both{max-width:100%;white-space:normal;text-wrap:balance;text-align:center}
+.adrenaline-badge.pending{color:#fff3c7;background:#57411b;border-color:#f0be5f}
+.mobile header.pocket-bar:has(.seat-badges){
+  display:grid;grid-template-columns:minmax(0,1fr) auto;row-gap:0;padding-bottom:7px
+}
+.pocket-bar>.seat-badges{grid-column:1/-1;margin:0 0 0 1px}
+#notes .nb-grid [data-nb=player]:has(.seat-badges){
+  display:grid;grid-template-columns:auto minmax(0,1fr);row-gap:4px
+}
+#notes .nb-grid .seat-badges{grid-column:1/-1;justify-content:center;margin:0}
+@media(max-width:380px){
+  #notes .nb-grid .adrenaline-badge{padding-inline:2px;letter-spacing:-.025em}
+}
+
+/* Reserve space for the seat and both effects without obscuring HP or turn order. */
+.lb-panel .playername>.seat-badges{display:flex}
+.lb-panel .seat-badges>span{font-size:clamp(12px,min(.91vw,1.96svh),16px);padding-inline:.27em}
+@media(min-width:571px){
+  .board-view .lb-panel:has(.adrenaline-badge){
+    --cols:7% minmax(clamp(238px,18.1vw,334px),1.3fr) minmax(0,1.45fr) 15%
+  }
+  .board-view .lb-panel.ordered:has(.adrenaline-badge){
+    --cols:7% minmax(clamp(210px,16.6vw,308px),1.24fr) minmax(0,1.36fr) 9% 13%
+  }
+  .lb-panel .playername:has(.seat-badges){font-size:min(1em,max(15px,2.9svh))}
+}
+@media(min-width:951px) and (max-width:1170px){
+  .lb-panel:has(.adrenaline-badge) .lb-life{
+    display:grid;grid-template-columns:minmax(0,1fr) 1.6em;gap:3px
+  }
+  .lb-panel:has(.adrenaline-badge) .lb-track{grid-column:1/-1;grid-row:2;height:7px}
+}
+@media(max-width:570px){
+  .board-view .line-items .lb-row:has(.seat-badges){min-height:max-content;padding-block:5px}
+  .lb-panel .lb-who:has(.seat-badges){
+    display:grid;grid-template-columns:31px minmax(0,1fr);gap:1px 4px
+  }
+  .lb-panel .lb-who .playername:has(.seat-badges){display:contents}
+  .lb-panel .playername:has(.seat-badges)>span:first-child{
+    white-space:normal;overflow-wrap:anywhere;font-size:12px
+  }
+  .lb-panel .playername>.seat-badges{grid-column:1/-1}
+}

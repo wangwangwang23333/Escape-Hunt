@@ -1,0 +1,588 @@
+'use strict';
+
+// Settlement follows sections 8–17 of the supplied rulebook. Only the eight
+// report lines, HP and the final ranking are intended for the public display.
+const crypto = require('node:crypto');
+const {byFloor, floor} = require('../public/routes.mjs');
+const {remove} = require('./stock.cjs');
+const journey = require('./journey.cjs');
+const MAX_HP = 10;
+const GAS = [1, 2, 2, 3, 3, 4];
+const FLOORS = Object.keys(byFloor);
+const list = players => players.map(p => p.seat + ' 号').join('、');
+const enabled = (room, id) => !room.game.blocked.includes(id);
+const ordered = room => [...room.sheets.values()].sort((a, b) => a.seat - b.seat);
+
+function log(p, text) {
+  p.log.push(text);
+  if (p.log.length > 24) p.log.splice(0, p.log.length - 24);
+}
+
+function hp(p, delta, source) {
+  const before = p.hp;
+  p.hp = Math.max(p.boost ? 1 : 0, Math.min(MAX_HP, before + delta));
+  const amount = p.hp - before;
+  log(p, source + ' · 生命 ' + (amount >= 0 ? '+' : '') + amount + '，现为 ' + p.hp);
+}
+
+function spend(room, p, item) {
+  if (!p.bag.includes(item)) return false;
+  remove(p, item);
+  room.game.spent.push(item);
+  return true;
+}
+
+function drop(p) {
+  p.bundle = [];
+  return p.bag.splice(0);
+}
+
+function showHP(room, players) {
+  const bySeat = new Map(players.map(p => [p.seat, p.hp]));
+  for (const player of [...room.players.values(), ...room.examples]) {
+    if (bySeat.has(player.seat)) player.score = bySeat.get(player.seat);
+  }
+}
+
+function onRound(room) {
+  room.report = [];
+  delete room.game.settlement;
+  const players = ordered(room);
+  for (const p of players) {
+    p.revived = p.shadow && p.blood >= 2;
+    if (p.revived) {
+      p.shadow = false;
+      p.hp = Math.min(MAX_HP, p.blood);
+      p.blood = 0;
+      log(p, '在 ' + p.location + ' 复活，生命 ' + p.hp + '，本轮免毒气和水粮');
+    }
+    p.boost = !p.shadow && !!p.nextBoost;
+    p.nextBoost = false;
+    if (!p.shadow) p.lastHp = p.hp;
+    if (p.boost) log(p, '肾上腺素生效，本轮速度 10，生命最低为 1');
+  }
+  showHP(room, players);
+}
+
+function combatant(p) {
+  let strength = p.power, gun = false;
+  for (const card of p.bag) {
+    if (card === '霰弹枪') strength += 4;
+    if (card === '刀' || card === '手枪') strength += 2;
+    if (card === '霰弹枪' || card === '手枪' || (card === '刀' && p.job === '雇佣兵')) gun = true;
+  }
+  return {p, strength, gun};
+}
+
+function groupByRoom(living) {
+  const groups = new Map();
+  for (const p of living) {
+    if (!groups.has(p.location)) groups.set(p.location, []);
+    groups.get(p.location).push(p);
+  }
+  return groups;
+}
+
+function roomsAndCombat(room, groups) {
+  // Immediate movement and draw effects have already run at the table.
+  const surgery = groups.get('B202') || [];
+  const operating = surgery.length === 2 && enabled(room, 'B202');
+  if (operating) for (const p of surgery) {
+    hp(p, 4, '手术');
+    journey.note(room, p, 'surgery');
+  }
+  room.report.push('房间效果已结算');
+  const events = combat(room, groups, {operating});
+  room.report.push(events.join('；') || '未发生战斗');
+}
+
+function combat(room, groups, {operating=false, opening=false}) {
+  const publicEvents = [];
+  const infections = opening ? [] : publicEvents;
+  // Legacy sessions did not have a separate birth encounter. Their first
+  // movement remains the initial, mark-only encounter for compatibility.
+  const marksOnly = opening || (room.round === 1 && !room.game.opening);
+  for (const [id, group] of groups) {
+    if (group.length < 2) continue;
+    if (!(id === 'B202' && operating)) {
+      const fighters = group.map(combatant);
+      const best = Math.max(...fighters.map(f => f.strength));
+      const suppression = fighters.some(f => f.strength === best && f.gun);
+      for (const {p, strength, gun} of fighters) {
+        journey.note(room, p, 'battle', group.length, opening);
+        if (strength === best) {
+          log(p, '战斗力 ' + strength + '，未受战斗伤害');
+          continue;
+        }
+        const full = suppression && !gun;
+        hp(p, -(full ? best : best - strength), full ? '枪械压制' : '战斗');
+      }
+      publicEvents.push(id + (group.length > 2 ? ' 乱斗' : ' 战斗'));
+    }
+    for (const carrier of group.filter(p => p.job === '病毒携带者')) {
+      for (const p of group) {
+        if (p === carrier) continue;
+        p.infect++;
+        if (!marksOnly) hp(p, 1 - group.length, '感染');
+        infections.push(p.seat + ' 号感染 ' + p.infect + ' 层');
+      }
+    }
+  }
+  // Sort room names independently of seat order. Never interleave private
+  // starting groups with the public list of infection markers.
+  return opening ? [...publicEvents.sort(), ...infections.sort()] : publicEvents;
+}
+
+function drain(room, living, shadows, groups) {
+  const sites = new Set();
+  let total = 0;
+  for (const shadow of shadows) {
+    const victims = (groups.get(shadow.location) || []).filter(p => p.job !== '暗影使者');
+    if (!victims.length) continue;
+    sites.add(shadow.location);
+    for (const target of victims) hp(target, -1, '暗影吸血');
+    shadow.blood += victims.length;
+    journey.note(room, shadow, 'drain', victims.length);
+    total += victims.length;
+    log(shadow, '本轮吸取 ' + victims.length + '，累计 ' + shadow.blood);
+  }
+  if (total) {
+    for (const p of living) if (p.job === '暗影使者') hp(p, total, '暗影恢复');
+  }
+  room.report.push(sites.size ? '发生暗影吸血 · ' + [...sites].join('、') : '未发生暗影吸血');
+}
+
+function rockets(room, living, groups) {
+  const sites = [];
+  for (const p of living) {
+    const site = p.plan.rocket;
+    if (!site || !p.bag.includes('火箭筒')) continue;
+    sites.push(site);
+    journey.note(room, p, 'rocket', site);
+    for (const target of groups.get(site) || []) hp(target, -4, '火箭筒');
+  }
+  room.report.push(sites.length ? '火箭筒袭击 · ' + sites.join('、') : '无火箭筒袭击');
+}
+
+function gas(room, living) {
+  const votes = new Map();
+  for (const p of living) {
+    const {vote, weight} = p.plan;
+    if (!FLOORS.includes(vote) || room.hazards.includes(vote)) continue;
+    const count = Number.isSafeInteger(weight) && weight > 0 ? weight : 1;
+    votes.set(vote, (votes.get(vote) || 0) + count);
+    journey.note(room, p, 'vote', vote, count);
+  }
+  const high = Math.max(0, ...votes.values());
+  const added = FLOORS.filter(f => votes.get(f) === high);
+  room.hazards.push(...added);
+  const modifiers = living.filter(p => p.job === '化学家').map(p => p.plan.chem);
+  for (const p of living) {
+    const site = p.location, level = floor(site);
+    if (!room.hazards.includes(level) || room.game.safe.includes(site) || p.revived ||
+        p.bag.includes('防毒面具') || (site === '202' && enabled(room, site))) continue;
+    if (site === 'B501' && !room.hazards.includes('B4')) continue;
+    let damage = GAS[Math.min(room.round, GAS.length) - 1];
+    for (const effect of modifiers) {
+      if (effect === 'plus' && added.includes(level)) damage += 2;
+      if (effect === site) damage -= 2;
+    }
+    hp(p, -Math.max(0, damage), '毒气');
+  }
+  room.report.push(added.length ? '新增毒气楼层 · ' + added.join('、') : '没有新增毒气楼层');
+}
+
+function check(ok, message, status=409) {
+  if (!ok) throw Object.assign(new Error(message), {status});
+}
+
+function owesRations(room, p) {
+  return room.round >= 2 && !p.shadow && !p.revived &&
+    !(p.location === 'B204' && enabled(room, 'B204'));
+}
+
+function availableRations(p) {
+  return {water:p.bag.includes('水'), food:p.bag.includes('粮食')};
+}
+
+function beginChoices(room, stage, required) {
+  room.game.settlement = {
+    stage, required:required.map(p => p.seat), openedAt:room.version + 1, changed:{}
+  };
+}
+
+function choiceStatus(room, stage, key) {
+  const state = room.game.settlement;
+  if (state?.stage !== stage) return null;
+  const confirmed = ordered(room).filter(p => state.required.includes(p.seat) && p.plan[key]);
+  return {required:state.required, confirmed:confirmed.map(p => p.seat)};
+}
+
+function checkChoiceVersion(room, p, expectedVersion, label) {
+  // Two seats may answer the same version concurrently. A stale answer for
+  // this seat, or one from a previous phase or undo, cannot replace it.
+  const state = room.game.settlement;
+  const minimum = Math.max(state.openedAt, state.changed[p.seat] || 0);
+  check(Number.isSafeInteger(expectedVersion) && expectedVersion >= minimum &&
+    expectedVersion <= room.version, label + '选择已更新，请刷新后再试');
+}
+
+function prepareRations(room, living) {
+  const required = living.filter(p => owesRations(room, p));
+  if (!required.length) return false;
+  const bots = new Set(room.examples.filter(p => p.bot).map(p => p.seat));
+  for (const p of required) {
+    p.plan.ration = bots.has(p.seat) ? availableRations(p) : null;
+  }
+  beginChoices(room, 'rations', required);
+  return true;
+}
+
+function rationStatus(room) {
+  return choiceStatus(room, 'rations', 'ration');
+}
+
+function chooseRation(room, me, {water, food, expectedVersion}) {
+  const p = room.sheets.get(me);
+  const state = room.game.settlement;
+  check(state?.stage === 'rations', '已结束水粮确认');
+  check(p && state.required.includes(p.seat), '本轮无需提交水粮', 403);
+  checkChoiceVersion(room, p, expectedVersion, '水粮');
+  check(typeof water === 'boolean' && typeof food === 'boolean', '请选择是否上交水和粮食', 400);
+  check(!water || p.bag.includes('水'), '没有可上交的水');
+  check(!food || p.bag.includes('粮食'), '没有可上交的粮食');
+  p.plan.ration = {water, food};
+  state.changed[p.seat] = room.version + 1;
+}
+
+function rations(room, living) {
+  const lines = [];
+  if (room.round >= 2) {
+    for (const p of living) {
+      const seat = p.seat + ' 号';
+      if (!owesRations(room, p)) {
+        lines.push(seat + '免交');
+        continue;
+      }
+      const supplied = ['水', '粮食'].filter(item => {
+        const chosen = room.game.interactive
+          ? p.plan.ration?.[item === '水' ? 'water' : 'food']
+          : p.plan.use.includes(item);
+        return chosen && spend(room, p, item);
+      });
+      const missing = ['水','粮食'].filter(item => !supplied.includes(item));
+      if (supplied.length) journey.note(room, p, 'ration', supplied);
+      if (missing.length) hp(p, -missing.length, '未上交' + missing.join('和'));
+      lines.push(seat + (supplied.length ? '交' + supplied.join('和') : '未交'));
+    }
+  }
+  room.report.push(lines.join('；') || (room.round === 1 ? '首轮免交水粮' : '无需上交水粮'));
+}
+
+function itemStatus(room) {
+  return choiceStatus(room, 'items', 'items');
+}
+
+function copies(cards, name) {
+  return cards.filter(item => item === name).length;
+}
+
+// A host can skip an unplayed turn. Legacy completed plans did not
+// carry a moved flag, so only an explicit false cancels the recovery.
+const hypnoticRecovery=p=>p.plan.hypno && p.plan.moved!==false;
+function prepareItems(room, living) {
+  if (!living.length) return false;
+  const bots = new Set(room.examples.filter(p => p.bot).map(p => p.seat));
+  for (const p of living) {
+    // Everyone still alive at this boundary gets the same prompt, including
+    // seats with zero HP or an empty bag. Only the owner sees card choices.
+    p.plan.items = null;
+    if (!bots.has(p.seat)) continue;
+    const missing = Math.max(0, MAX_HP - p.hp - Number(!!hypnoticRecovery(p)));
+    const bottles = Math.min(copies(p.plan.use, '果汁'), copies(p.bag, '果汁'));
+    const choices = p.job === '饮品师' ? p.plan.juice.slice(0, bottles) : [];
+    p.plan.items = {
+      pills:Math.min(copies(p.bag, '药片'), Math.ceil(missing / 2)),
+      adrenaline:p.plan.use.includes('肾上腺素') && p.bag.includes('肾上腺素'),
+      juice:p.job === '饮品师' ? choices.length : bottles, choices
+    };
+  }
+  beginChoices(room, 'items', living);
+  return true;
+}
+
+// null explicitly opts into a standard die. An omitted field or malformed
+// subset must never silently change the odds of a submitted bottle.
+function validJuiceFaces(faces) {
+  return faces === null || (Array.isArray(faces) && faces.length === 3 && new Set(faces).size === 3 &&
+    faces.every(n => Number.isInteger(n) && n >= 1 && n <= 6));
+}
+
+function chooseItems(room, me, {pills, adrenaline, juice, choices, expectedVersion}) {
+  const p = room.sheets.get(me);
+  const state = room.game.settlement;
+  check(state?.stage === 'items', '已结束道具确认');
+  check(p && !p.shadow && state.required.includes(p.seat), '本轮无需提交道具', 403);
+  checkChoiceVersion(room, p, expectedVersion, '道具');
+  check([pills, juice].every(n => Number.isSafeInteger(n) && n >= 0) &&
+    typeof adrenaline === 'boolean' && Array.isArray(choices), '请选择有效的道具和数量', 400);
+  check(pills <= copies(p.bag, '药片') && juice <= copies(p.bag, '果汁') &&
+    (!adrenaline || p.bag.includes('肾上腺素')), '背包中没有足够的道具');
+  check(choices.length === (p.job === '饮品师' ? juice : 0), '果汁使用数量与选择不一致', 400);
+  const targets = new Set(ordered(room).filter(s => !s.shadow).map(s => s.seat));
+  const selected = choices.map(choice => {
+    const {to, faces} = choice || {};
+    check(targets.has(to), '请选择存活玩家');
+    check(validJuiceFaces(faces), '请选择普通投骰或三张不同的效果卡', 400);
+    return {to, faces:faces === null ? null : [...faces]};
+  });
+  p.plan.items = {pills, adrenaline, juice, choices:selected};
+  state.changed[p.seat] = room.version + 1;
+}
+
+function juice(room, p, roll) {
+  const status = ['丢弃全部道具', '无事发生', '武力 +1', '速度 +1', '负重 +1', '生命 +2'];
+  log(p, '果汁抽中 ' + roll + ' · ' + status[roll - 1]);
+  switch (roll) {
+    case 1: (room.game.stock[p.location] ??= []).push(...drop(p)); break;
+    case 3: p.power++; break;
+    case 4: p.speed++; break;
+    case 5: p.load++; break;
+    case 6: hp(p, 2, '果汁'); break;
+  }
+}
+
+// Each queued instruction contains only values. A checkpoint between bottles
+// must survive serialization without rerunning earlier healing or card costs.
+function itemQueue(living) {
+  const queue = [];
+  for (const p of living) {
+    if (hypnoticRecovery(p)) queue.push({seat:p.seat, item:'催眠恢复'});
+    let bottle = 0;
+    // A submitted zero is a deliberate opt-out. Only a missing response
+    // (forced advance) or a legacy session retains the original plan.
+    const selected = p.plan.items;
+    const cards = selected ? [
+      ...Array(selected.pills).fill('药片'),
+      ...(selected.adrenaline ? ['肾上腺素'] : []),
+      ...Array(selected.juice).fill('果汁')
+    ] : p.plan.use;
+    const choices = selected?.choices ?? p.plan.juice;
+    for (const item of cards) {
+      if (!['药片', '肾上腺素', '果汁'].includes(item)) continue;
+      const choice = item === '果汁' && p.job === '饮品师' ? choices?.[bottle++] : null;
+      queue.push({seat:p.seat, item, target:choice?.to ?? p.seat, faces:choice?.faces});
+    }
+  }
+  return queue;
+}
+
+function consumeJuice(room, state, owner, target, faces) {
+  check(spend(room, owner, '果汁'), '这瓶果汁已不可用');
+  const roll = state.locked ?? (faces ? faces[crypto.randomInt(3)] : crypto.randomInt(1, 7));
+  delete state.locked;
+  juice(room, target, roll);
+  journey.note(room, owner, 'juice', target.seat, roll, target !== owner);
+  if (target !== owner) log(owner, target.seat + ' 号的果汁抽中 ' + roll);
+  state.used.push(owner.seat + ' 号使用果汁（' + roll + ' 点）');
+  return roll;
+}
+
+function rollDice(room, me, id) {
+  const state = room.game.settlement;
+  const die = state?.dice;
+  check(state?.stage === 'dice' && die && die.result === null, '请等待房主继续结算');
+  check(id === undefined || id === die.id, '这一瓶已结算，请刷新后再试');
+  check(me === 'host' || room.players.get(me)?.seat === die.seat, '请由本人或房主掷骰', 403);
+  const players = ordered(room);
+  const owner = players.find(p => p.seat === die.seat);
+  const target = players.find(p => p.seat === die.target);
+  die.result = consumeJuice(room, state, owner, target, state.queue[0].faces);
+  state.queue.shift();
+  showHP(room, players);
+}
+
+function items(room, living, state) {
+  const bySeat = new Map(living.map(p => [p.seat,p]));
+  while (state.queue.length) {
+    const {seat, item, target, faces} = state.queue[0];
+    const p = bySeat.get(seat);
+    if (item === '果汁' && p.bag.includes(item) && bySeat.has(target)) {
+      if (room.game.interactive || room.game.itemStage) {
+        state.stage = 'dice';
+        state.dice = {id:crypto.randomUUID(), index:++state.index, seat, target, result:null};
+        room.game.settlement = state;
+        return false;
+      }
+      consumeJuice(room, state, p, bySeat.get(target), faces);
+    } else if (item === '催眠恢复') {
+      hp(p, 1, item);
+    } else if (item !== '果汁' && spend(room, p, item)) {
+      journey.note(room, p, 'use', item);
+      if (item === '药片') hp(p, 2, '药片');
+      if (item === '肾上腺素') {
+        p.nextBoost = true;
+        log(p, '肾上腺素将在下一轮生效');
+      }
+      state.used.push(seat + ' 号使用' + item);
+    }
+    // A roll of 1 can discard the remaining cards, including a later bottle.
+    state.queue.shift();
+  }
+  room.report.push(state.used.join('；') || '没有使用公开结算道具');
+  return true;
+}
+
+function deaths(room, living, shadows, opening=false) {
+  // Freeze the death set once. Roles earlier in seat order cannot change
+  // which players were alive at this boundary.
+  const lost = living.filter(p => p.hp === 0);
+  const survivors = living.filter(p => p.hp > 0);
+  const loot = [];
+  const infection = lost.reduce((sum, p) => sum + p.infect, 0);
+  for (const p of lost) {
+    journey.note(room, p, 'shadow', opening);
+    loot.push(...drop(p));
+    Object.assign(p, {shadow:true, location:'B701', blood:0, infect:0, nextBoost:false});
+    log(p, '成为暗影，' + (opening ? '首轮' : '下轮') + '从 B701 出发');
+  }
+  for (const p of survivors) {
+    if (p.job === '入殓师' && lost.length) {
+      p.load += lost.length;
+      log(p, '负重 +' + lost.length);
+      if (loot.length) {
+        const [item] = loot.splice(crypto.randomInt(loot.length), 1);
+        p.bag.push(item);
+        journey.note(room, p, 'relic', item);
+        log(p, '收取遗物 · ' + item);
+      }
+    }
+    if (p.job === '病毒携带者' && infection) hp(p, infection, '感染恢复');
+    if (p.job === '预言家') {
+      const count = lost.filter(v => p.plan.forecast.includes(v.seat)).length;
+      if (count) {
+        journey.note(room, p, 'hit', count);
+        p.points += count * 2;
+        hp(p, count, '预告命中');
+        log(p, '获得 ' + (count * 2) + ' 点自由基因');
+      }
+    }
+  }
+  if (loot.length) (room.game.stock.B701 ??= []).push(...loot);
+  return { lost, survivors, pending:shadows.filter(p => p.blood >= 2) };
+}
+
+function openingBattle(room) {
+  check(room.round === 1 && room.game.openingPending && !room.game.opening, '出生战斗已结束');
+  const players = ordered(room);
+  const living = players.filter(p => !p.shadow);
+  const before = players.map(p => p.hp);
+  const events = combat(room, groupByRoom(living), {opening:true});
+  const {lost, survivors} = deaths(room, living, [], true);
+  if (lost.length) events.push(list(lost) + '成为暗影');
+  for (const p of survivors) p.lastHp = p.hp;
+  for (const p of players) log(p, '出生战斗结束，生命 ' + p.hp);
+  const scores = players.map((p,i) => ({seat:p.seat, hp:p.hp, loss:before[i] - p.hp}));
+  room.game.opening = {events, scores};
+  room.game.openingPending = false;
+  showHP(room, players);
+}
+
+function rank(room, players, survivors) {
+  if (survivors.length && room.round >= room.rounds) {
+    for (const p of survivors) {
+      const before = p.hp;
+      while (p.hp < MAX_HP && spend(room, p, '金条')) p.hp++;
+      if (p.hp > before) journey.note(room, p, 'convert', p.hp - before);
+      if (p.hp > before) log(p, '金条兑换 · 生命 +' + (p.hp - before));
+    }
+  }
+  function compare(a, b) {
+    if (!survivors.length) return b.lastHp - a.lastHp;
+    if (a.shadow !== b.shadow) return a.shadow ? 1 : -1;
+    return b.hp - a.hp || b.power - a.power;
+  }
+  const sorted = [...players].sort(compare);
+  let place = 1;
+  room.game.ranks = sorted.map((p, index) => {
+    if (index && compare(sorted[index - 1], p) !== 0) place = index + 1;
+    return {seat:p.seat, hp:p.hp, rank:place, score:10 - place};
+  });
+}
+
+function resolve(room) {
+  const game = room.game;
+  if (game.ended || game.resolvedRound === room.round) return 'review';
+  if (game.settlement) return game.settlement.stage;
+  journey.lockRoutes(room);
+  const players = ordered(room);
+  const living = players.filter(p => !p.shadow), shadows = players.filter(p => p.shadow);
+  const groups = groupByRoom(living);
+  room.report = [];
+  roomsAndCombat(room, groups);
+  drain(room, living, shadows, groups);
+  rockets(room, living, groups);
+  gas(room, living);
+  if (game.interactive && prepareRations(room, living)) {
+    showHP(room, players);
+    return 'rations';
+  }
+  return continueSettlement(room);
+}
+
+function continueSettlement(room, force=false, fallbackRations) {
+  const game = room.game;
+  if (game.ended || game.resolvedRound === room.round) return 'review';
+  const players = ordered(room);
+  const living = players.filter(p => !p.shadow), shadows = players.filter(p => p.shadow);
+  let state = game.settlement;
+  if (state?.stage === 'dice') {
+    check(state.dice.result !== null, '请先掷骰，再继续结算');
+  } else if (state?.stage === 'items') {
+    const status = itemStatus(room);
+    check(force === true || status.required.length === status.confirmed.length, '请等待所有人确认道具');
+    state = {queue:itemQueue(living), used:[], index:0};
+  } else {
+    const status = rationStatus(room);
+    check(!status || force || status.required.length === status.confirmed.length, '请等待所有人确认水粮');
+    if (status && force === true && fallbackRations === 'available') {
+      for (const p of living) {
+        // A confirmed refusal (including false/false) is binding. Deduction
+        // still occurs once in rations(), through the normal inventory path.
+        if (status.required.includes(p.seat) && p.plan.ration == null) p.plan.ration = availableRations(p);
+      }
+    }
+    rations(room, living);
+    if (game.itemStage && prepareItems(room, living)) {
+      showHP(room, players);
+      return 'items';
+    }
+    state = {queue:itemQueue(living), used:[], index:0};
+  }
+  if (!items(room, living, state)) {
+    showHP(room, players);
+    return 'dice';
+  }
+  delete game.settlement;
+  const {lost, survivors, pending} = deaths(room, living, shadows);
+  game.ended = room.round >= room.rounds || (players.length > 1 && survivors.length < 2);
+  if (game.ended) rank(room, players, survivors);
+  const changes = [lost.length ? list(lost) + '成为暗影' : '没有新增暗影'];
+  if (!game.ended && pending.length) changes.push(list(pending) + '下轮复活');
+  if (game.ended) changes.push('本局结束');
+  room.report.push(changes.join('；'));
+  for (const p of players) {
+    p.boost = false;
+    if (p.log.length > 24) p.log.splice(0, p.log.length - 24);
+  }
+  showHP(room, players);
+  game.resolvedRound = room.round;
+  return 'review';
+}
+
+// The host confirms an already committed result. Replaying the result must
+// not roll dice or consume items a second time.
+function finish() {}
+
+module.exports = {resolve, onRound, finish, openingBattle, continueSettlement, owesRations, rationStatus, chooseRation,
+  itemStatus, chooseItems, rollDice, validJuiceFaces};

@@ -1,0 +1,342 @@
+'use strict';
+const {randomInt,randomUUID}=require('node:crypto');
+const {ids,floor,name,spawn,neighbors,distance,byFloor}=require('../public/routes.mjs');
+const stock=require('./stock.cjs'),settle=require('./settle.cjs');
+const journey=require('./journey.cjs');
+const jobs=require('node:fs').readFileSync(require('node:path').join(__dirname,'../public/manual.txt'),'utf8').split('### 3.2')[1].split('## 4.')[0].split('\n').filter(l=>l.startsWith('| ')).slice(1).map(l=>l.split('|')[1].trim());
+const levels=Object.keys(byFloor);
+const steps=()=>['房间效果','战斗','暗影','火箭筒','毒气','水粮','道具与状态','死亡与复活'];
+const players=r=>[...r.sheets.values()];
+const bySeat=(r,n)=>players(r).find(s=>s.seat===n);
+const leader=s=>s.job==='意见领袖';
+// A saved turn can still have the old prophet vote bonus. Recompute only
+// uncounted ballots, including turns reopened via undo/redo. Never replay gas.
+function restoreVotes(room){
+ if(!['talk','turn'].includes(room.phase)||room.game?.settlement||room.game?.resolvedRound===room.round)return;
+ for(const s of players(room)){
+  if(s.job==='预言家'&&s.plan)s.plan.weight=s.plan.bonusVotes?10:1;
+ }
+}
+function check(ok,message,status=409){if(!ok)throw Object.assign(Error(message),{status})}
+function log(s,text){s.log.push(text);s.log=s.log.slice(-24)}
+function init(r,botJobs=new Map()){
+ const assigned=new Set(botJobs.values());
+ for(const p of r.personal.values())assigned.add(p.job);
+ const pool=jobs.filter(j=>!assigned.has(j));
+ Object.assign(r.game,{stock:{},spent:[],blocked:[],safe:[],ranks:[],ended:false,trades:[],news:[]});
+ for(const p of [...r.players.values(),...r.examples]){
+  const prior=r.personal.get(p.id),job=botJobs.get(p.id)||prior?.job||pool.splice(randomInt(pool.length),1)[0];
+  if(r.players.has(p.id))r.personal.set(p.id,{job,notes:prior?.notes||''});
+  const demo=!r.players.size;
+  const s={seat:p.seat,job,ready:demo,hp:10,lastHp:10,power:3,speed:3,load:4,location:demo?spawn[(p.seat-1)%6]:'',
+   shadow:false,blood:0,infect:0,revived:false,boost:false,nextBoost:false,bag:[],bundle:[],used:{},targeted:[],points:0,log:[],plan:{}};
+  if(demo&&job==='驯兽师'){s.power++;s.load++}
+  r.sheets.set(p.id,s);
+ }
+ stock.init(r)
+}
+function onRound(r){
+ settle.onRound(r);
+ r.report=[];Object.assign(r.game,{blocked:[],news:[],trades:[]});
+ for(const s of players(r)){
+  s.plan={moved:false,rocket:'',use:[],juice:[],vote:'',weight:1+(leader(s)?2*(r.sheets.size-1):0),chem:'',forecast:[],hypno:false,path:[]};
+  if(r.game.interactive)s.plan.ration=null;
+  if(r.game.itemStage)s.plan.items=null;
+  s.scan=null;s.forced='';
+  if(s.shadow&&s.location==='')s.location='B701';
+  log(s,'第 '+r.round+' 轮 · '+s.hp+' 生命');
+ }
+ stock.onRound(r);
+}
+function travel(r,s,secret=false){
+ const blocked=secret?r.game.blocked:r.game.blocked.filter(x=>!s.shadow&&s.location===x&&s.plan.moved);
+ return {rope:s.bag.includes('绳索'),shadow:s.shadow,helicopter:s.location==='202'&&r.round>1,blocked,basic:!!s.forced};
+}
+function maxSteps(s){return s.forced?5:s.boost?10:s.speed}
+function view(r,me){
+ const s=r.sheets.get(me);
+ return {...s,points:s.shadow?0:s.points,travel:travel(r,s),maxSteps:maxSteps(s),weight:stock.weight(s),over:stock.over(s),loot:stock.view(r,s),
+  trades:r.game.trades.filter(t=>[t.from,t.to].includes(s.seat)),
+  gift:players(r).find(x=>x.plan.gift?.to===s.seat)?.plan.gift||null,
+  eligible:players(r).filter(t=>!t.shadow).map(t=>t.seat),
+  gas:ids.filter(id=>r.hazards.includes(floor(id))&&(id!=='B501'||r.hazards.includes('B4')))};
+}
+function gassed(r,id){return r.hazards.includes(floor(id))&&(id!=='B501'||r.hazards.includes('B4'))&&!r.game.safe.includes(id)}
+function blockers(r){
+ if(r.phase==='items'){
+  const {required,confirmed}=settle.itemStatus(r);
+  const pending=required.length-confirmed.length;
+  return pending?'还有 '+pending+' 人未确认道具。':''
+ }
+ if(r.phase==='rations'){
+  const {required,confirmed}=settle.rationStatus(r);
+  const pending=required.length-confirmed.length;
+  return pending?'还有 '+pending+' 人未确认水粮。':''
+ }
+ if(r.phase==='turn'&&r.finished.length===r.order.length){
+  for(const s of players(r)){
+   const g=s.plan.gift;if(!g)continue;
+   if(!canDeliver(s,g.item))return '有一份赠礼与其他操作冲突，请撤销检查或取消这份赠礼。';
+   if(!canGive(bySeat(r,g.to),g.stat))return '请 '+g.to+' 号在手机完成赠礼基因选择。'
+  }
+ }
+ if(r.phase!=='talk'||(r.examples.length&&!r.players.size))return '';
+ const n=players(r).filter(s=>!s.ready||stock.over(s)||(!s.shadow&&s.points>0)).length;
+ return n?'还有 '+n+' 人需要确认加点、分配奖励或处理超重。':''
+}
+function summary(r){
+ // Only settled effects are public. An item selection is still editable until
+ // spend() consumes the card and sets nextBoost, possibly before a dice pause.
+ const living=r.phase==='ended'||r.phase==='lobby'||r.game.ended?[]:players(r).filter(p=>!p.shadow);
+ const adrenaline={
+  active:living.filter(p=>p.boost===true).map(p=>p.seat),
+  pending:living.filter(p=>p.nextBoost===true).map(p=>p.seat)
+ };
+ return {ready:players(r).filter(s=>s.ready&&!stock.over(s)&&(s.shadow||!s.points)).map(s=>s.seat),warning:blockers(r),
+  openingPending:r.game.openingPending===true,opening:r.game.opening??null,
+  itemStage:r.game.itemStage===true,items:settle.itemStatus(r),
+  interactive:r.game.interactive===true,rations:settle.rationStatus(r),dice:r.game.settlement?.dice??null,
+  hazards:r.hazards,report:r.report,news:r.game.news,ranks:r.game.ranks,ended:r.game.ended,
+  adrenaline,infected:players(r).filter(s=>s.infect>0).map(s=>[s.seat,s.infect]),shadows:players(r).filter(s=>s.shadow).map(s=>s.seat)};
+}
+const stats=['power','speed','load'], cn={power:'武力',speed:'速度',load:'负重'};
+function allocate(s,d,total,extra=false){
+ check(stats.every(k=>Number.isSafeInteger(d[k])&&d[k]>=0)&&stats.reduce((v,k)=>v+d[k],0)===total,'请分完 '+total+' 点，属性不能为负');
+ check(extra||d.speed>=1,'每轮必须移动，请至少保留 1 点速度');
+ for(const k of stats)s[k]=(extra?s[k]:0)+d[k];
+}
+function effect(r,s,id,d){
+ if(id==='201'){
+  for(const k of stats)s[k]++;
+  s.scan=players(r).map(t=>[t.seat,t.shadow?0:t.power,t.speed,t.shadow?0:t.load]);
+  log(s,'基因强化完成，三项属性各 +1');
+  journey.note(r,s,'boost');
+ }else if(id==='B304'){
+  allocate(s,d,s.power+s.speed+s.load);log(s,'已重分基因点');
+  journey.note(r,s,'redistribute');
+  for(const giver of players(r)){
+   const g=giver.plan.gift;
+   if(g?.to!==s.seat||!g.stat||canGive(s,g.stat))continue;
+   delete g.stat;
+   log(s,'原赠礼属性已无法转移，请重新选择基因');
+  }
+ }else if(id==='B101'){
+  if(d.room==='votes'){check(!s.plan.bonusVotes,'本轮已获得十倍基础票');s.plan.weight+=9;s.plan.bonusVotes=true;log(s,'本轮票数 '+s.plan.weight)}
+  else{check(ids.includes(d.room)&&gassed(r,d.room),'请选择尚未解毒的毒气房间');r.game.safe.push(d.room);log(s,d.room+' 已秘密解毒')}
+  journey.note(r,s,d.room==='votes'?'votes':'detox',d.room);
+ }else check(false,'这里没有可执行的操作');
+}
+function move(r,s,path,following=false){
+ check(!s.plan.moved,'本轮已经移动');
+ check(Array.isArray(path)&&path.length<= (following?1:maxSteps(s))&&path.every(x=>ids.includes(x)),'路线或步数无效');
+ const dest=path.at(-1)||s.location;
+ check(following||(s.forced?dest===s.forced:dest!==s.location),'必须移动到指定的有效终点');
+ let loc=s.location;
+ const opts=travel(r,s,true);
+ for(const next of path){
+  check(following||neighbors(loc,opts).includes(next),'通路不可用，可能有房间功能关闭。请重新选路');
+  opts.helicopter=false;
+  loc=next;
+  if(next==='102'&&!s.shadow&&!r.game.blocked.includes(next)){
+   s.hp=Math.max(s.boost?1:0,s.hp-1);log(s,'经过激光室，当前生命 '+s.hp)
+  }
+ }
+ s.location=dest;s.plan.moved=true;s.plan.path=path;
+ if(path.includes('102')&&!s.shadow&&!r.game.blocked.includes('102'))journey.note(r,s,'laser');
+ log(s,'抵达 '+dest+' '+name(dest));
+ if(!s.shadow&&dest==='201'&&!r.game.blocked.includes(dest))effect(r,s,dest,{});
+}
+function reply(s,text){
+ s.plan.tradeReply={id:randomUUID(),text};
+ log(s,text);
+}
+// A player offers a specific place in the order, not an unknown future place.
+// Invalidate every affected request if a different exchange or a leader moves it.
+function setOrder(r,order){
+ const old=r.order;
+ r.order=[...order];
+ if(!r.game.trades)return;
+ r.game.trades=r.game.trades.filter(t=>{
+  if(t.item!=='顺位卡'||[t.to,t.from].every(n=>old.indexOf(n)===order.indexOf(n)))return true;
+  for(const [a,b] of [[t.to,t.from],[t.from,t.to]])reply(bySeat(r,a),b+' 号的顺位交易已失效，请按新顺位重新发起。');
+  return false;
+ });
+}
+function changeTrade(r,s,d){
+ const t=bySeat(r,d.to),a=r.game.trades;
+ if(d.op==='offer'){
+  check(t&&t!==s&&!t.shadow&&!s.shadow&&t.ready&&s.ready,'请选择已就绪的存活玩家');
+  check(d.item==='顺位卡'||s.bag.includes(d.item),'未持有这张牌');
+  const replaced=a.find(x=>x.from===s.seat);
+  if(replaced&&replaced.to!==t.seat)reply(bySeat(r,replaced.to),s.seat+' 号已撤回'+replaced.item+'交易。');
+  delete s.plan.tradeReply;
+  r.game.trades=a.filter(x=>x.from!==s.seat);
+  r.game.trades.push({id:randomUUID(),from:s.seat,to:t.seat,item:d.item});
+  return;
+ }
+ const tr=a.find(x=>x.from===d.from&&(x.from===s.seat||x.to===s.seat));
+ check(tr&&(!d.tradeId||d.tradeId===tr.id),'请求已过期');
+ const owner=bySeat(r,tr.from),receiver=bySeat(r,tr.to);
+ if(d.op==='accept'){
+  check(s.seat===tr.to,'只能由对方接受');
+  if(tr.item!=='顺位卡')check(owner.bag.includes(tr.item),'对方已没有这张牌');
+ }
+ r.game.trades=a.filter(x=>x!==tr);
+ if(d.op==='accept'){
+  if(tr.item==='顺位卡')setOrder(r,r.order.map(n=>n===s.seat?owner.seat:n===owner.seat?s.seat:n));
+  else{stock.remove(owner,tr.item);s.bag.push(tr.item)}
+  journey.note(r,owner,tr.item==='顺位卡'?'exchange':'send',receiver.seat,tr.item);
+  journey.note(r,receiver,tr.item==='顺位卡'?'exchange':'receive',owner.seat,tr.item);
+  const rank=p=>tr.item==='顺位卡'?'，你现在是第 '+(r.order.indexOf(p.seat)+1)+' 位':'';
+  reply(owner,s.seat+' 号接受了'+tr.item+'交易'+rank(owner)+'。');
+  reply(receiver,'已接受 '+owner.seat+' 号的'+tr.item+'交易'+rank(receiver)+'。');
+ }else if(s===owner){
+  reply(owner,'已撤回给 '+tr.to+' 号的'+tr.item+'交易。');
+  reply(receiver,tr.from+' 号已撤回'+tr.item+'交易。');
+ }else{
+  const bot=r.examples.some(p=>p.bot&&p.seat===tr.to);
+  const why=bot&&tr.item==='顺位卡'?'，人机只换更靠前的顺位':'';
+  reply(owner,tr.to+' 号拒绝了'+tr.item+'交易'+why+'。');
+  reply(receiver,'已拒绝 '+tr.from+' 号的'+tr.item+'交易。');
+ }
+}
+function skill(r,s,d){
+ const p=s.plan,k=s.job,t=bySeat(r,d.to),u=s.used;
+ function spend(key,max=1){
+  check(!p[key]&&(u[key]||0)<max,'该技能本轮已用或已达次数上限');
+  p[key]=true;u[key]=(u[key]||0)+1;
+ }
+ check(!s.shadow,'暗影无法使用职业技能');
+ if(k==='驯兽师'){
+  check(s.location!==d.room&&distance(s.location,d.room)<=5,'猎犬只能前往 5 步内的其他房间');spend('dog',4);
+  stock.action(r,s,{op:'dog',room:d.room});
+ }else if(k==='催眠师'){
+  check(t&&!t.shadow&&!t.hypnotized&&!t.plan.moved&&!r.finished.includes(t.seat)&&ids.includes(d.room),'目标必须尚未移动且从未被催眠');
+  spend('hypnosis',4);
+  if(distance(t.location,d.room)<=5){t.hypnotized=true;s.targeted.push(t.seat);t.forced=d.room;t.plan.hypno=true;log(t,'被催眠，本轮终点为 '+d.room);log(s,'催眠成功');journey.note(r,s,'hypnosis',t.seat,d.room)}
+  else log(s,'超过 5 步，催眠失败');
+ }else if(k==='黑客'){
+  if(d.mode==='block'){check(ids.includes(d.room),'关闭目标无效');spend('block');r.game.blocked.push(d.room);log(s,'本轮已关闭 '+d.room);journey.note(r,s,'block',d.room)}
+  else{spend('remote');effect(r,s,d.mode,d)}
+ }else if(k==='私家侦探'){
+  check(!s.forced&&!p.moved&&t&&t!==s&&!s.targeted.includes(t.seat)&&t.location,'无法跟踪该目标');
+  spend('track',3);s.targeted.push(t.seat);move(r,s,[t.location],true);
+  journey.note(r,s,'track',t.seat);
+ }else if(k==='预言家'){
+  check(Array.isArray(d.targets)&&d.targets.length&&d.targets.length<=8&&d.targets.every(n=>n!==s.seat&&bySeat(r,n)?.shadow===false),'请选择其他存活玩家');
+  spend('predict',6);p.forecast=[...new Set(d.targets)];
+  journey.note(r,s,'predict',p.forecast);
+ }else if(k==='化学家'){
+  check(d.room==='plus'||ids.includes(d.room)&&gassed(r,d.room),'请选择调节方式');spend('chemical',r.rounds);p.chem=d.room;
+  journey.note(r,s,'chem',p.chem);
+ }else if(k==='慈善家'){
+  check(t&&t!==s&&!t.shadow&&!s.targeted.includes(t.seat)&&s.bag.includes(d.item),'请选择未受赠的存活玩家和道具');
+  check(!p.gift,'已预订赠礼');
+  check(stock.give(r,s,d.item)>0,'这张道具已安排使用，请先修改使用计划');
+  p.gift={to:t.seat,from:s.seat,item:d.item};
+  log(s,'已预留 1 张'+d.item+'，结算时赠予 '+t.seat+' 号');return;
+ }else check(false,'该职业的效果会自动生效');
+ log(s,'已发动职业技能 · 第 '+r.round+' 轮');
+}
+function canGive(s,k){return s&&!s.shadow&&stats.includes(k)&&s[k]>(k==='speed'?1:0)}
+function canDeliver(s,item){return s.bag.filter(x=>x===item).length>stock.planned(s,item)}
+function modify(r,id,d){
+ const s=r.sheets.get(id),talk=r.phase==='talk',p=s.plan;
+ if(d.op==='build'){
+  check(!r.game.opening,'出生战斗已结束，不能再修改出生地或初始加点');
+  check(talk&&r.round===1&&spawn.includes(d.location),'只能在首轮讨论时选择红色出生房间');
+  allocate(s,d,10);if(s.job==='驯兽师'){s.power++;s.load++}
+  s.ready=true;s.location=d.location;return;
+ }
+ if(d.op==='bonus'){
+  check(talk&&!s.shadow&&s.points>0,'没有待分配点数');allocate(s,d,s.points,true);
+  journey.note(r,s,'bonus',s.points);s.points=0;
+  r.game.news.push(s.seat+' 号分配奖励 · '+stats.map(k=>cn[k]+' +'+d[k]).join(' '));return;
+ }
+ if(r.game.openingPending&&['order','offer','accept','reject'].includes(d.op))
+  check(false,'请等出生战斗结束后再交易或调整顺位');
+ if(d.op==='order'){
+  check(talk&&leader(s)&&!s.shadow&&Array.isArray(d.order)&&d.order.length===r.order.length&&r.order.every(n=>d.order.includes(n)),'当前不能调整顺位');
+  setOrder(r,d.order);return;
+ }
+ if(talk&&['offer','accept','reject'].includes(d.op))return changeTrade(r,s,d);
+ if(d.op==='donate'){
+  const a=players(r).find(x=>x.plan.gift?.to===s.seat);
+  check(r.phase==='turn'&&a,'当前没有待确认的赠礼');
+  check(canGive(s,d.stat),'请保留至少 1 点速度，选择可转移的属性');
+  a.plan.gift.stat=d.stat;return;
+ }
+ if(!talk)check(r.current===s.seat&&!r.finished.includes(s.seat),'当前不能更改行动',403);
+ if(d.op==='cancelGift'){
+  check(r.phase==='turn'&&p.gift,'当前没有预订的赠礼');
+  log(s,'已取消向 '+p.gift.to+' 号赠送'+p.gift.item);delete p.gift;return
+ }
+ if(d.op==='discard'){check(s.location,'请先选择出生地');return stock.action(r,s,d)}
+ check(!talk,'请等待行动阶段');
+
+ if(d.op==='move'){check(!stock.over(s),'请先处理背包超重');return move(r,s,d.path)}
+ check(!s.shadow,'暗影不能操作物资、技能和投票');
+ if(d.op==='skill'){check(!s.choices?.length&&!s.goldOpen,'请先完成物资选择');return skill(r,s,d)}
+ if(d.op==='vote'){
+  check(levels.includes(d.level)&&!r.hazards.includes(d.level),'请选择未受毒气影响的楼层');p.vote=d.level;return;
+ }
+ check(p.moved,'请先确认移动');
+ if(d.op==='effect'){
+  check(!p.effect&&!r.game.blocked.includes(s.location)&&['B101','B304'].includes(s.location),'当前功能不可用');
+  effect(r,s,s.location,d);p.effect=true;return;
+ }
+ if(d.op==='rocket')check(!d.room||ids.includes(d.room),'目标房间无效');
+ if(r.game.interactive&&d.op==='use'&&['水','粮食'].includes(d.item))check(false,'请在水粮阶段确认上交');
+ if(d.op==='use'&&d.item==='果汁'&&s.job==='饮品师')check(false,'请在果汁面板选择目标与投骰方式');
+ if(d.op==='juice'){
+  check(!stock.over(s)&&!s.choices?.length&&!s.goldOpen,'请先处理背包选择或超重');
+  check(s.job==='饮品师'&&s.bag.includes('果汁'),'请选择饮品师的果汁');
+  if(d.cancel){p.juice=[];p.use=p.use.filter(a=>a!=='果汁');return}
+  const t=bySeat(r,d.to);
+  check(t&&!t.shadow,'请选择存活玩家');
+  check(settle.validJuiceFaces(d.faces),'请选择普通投骰或恰好三张不同的效果卡');
+  check(p.juice.length<s.bag.filter(a=>a==='果汁').length,'没有更多果汁');
+  p.juice.push({to:d.to,faces:d.faces});p.use.push('果汁');return;
+ }
+ check(['draw','keep','gold','pick','air','take','use','rocket','recycle'].includes(d.op),'道具操作无效',400);
+ return stock.action(r,s,d)
+}
+function prepare(r){
+ for(const t of r.game.trades)for(const n of [t.from,t.to])reply(bySeat(r,n),'讨论结束，未确认的'+t.item+'交易已失效。');
+ r.game.trades=[];for(const s of players(r)){if(!s.ready){s.ready=true;s.location=spawn[0];if(s.job==='驯兽师'){s.power++;s.load++}}}}
+function validateDone(r,id){
+ const s=r.sheets.get(id);
+ check(s.plan.moved,'请在地图上选择并确认本轮路线');
+ check(!s.choices?.length&&!s.goldOpen,'请先完成本次抽卡选择');
+ check(!stock.over(s),'请先处理超重的道具');
+ check(s.shadow||s.plan.vote||levels.every(f=>r.hazards.includes(f)),'请先提交本轮毒气票');
+ if(s.plan.gift)check(canDeliver(s,s.plan.gift.item),'赠品已被使用，请取消使用或赠送');
+}
+function auto(r,id){
+ const s=r.sheets.get(id);
+ if(!s.plan.moved)move(r,s,[neighbors(s.location,travel(r,s,true))[0]]);
+ if(!s.shadow){const free=levels.filter(x=>!r.hazards.includes(x));s.plan.vote=free.find(x=>x!==floor(s.location))||free[0]||''}
+}
+function resolve(r,force=false){
+ check(!r.report.length,'本轮已经结算');
+ for(const s of players(r)){
+  const g=s.plan.gift;if(!g)continue;
+  const t=bySeat(r,g.to);
+  if(force&&(!canGive(t,g.stat)||!canDeliver(s,g.item))){
+   log(s,'本轮赠礼未完成，已取消');delete s.plan.gift;continue
+  }
+  check(canGive(t,g.stat),'请 '+g.to+' 号在手机选择转移的基因后再结算');
+  check(canDeliver(s,g.item),'赠送道具不足，请撤销该操作');
+  stock.remove(s,g.item);t.bag.push(g.item);t[g.stat]--;s[g.stat]++;s.targeted.push(t.seat);
+  journey.note(r,s,'gift',t.seat,g.item,g.stat);
+  journey.note(r,t,'accept',s.seat,g.item,g.stat);
+  delete s.plan.gift;
+  log(s,'已赠送 1 张'+g.item+'给 '+t.seat+' 号');log(t,'收到 '+s.seat+' 号赠送的 1 张'+g.item);
+  r.game.news.push(t.seat+' 号转移 1 点'+cn[g.stat]+'给 '+s.seat+' 号');
+ }
+ return settle.resolve(r)
+}
+module.exports={init,setOrder,prepare,onRound,restoreVotes,modify,auto,view,validateDone,blockers,steps,summary,resolve,finish:r=>settle.finish(r),
+ openingBattle:settle.openingBattle,
+ chooseItems:settle.chooseItems,
+ chooseRation:settle.chooseRation,rollDice:settle.rollDice,continueSettlement:settle.continueSettlement};

@@ -1,0 +1,72 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {itemsView,stepItem,resetItems,selection}=require('../public/items.js');
+const {ritual}=require('../public/ritual.js');
+
+function game(phase){
+  return {
+    code:'0017',round:2,phase,me:'p1',
+    players:[{seat:1,id:'p1',name:'青空'},{seat:2,id:'p2',name:'可可'}],
+    checks:{interactive:true,[phase]:{required:[1,2],confirmed:[]}},
+    sheet:{seat:1,bag:['药片','肾上腺素','水'],hp:9,plan:{use:[],juice:[]}}
+  };
+}
+test('选药才显示回血和溢出，已提交仅在改选后可再次确认',()=>{
+  resetItems();
+  const s=game('items');
+  const phone=()=>itemsView(s,true);
+  assert.match(phone(),/生命 9 \/ 10/);
+  assert.doesNotMatch(phone(),/用药后|浪费/);
+  stepItem(s,'pills|1');
+  assert.match(phone(),/用药后 10 \/ 10.*浪费 1 点回复/);
+  stepItem(s,'adrenaline');
+  assert.match(phone(),/下轮速度 10，生命保底 1.*aria-pressed="true".*使用 2 张/);
+  s.sheet.plan.items=structuredClone(selection(s));
+  s.checks.items.confirmed=[1];
+  assert.match(phone(),/data-act="itemsDone"[^>]*disabled.*已提交<\/button>/);
+  assert.doesNotMatch(phone(),/已提交 ·|使用 2 张/);
+  stepItem(s,'pills|-1');
+  assert.match(phone(),/修改未提交.*重新确认 · 使用 1 张/);
+  assert.doesNotMatch(phone(),/用药后|浪费|data-act="itemsDone"[^>]*disabled/);
+  assert.doesNotMatch(itemsView(s),/用药后|肾上腺素|浪费|药片/);
+});
+
+test('水粮标明库存和扣血，提交后不复述选项，保底仍有提示',()=>{
+  const s=game('rations');
+  const phone=()=>ritual(s,true);
+  assert.match(phone(),/水 × 1.*粮食 × 0.*−1 血.*生命 9 → 8/);
+  assert.doesNotMatch(phone(),/背包暂无/);
+  s.sheet.hp=1;
+  s.sheet.boost=true;
+  s.sheet.plan.ration={water:true,food:false};
+  assert.match(phone(),/肾上腺素保底 1 血.*type="submit" disabled>已提交<\/button>/);
+  assert.doesNotMatch(phone(),/已提交 ·/);
+  assert.doesNotMatch(ritual(s),/水 × 1|粮食 × 0|肾上腺素/);
+});
+
+test('公屏投骰只列一次玩家，手机区分自用、给你和他人',()=>{
+  const s=game('dice');
+  s.checks.dice={seat:1,target:2,index:1,result:null};
+  assert.equal(ritual(s).match(/01 号/g).length,1);
+  assert.match(ritual(s,true),/给 02 号.*data-act="roll"/);
+  s.me='p2';
+  assert.match(ritual(s,true),/给你.*等待.*青空.*投骰/);
+  assert.doesNotMatch(ritual(s,true),/生效对象|data-act="roll"/);
+  s.checks.dice.target=1;
+  s.checks.dice.result=6;
+  assert.match(ritual(s),/自用.*青空.*6 点.*上限 10 血/);
+});
+
+test('道具页合并连续同人同效果的果汁，换人或改效果保留原序，公屏不含预选',()=>{
+  resetItems();
+  const s=game('items');
+  s.sheet.job='饮品师';
+  s.sheet.bag=Array(5).fill('果汁');
+  const me={to:1,faces:[3,4,5]};
+  s.sheet.plan.juice=[me,me,{to:2,faces:null},me,{to:1,faces:[2,4,6]}];
+  const html=itemsView(s,true);
+  assert.match(html,/自己 × 2 瓶.*3 \/ 4 \/ 5.*02 号 × 1 瓶.*普通投骰.*自己 × 1 瓶.*3 \/ 4 \/ 5.*自己 × 1 瓶.*2 \/ 4 \/ 6/);
+  assert.match(html,/使用 5 瓶/);
+  assert.doesNotMatch(itemsView(s),/drink-targets|三选一|饮品师|普通投骰/);
+});

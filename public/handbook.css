@@ -1,0 +1,94 @@
+/* Room, item and job lookups share the same structure as the source manual. */
+body:not(.mobile) dialog:is([data-kind=guide],[data-kind=book]){width:min(94vw,880px)}
+dialog:is([data-kind=guide],[data-kind=book]) .dialog-body{min-width:0;container-type:inline-size;container-name:manual}
+dialog:is([data-kind=guide],[data-kind=book]) .dialog-head{z-index:5}
+.rule-bar{position:sticky;z-index:2;top:59px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:7px;align-items:center;padding:8px 0;background:#121f35;box-shadow:0 0 0 4px #121f35}
+.mobile .rule-bar{top:56px}
+.mobile #reference:has(.ref-turn) .rule-bar{top:94px}
+#find-rule{margin:0;min-width:0;line-height:1.4;padding:10px 11px;background:#0a1529}
+.rule-back{padding:0 9px;min-height:44px;font-weight:600;color:#9fe7e0;border-radius:9px;background:#1d3851}
+.rule-status,.rule-index small{display:block;padding:12px 0 0;color:var(--dim)}
+.rule-status{padding:0 0 10px}
+.rule-quick{display:grid;gap:7px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.rule-link{border-radius:9px;border:1px solid #395d80;background:#172f4b;min-height:45px;font-size:15px;font-weight:550;color:#c2e3ff}
+.rule-link:hover,.rule-back:hover{border-color:var(--cyan);color:var(--cyan)}
+.rule-sources .ext{margin-top:12px}
+.guide-block h3,.rule h3{color:var(--cyan);margin:0 0 10px;font-size:16px}
+.rule section{margin-top:20px}
+.rule{padding:0;margin:0}
+.rule>summary{color:#d6e9ff;line-height:1.45;padding:15px 2px;font-weight:620;font-size:17px}
+.rule>summary::marker{color:#83a3c5}
+.rule[open]{padding-bottom:18px}
+.rule[open]>summary{color:white;background:linear-gradient(90deg, #26436777, transparent);padding-left:10px}
+.rule p,.rule ol,.rule ul,.rule pre{font-size:15px;line-height:1.7;margin:9px 0;color:#d0dcf1}
+.rule ol,.rule ul{padding-left:1.7em}
+.rule li{margin:5px 0}
+.rule li::marker{color:#90d9ef;font-weight:700}
+.rule strong{color:#fff}
+.rule mark{background:#ffcf86;color:#161f31;border-radius:2px}
+.rule pre{font-family:inherit;color:#a7f2df;background:#0b1a30;border-left:3px solid var(--cyan);padding:9px 13px;white-space:pre-wrap}
+.rule-table{width:100%;border-spacing:0;table-layout:fixed;border-radius:11px;overflow:hidden;border:1px solid #304867;font-size:15px;line-height:1.65;text-align:left;color:#e0ebfb;font-variant-numeric:tabular-nums}
+.rule-table :is(th,td){padding:11px 12px;vertical-align:top;overflow-wrap:anywhere}
+.rule-table thead th{background:#284261;color:#d9ebff;font-weight:650}
+.rule-table tbody th{color:#a6d7fe;font-weight:620}
+.rule-table tbody tr{background:#11233c}
+.rule-table tbody tr:nth-child(even){background:#172c48}
+.rule-table tbody tr+tr>*{border-top:1px solid #2b4160}
+.rule-table tr>*+*{border-left:1px solid #2b4160}
+.rule-table.cols-2 thead th:first-child{width:25%}
+.rule-table.cols-3 thead th:first-child{width:27%}
+.rule-table.cols-4 thead th:nth-child(1){width:13%}
+.rule-table.cols-4 thead th:nth-child(2){width:15%}
+.rule-table.cols-4 thead th:nth-child(4){width:21%}
+.rule-table.cols-5 thead th:nth-child(1){width:11%}
+.rule-table.cols-5 thead th:nth-child(2),.rule-table.cols-5 thead th:nth-child(4){width:12%}
+.rule-table.cols-5 thead th:nth-child(5){width:21%}
+@container manual (max-width:675px){
+  .rule-table :is(td,th){padding:10px 9px}
+  .rule-table.cols-2 thead th:first-child{width:28%}
+  .rule-table.cols-2[aria-label^="12.2"] thead th:first-child{width:58%}
+  .rule-table.cols-2[aria-label^="3.2"] thead th:first-child{width:calc(5em + 18px)}
+  .rule-table.cols-2[aria-label^="15.2"] thead th:first-child{width:60px}
+  .rule-table:is(.cols-4,.cols-5),.rule-table:is(.cols-4,.cols-5) tbody{display:block}
+  .rule-table:is(.cols-4,.cols-5) thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+  .rule-table:is(.cols-4,.cols-5) tr{display:grid;grid-template-columns:auto 1fr;padding-bottom:8px}
+  .rule-table:is(.cols-4,.cols-5) tbody tr>*{border:0}
+  .rule-table:is(.cols-4,.cols-5) tbody tr+tr{border-top:1px solid #426183}
+  .rule-table:is(.cols-4,.cols-5) tbody :is(th,td:nth-child(2)){background:#254261;font-size:16px;color:#ecf7ff;font-weight:650;padding:8px 11px;margin-bottom:5px}
+  .rule-table:is(.cols-4,.cols-5) tbody th{color:#89f0dc}
+  .rule-table.cols-4 tbody td:nth-child(2){text-align:right;font-size:14px;font-weight:450;color:#c0d6f2;align-content:center}
+  .rule-table:is(.cols-4,.cols-5) td:nth-child(n+3){grid-column:1/-1;padding:5px 11px;display:grid;gap:10px;grid-template-columns:4em 1fr}
+  .rule-table:is(.cols-4,.cols-5) td:nth-child(n+3)::before{content:attr(data-key);color:#9ebbdc;font-size:14px}
+  .rule-link,.rule-back{font-size:14px}
+}
+@container manual (max-width:380px){
+  .rule-quick{gap:5px}
+  .rule-link,.rule-back{font-size:13px}
+  .rule-back{padding:0 7px}
+  #find-rule{padding-inline:8px}
+  .rule-table :is(th,td){padding:9px 7px}
+  .rule-table.cols-3{font-size:14px}
+  .rule-table.cols-2 thead th:first-child{width:calc(4em + 15px)}
+  .rule-table.cols-2[aria-label^="3.2"] thead th:first-child{width:calc(5em + 15px)}
+  .rule-table:is(.cols-4,.cols-5) td:nth-child(n+3){padding-inline:9px;gap:6px;grid-template-columns:3.8em 1fr}
+}
+
+/* Seat-specific play suggestions stay separate from the rule tables. */
+.role-tips,.mobile dialog[data-kind=advice] .tips-list{
+  margin:0;border-radius:14px;border:1px solid #3b6481;
+  background:linear-gradient(115deg,#1d3d56,#192b46);padding:0 13px
+}
+.role-tips summary{display:flex;align-items:center;min-height:48px;gap:8px;padding:0;list-style:none}
+.role-tips summary::-webkit-details-marker{display:none}
+.role-tips summary .ico:first-child{color:#ffb676}
+.role-tips summary .ico:last-child{color:#94dcd8;margin-left:auto}
+.role-tips[open] summary .ico:last-child{transform:rotate(180deg)}
+.role-tips summary strong{font-size:16px;line-height:1.3}
+.tips-list{margin:0}
+.tips-list>div{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;gap:12px;padding:13px 0;font-size:15px;line-height:1.65}
+.role-tips .tips-list>div,.tips-list>div+div{border-top:1px solid #85c4fa30}
+.tips-list dt{color:#8bf0d8;font-size:14px;font-weight:650;white-space:nowrap}
+.tips-list>div:last-child dt{color:#ffbd8d}
+.tips-list dd{margin:0;color:#e9f4ff;text-wrap:pretty}
+.mobile [data-kind=advice] .dialog-head h2{font-size:19px}
+.mobile [data-kind=advice] .dialog-body{padding-bottom:max(16px,var(--safe))}

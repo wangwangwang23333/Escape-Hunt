@@ -1,0 +1,64 @@
+.room-facts{padding:8px 0 11px;border-bottom:1px solid #344765;font-size:14px;line-height:1.5;display:flow-root;min-width:0}
+.room-facts .rf-summary{display:flex;align-items:center;gap:8px;float:left;margin:0 8px 0 0}
+.room-facts .rf-summary b,.rf-label,.rf-source{font-size:12px;color:#96ebd8;font-weight:650}
+.room-facts .rf-summary b{line-height:21px;padding-inline:7px;background:#10363f;border-radius:6px}
+.dialog-body .room-facts p{margin:0;font-size:14px;line-height:1.55;color:#dceafd}
+.rf-label{clear:both;margin:7px 0 5px;color:#b4cbe8}
+.rf-stock{display:flex;flex-wrap:wrap;gap:5px}
+.rf-chip{display:flex;align-items:center;border-radius:8px;background:#1e324d;color:#f3f7ff;padding:2px 7px 2px 2px;font-size:13px;gap:5px}
+.rf-chip b{color:#ffcb97;font-size:13px;font-variant-numeric:tabular-nums}
+.room-facts .fd-thumb{width:28px;border-radius:6px}
+.rf-air{clear:both;margin-top:6px;font-size:13px}
+.rf-air summary{color:#98d8ff;font-size:14px;padding:10px 0;cursor:pointer}
+.rf-air>div{display:grid;grid-template-columns:4.5em 1fr auto;place-items:center start;gap:5px;padding:5px 0;border-top:1px solid #314561}
+.rf-air>div>span{color:#c1d2e8}
+.room-facts .rf-air p,.rf-source{margin-top:7px}
+.am-preview .room-facts,[data-dir-results]>.room-facts{border:1px solid #324969;border-radius:12px;background:#0e1c32;padding:10px 12px}
+.am-preview .rf-summary{float:none;justify-content:space-between;margin:0 0 5px;font-size:15px}
+.am-preview:empty{display:none}
+.am-info .am-head{display:flex;gap:6px;flex-wrap:wrap}
+.am-move .am-tips:empty{display:none}
+@media(max-width:370px){
+  .room-facts .fd-thumb{width:25px}
+  .am-info .am-head strong{font-size:15px}
+  .am-info .am-head button{padding-inline:4px}
+  .rf-stock{gap:4px}
+}
+
+/* The scan is a read-only snapshot. Fit the four columns without a sideways scroll. */
+.gp-open,.room-auto,.gp-summary,.gp-player,.gp-sort{display:flex;align-items:center;gap:7px}
+.gp-open,.room-auto{padding:10px 12px;border:1px solid #407b82;background:linear-gradient(120deg,#174348,#172d48);border-radius:11px;color:#a1f6e5;font-weight:660;font-size:15px;min-height:46px}
+.gp-open .ico:last-child{margin-left:auto}
+.room-auto{font-size:14px;font-weight:500}
+.room-details summary{min-height:42px;cursor:pointer;padding:10px 0;color:#b6daff}
+.room-details .room-facts{border:none}
+.mobile #modal:has(.gp-scan){max-height:94dvh}
+.mobile #modal:has(.gp-scan) .dialog-body{padding:8px 12px 15px}
+.gp-scan{min-width:0;display:grid;gap:8px;--gp-row:clamp(43px,6.05dvh,55px)}
+.gp-summary{justify-content:space-between;font-size:14px;color:#c6dbef;padding:4px}
+.gp-summary span{color:#80edd5}
+.gp-scan table{border:1px solid #324b69;border-spacing:0;border-radius:12px;overflow:hidden;width:100%;table-layout:fixed;background:#0c1a30}
+.gp-scan thead{color:#bcd2eb;background:#192f4a}
+.gp-scan th:first-child{width:46%}
+.gp-scan th,.gp-scan td{padding:0;text-align:center;font-weight:560}
+.gp-scan tbody th,.gp-scan td{border-top:1px solid #2b4260}
+.gp-scan tr.gp-me{background:#1e4351;color:#9df3e4}
+.gp-sort,.gp-player{font-size:14px;justify-content:center;min-height:42px;width:100%;font-weight:600;gap:4px}
+.gp-scan [aria-sort]:not([aria-sort=none]){color:#8df5e0}
+.gp-sort .ico{width:13px}
+.gp-scan th:first-child button{justify-content:flex-start;padding-left:7px}
+.gp-player{min-height:var(--gp-row);gap:6px}
+.gp-player .avatar{width:30px;flex:none;border-radius:8px}
+.gp-player b{font:700 16px var(--num);color:#afc6e3}
+.gp-player span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gp-player:active,.gp-sort:active{background:#294460}
+.gp-scan td b{display:inline-grid;place-items:center;font:730 20px var(--num);min-width:31px;min-height:31px;border-radius:9px;font-variant-numeric:tabular-nums}
+.gp-scan td .gp-high{color:#ffca93;background:#583929}
+.gp-save{position:sticky;bottom:0;font-size:15px}
+@media(max-width:360px){
+ .gp-sort,.gp-player{font-size:13px;gap:3px}
+ .gp-player .avatar{width:25px}
+ .gp-sort .ico{width:11px}
+ .gp-scan td b{font-size:18px}
+ .gp-save{font-size:13px}
+}

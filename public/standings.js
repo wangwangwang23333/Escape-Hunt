@@ -1,0 +1,87 @@
+import {btn,esc,icon,num,done,seat} from './shared.js';
+import {avatar,infectionLayers,statusBadges} from './avatars.js';
+
+// Mid-game order is by the published score only. Never break ties with
+// private combat stats. Official places are calculated at the end of play.
+export function standings(s){
+  const c=s.checks||{}, dead=new Set(c.shadows||[]);
+  const last=s.history?.find(h=>h.round===s.round-1)?.scores||c.opening?.scores||[];
+  const opening=s.round===1&&s.phase==='talk'&&c.opening;
+  const bySeat=new Map(last.map(p=>[p.seat,p.score??(p.hp+(opening?p.loss||0:0))]));
+  const sorted=s.players.slice().sort((a,b)=>Number(dead.has(a.seat))-Number(dead.has(b.seat))||
+    b.score-a.score||a.seat-b.seat);
+  let rank=1;
+  return sorted.map((p,i)=>{
+    const shadow=dead.has(p.seat), prev=sorted[i-1];
+    if(prev&&(prev.score!==p.score||dead.has(prev.seat)!==shadow))rank=i+1;
+    const old=bySeat.get(p.seat);
+    return {p,rank,shadow,infected:infectionLayers(s,p.seat),
+      delta:Number.isFinite(old)?p.score-old:0,order:s.order.indexOf(p.seat)+1};
+  });
+}
+function stateFor(s,n,shadow){
+  const {phase,checks:c}=s;
+  const draws=s.initiative;
+  if(draws?.pending){
+    const card=draws.revealed.find(r=>r.seat===n);
+    return card?['picked','第 '+card.rank+' 位']:['',seat(s,n).bot?'补抽':'待抽'];
+  }
+  if(phase==='talk'&&s.guided)return c.ready.includes(n)?['ok','就绪']:['wait','待确认'];
+  if(phase==='turn')return s.finished.includes(n)?['ok','完成']:s.current===n?['acting','行动中']:
+    s.order[s.order.indexOf(s.current)+1]===n?['next','下一位']:['',''];
+  if(phase==='items'||phase==='rations'){
+    const group=c[phase];
+    if(!group.required.includes(n))return ['rt-exempt',shadow?'':phase==='rations'?'免交':'免确认'];
+    return group.confirmed.includes(n)?['rt-done','已确认']:['rt-pending','待确认'];
+  }
+  if(phase==='dice'&&s.current===n)return ['acting',c.dice.result?c.dice.result+' 点':'投骰中'];
+  return ['',''];
+}
+function progress(s){
+  const all=s.players.length;
+  if(s.initiative?.pending)return '已抽 '+s.initiative.revealed.length+' / '+all;
+  if(s.phase==='talk'&&s.guided)return '就绪 '+s.checks.ready.length+' / '+all;
+  if(s.phase==='turn')return '已完成 '+s.finished.length+' / '+all;
+  if(['items','rations'].includes(s.phase)){
+    const {required,confirmed}=s.checks[s.phase];
+    return '已确认 '+confirmed.length+' / '+required.length;
+  }
+  return s.guided?'存活 '+(all-(s.checks.shadows?.length||0))+' / '+all:all+' 人';
+}
+function life(p,shadow,delta,guided){
+  const value=p.score;
+  const color=shadow?'shade':value<=3?'danger':value<=6?'warn':'safe';
+  const meter=guided?'<span class="lb-track" aria-hidden="true"><i style="width:'+Math.min(100,Math.max(0,value*10))+'%"></i></span>':'';
+  const change='<small class="lb-delta '+(delta>0?'gain':'loss')+'">'+(delta?(delta>0?'+':'−')+Math.abs(delta):'')+'</small>';
+  return '<span class="lb-life '+color+'">'+meter+'<strong class="lb-hp" aria-label="'+value+(guided?' 血':' 分')+'">'+value+'</strong>'+change+'</span>';
+}
+export function leaderboard(s,host){
+  const rows=standings(s),card=s.initiative?.pending, prep=s.checks?.openingPending;
+  const ordered=!card&&!prep&&['talk','turn'].includes(s.phase);
+  const confirm=['rations','items'].includes(s.phase);
+  const rankColor=rows.at(-1)?.rank>1;
+  const label=s.guided?'生命排行':'分数排行';
+  const rowHTML=rows.map(({p,rank,order,shadow,delta})=>{
+    const n=p.seat, current=s.phase==='turn'&&s.current===n&&!done(s);
+    const [state,status]=stateFor(s,n,shadow);
+    const human=p.bot?p.name.replace(/^人机[·\s]+/,''):p.name;
+    const badges=statusBadges(s,n);
+    const bot=p.bot?'<small class="df-bot">人机</small>':'';
+    const label='<span><b class="df-seat">'+num(n)+' 号</b> '+esc(human)+bot+'</span>'+badges;
+    return '<li data-seat="'+n+'" class="line-item lb-row '+state+(current?' now':'')+
+      (s.phase==='turn'&&s.finished.includes(n)?' completed':'')+(shadow?' shadow':'')+'">'+
+      '<span class="lb-rank'+(rankColor&&rank<=3?' place-'+rank:'')+'">'+rank+'</span>'+
+      '<span class="lb-who'+(human.length>7?' df-long-name':'')+'">'+avatar(n,shadow)+'<span class="playername" title="'+esc(p.name)+'">'+
+        label+'</span></span>'+
+      life(p,shadow,delta,s.guided)+
+      (ordered?'<span class="lb-order">'+num(order)+'</span>':'')+
+      '<span class="lb-state">'+(shadow?'<span class="sh-label">暗影</span>':'')+status+'</span></li>';
+  }).join('');
+  const hideState=!['talk','turn','items','rations','dice'].includes(s.phase)&&!rows.some(r=>r.shadow);
+  return '<section class="box line-up lb-panel'+(ordered?' ordered':'')+(hideState?' df-no-state':'')+'">'+
+    '<div class="lb-title"><h2>'+icon('people')+label+'</h2><span class="df-progress">'+progress(s)+'</span>'+
+    (host&&s.phase==='talk'&&!card&&!prep?btn('order','调整顺位','text','sort'):'')+'</div>'+
+    '<div class="lb-columns"><span>排名</span><span>玩家</span><span>'+(s.guided?'生命':'分数')+'</span>'+
+    (ordered?'<span>顺位</span>':'')+'<span>'+(card?'抽卡':confirm?'确认':'状态')+'</span></div>'+
+    '<ol class="line-items'+(confirm?' rt-roster':'')+'">'+rowHTML+'</ol></section>';
+}
