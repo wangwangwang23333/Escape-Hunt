@@ -270,7 +270,7 @@ test('分段结算只播当前已结算结果，水粮和道具从断点继续�
   assert.equal(a.frames.length,5);
   assert.equal(a.kind,'playback');
   assert.match(recapHTML(a,{index:3}),/fx-rocket/);
-  assert.match(recapHTML(a,{index:4}),/fx-gas/);
+  assert.match(recapHTML(a,{index:4}),/rc-fumes.*rc-tile fresh" data-room="B204".*新增 <b>B2/);
   assert(!JSON.stringify(a).includes('药片'));
   s.playback={from:5,to:6,next:'items'};
   const b=recapData(s);

@@ -129,7 +129,12 @@ test('首轮免水粮先公示六步，暂停计时操作无效，重启、回�
   assert.equal(first.players[0].score,9);
   assert.match(first.checks.report[5],/免交/);
   playback(await read(),0,6,'items');
-  playback(await read(1),0,6,'items');
+  const phone=await read(1);
+  playback(phone,0,6,'items');
+  const personal=phone.sheet.plan.recap;
+  assert.equal(personal.location,'104');
+  assert.equal(personal.gas,'毒气扣 1 血');
+  for(const publicState of [first,await read()])assert.doesNotMatch(JSON.stringify(publicState),/毒气扣 1 血|"recap":/);
   for(const type of ['pause','resume','extend','roll'])await host(type,{},409);
   for(const type of ['ration','items','roll','sheet','done'])await act(1,type,{},409);
   await act(1,'advance',{},403);
@@ -137,7 +142,9 @@ test('首轮免水粮先公示六步，暂停计时操作无效，重启、回�
   wait(180000);
   restart();
   playback(await read('host'),0,6,'items');
-  playback(await reconnect(1),0,6,'items');
+  const rejoined=await reconnect(1);
+  playback(rejoined,0,6,'items');
+  assert.deepEqual(rejoined.sheet.plan.recap,personal);
   playback(await host('publish',{notice:'请先看完公示'}),0,6,'items');
   assert.equal((await host('reset')).phase,'lobby');
   playback(await host('undo'),0,6,'items');
@@ -175,6 +182,8 @@ test('首轮免水粮先公示六步，暂停计时操作无效，重启、回�
   assert.equal(next.round,2);
   assert.equal(next.playedThrough,undefined);
   assert.deepEqual(next.history[0].report,review.checks.report);
+  assert.equal((await read(1)).sheet.plan.recap,undefined);
+  assert.doesNotMatch(JSON.stringify(next.history),/毒气扣 1 血|"recap":/);
   reviewed(await host('undo'),6);
 });
 

@@ -75,6 +75,10 @@ test('手术室只计算存活者，双人治疗后不战斗，暗影下轮原�
   ]);
   resolve(room);
   assert.deepEqual(scores(room),[6,9,0]);
+  assert.deepEqual(a.plan.recap,{round:1,location:'B202',room:'手术回复 4 血，免战',combat:'手术免战',gas:'所在楼层无毒气'});
+  assert.equal(b.plan.recap.room,'手术回复 3 血，免战');
+  assert.deepEqual(shadow.plan.recap,{round:1,location:'B202',room:'',combat:'暗影不参战',gas:'暗影免疫毒气'});
+  assert.equal(room.report[0],'房间效果无公开项目');
   assert.doesNotMatch(room.report[1],/B202/);
   assert.match(room.report[2],/B202/);
   assert.match(room.report[7],/3 号下轮复活/);
@@ -82,6 +86,7 @@ test('手术室只计算存活者，双人治疗后不战斗，暗影下轮原�
   assert.equal(shadow.shadow,true);
   room.round++;
   onRound(room);
+  assert.ok([a,b,shadow].every(p=>!p.plan.recap));
   assert.deepEqual([shadow.location,shadow.revived,shadow.shadow,shadow.blood,shadow.hp],['B202',true,false,0,2]);
   shadow.location='B205';
   room.hazards=['B2'];
@@ -101,10 +106,50 @@ test('三人手术室正常乱斗，已关闭的双人手术室不提供治疗',
   const [multi]=make(fighters);
   resolve(multi);
   assert.deepEqual(scores(multi),[7,5,4]);
+  assert.match(multi.sheets.get('p2').plan.recap.room,/转入乱斗/);
+  assert.match(multi.sheets.get('p2').plan.recap.combat,/乱斗扣 2 血/);
   const [pair]=make(fighters.slice(0,2));
   pair.game.blocked.push('B202');
   resolve(pair);
   assert.deepEqual(scores(pair),[7,5]);
+  assert.match(pair.sheets.get('p2').plan.recap.room,/已关闭/);
+  assert.equal(pair.report[0],multi.report[0]);
+  assert.doesNotMatch(pair.report.join(' '),/手术|关闭|未手术/);
+});
+
+test('手术室个人结果区分独处、满血和免战后的感染，公共房间步骤不能推断手术',()=>{
+  const [solo,alone]=make([{location:'B202'}]);
+  resolve(solo);
+  assert.match(alone.plan.recap.room,/只有一名存活者/);
+  const [room,carrier,patient]=make([
+    {location:'B202',job:'病毒携带者'},{location:'B202',hp:8}
+  ],2);
+  resolve(room);
+  assert.equal(carrier.plan.recap.room,'已满血，手术免战');
+  assert.equal(patient.plan.recap.room,'手术回复 2 血，免战');
+  assert.equal(patient.plan.recap.combat,'手术免战 · 感染扣 1 血');
+  assert.equal(solo.report[0],room.report[0]);
+  assert.doesNotMatch(room.report.join(' '),/B202|手术|免战|满血|病毒携带者/);
+});
+
+test('按实际损失回放战斗和毒气，死亡后保留结算时房号，重入结算不重复扣血',()=>{
+  const [room,best,loss,boosted]=make([
+    {location:'104',power:6,bag:['手枪']},
+    {location:'104',power:3,hp:2},
+    {location:'104',power:1,hp:3,boost:true}
+  ]);
+  room.hazards=['1F'];
+  resolve(room);
+  assert.equal(loss.location,'B701');
+  assert.deepEqual(loss.plan.recap,{round:1,location:'104',room:'',
+    combat:'乱斗遭枪械压制，扣 2 血',gas:'毒气未扣血（生命已为 0）'});
+  assert.match(boosted.plan.recap.combat,/扣 2 血.*肾上腺素/);
+  assert.match(boosted.plan.recap.gas,/未扣血.*肾上腺素/);
+  assert.match(best.plan.recap.combat,/战力最高.*未扣血/);
+  assert.equal(best.plan.recap.gas,'毒气扣 1 血');
+  const result=structuredClone(room.sheets);
+  resolve(room);
+  assert.deepEqual(room.sheets,result);
 });
 
 test('暗影分别累计吸血，暗影使者免疫并按有效吸血次数恢复，复活前不参加战斗或投票', () => {
@@ -168,14 +213,20 @@ test('毒气加权并列、旧层禁投、化学家增伤、面具、解毒房�
   assert.deepEqual(room.hazards,['B3','2F','B4','B5']);
   assert.deepEqual(scores(room),[5,10,10,10,5,7,10,0,10]);
   assert.doesNotMatch(room.report.join(' '),/B502|B403|化学家|防毒面具|B501/);
+  assert.deepEqual(players.map(p=>p.plan.recap.gas),[
+    '毒气扣 5 血','所在楼层无毒气','防毒面具挡住毒气','未受毒气伤害',
+    '毒气扣 5 血','毒气扣 3 血','停机坪免疫毒气','暗影免疫毒气','复活当轮免疫毒气'
+  ]);
 
   const [warehouse]=make([{location:'B501',plan:{vote:'B5'}}]);
   resolve(warehouse);
   assert.deepEqual(scores(warehouse),[10]);
+  assert.match(warehouse.sheets.get('p1').plan.recap.gas,/大仓库/);
   const [reduced]=make([{location:'B104',job:'化学家',plan:{chem:'B104'}},{location:'B106'}]);
   reduced.hazards=['B1'];
   resolve(reduced);
   assert.deepEqual(scores(reduced),[10,9]);
+  assert.equal(reduced.sheets.get('p1').plan.recap.gas,'毒气未扣血');
 });
 
 test('逐轮毒气伤害与水粮独立，餐厅仅免水粮', () => {
@@ -211,6 +262,7 @@ test('病毒首轮只标记，次轮按同房其他存活人数扣血，感染�
   resolve(room);
   assert.deepEqual(scores(room),[5,2,10]);
   assert.deepEqual([victim.infect,other.infect],[1,1]);
+  assert.match(victim.plan.recap.combat,/感染仅加标记/);
   assert.match(room.report[1],/2 号感染 1 层/);
   room.round++;
   onRound(room);
@@ -218,6 +270,7 @@ test('病毒首轮只标记，次轮按同房其他存活人数扣血，感染�
   assert.deepEqual(scores(room),[7,0,8]);
   assert.equal(carrier.infect,0);
   assert.deepEqual([victim.shadow,victim.infect,other.infect],[true,0,2]);
+  assert.match(victim.plan.recap.combat,/感染扣 2 血/);
 });
 
 test('多人同时死亡时入殓师只取一件，预言家按命中人数获自由点，其余遗物进入停尸间', () => {

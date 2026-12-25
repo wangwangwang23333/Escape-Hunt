@@ -87,3 +87,74 @@
  .lb-results .rc-labels{font-size:15px}
  .lb-results .rc-stage:has(.fx-scene) .rc-explain{padding-top:6px}
 }
+
+/* Settlement uses the movement map's projection and a separate palette.
+   The player's marker is an outline, leaving the event color visible. */
+.rc-reader .rc-content:has(.rc-geo){padding:10px;gap:0;justify-content:safe center;min-height:0}
+.rc-geo{--duel:#ffb37e;--melee:#ff7895;--fresh:#88efbd;--prior:#49a6ad;--me:#fff18d;display:grid;align-items:center;gap:8px}
+.rc-plan{display:block;width:100%;min-width:0;max-height:48svh;background:#08162a;border:1px solid #ffffff21;border-radius:11px}
+.rc-plan .sm-band{fill:#11243c}
+.rc-plan .sm-link{opacity:.6;stroke:#7195ae}
+.rc-plan .sm-floor{fill:#b2c8e2;font-size:33px}
+.rc-tile{color:#bfd1e6;--fill:#20374f;--edge:#45607d}
+.rc-tile rect{fill:var(--fill);stroke:var(--edge);stroke-width:2.5}
+.rc-tile .sm-number{font-size:39px;letter-spacing:-1px}
+.rc-tile:is(.fresh,.melee,.duel){color:#0c1929;--edge:var(--fill)}
+.rc-tile.duel{--fill:var(--duel)}
+.rc-tile.melee{--fill:var(--melee)}
+.rc-tile.fresh{--fill:var(--fresh)}
+.rc-tile.prior{--fill:#17434f;--edge:var(--prior);color:#adf3ef}
+.rc-tile.mine rect{stroke:var(--me);stroke-width:9}
+.rc-tile.mine circle{fill:var(--me);stroke:#101c32;stroke-width:3}
+.rc-tile .rc-here{font-size:30px;font-weight:900;fill:#171f30}
+.rc-facts,.rc-keys{display:flex;align-items:center;flex-wrap:wrap;gap:5px 12px}
+.rc-facts{grid-row:1;font-size:clamp(14px,4cqi,19px);line-height:1.45}
+.rc-key{color:var(--key);font-weight:600}
+.rc-key.duel{--key:var(--duel)}
+.rc-key.melee{--key:var(--melee)}
+.rc-key.fresh{--key:var(--fresh)}
+.rc-key.prior{--key:#a9e0df}
+.rc-key:before{content:"";display:inline-block;width:.69em;height:.69em;border-radius:3px;background:currentColor;margin-right:.35em;vertical-align:.02em}
+.rc-key.prior:before{background:#17434f;outline:1px solid var(--prior)}
+.rc-key b{font-variant-numeric:tabular-nums}
+.rc-facts small{color:#c3d4e7;font-size:.92em}
+.rc-mine{display:flex;align-items:baseline;gap:2px 12px;flex-wrap:wrap;border-radius:7px;background:#fff18d12;padding:6px 9px;width:100%;color:#fff}
+.rc-mine b{color:var(--me)}
+@media(min-width:951px){
+  .lb-results .rc-content:has(.rc-geo){container-type:size;overflow:auto}
+  .lb-results .rc-geo{grid-template-columns:minmax(0,1fr) 30%;gap:clamp(8px,2cqw,22px);min-height:0;height:100%}
+  .lb-results .rc-expand,.lb-results .rc-expand .rc-plan{height:100%;max-height:none;min-height:0}
+  .lb-results .rc-facts{grid-row:auto;flex-direction:column;align-items:stretch;gap:12px;font-size:clamp(14px,3.15cqw,23px);max-height:100%;overflow:auto}
+  .lb-results .rc-keys{flex-direction:column;align-items:flex-start;gap:8px}
+  .lb-results .rc-key b{display:block;color:#f1f7ff;font-size:1.04em}
+  .lb-results .rc-facts small{text-align:left}
+}
+@media(prefers-reduced-motion:no-preference){
+ .rc-tile:is(.fresh,.melee,.duel):not(.mine) rect{animation:rc-locate 1.1s var(--rc-delay) 2}
+ .rc-held .rc-tile rect{animation-play-state:paused}
+ @keyframes rc-locate{50%{stroke:#fff;stroke-width:6}}
+}
+.rc-labels{align-items:center}
+.rc-reader .rc-labels button{min-height:28px;padding:0;border:0;font:inherit;background:transparent;color:inherit}
+.rc-reader .rc-labels .past{color:var(--rc-accent)}
+.rc-reader .rc-labels .current{background:var(--rc-accent);color:#071a2e;font-weight:750}
+.rc-reader .rc-labels button:hover{background:#ffffff21;color:#fff}
+.rc-reader button.rc-expand{background:none;border:0;width:100%;position:relative;cursor:zoom-in}
+.rc-enlarge{position:absolute;bottom:6px;right:6px;width:25px;height:25px;padding:2px;background:#0b1e33bb;border-radius:5px;color:#b3dafa}
+.report li>b{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+.report .rc-jump{color:#9ee0ff;background:#85d0ff16;flex:none;font-size:.93em;line-height:1.6;font-weight:600;margin:-3px 0 -3px auto;white-space:nowrap;border-radius:6px;padding:3px 9px}
+.report li:has(.rc-jump){align-items:center}
+.rc-reader dialog.rc-zoom{width:min(96vw,128dvh);max-height:95dvh;overflow:auto}
+.rc-zoom .dialog-head{padding:6px 14px;min-height:52px}
+.rc-zoom button{padding-inline:16px}
+dialog.rc-zoom .rc-geo{display:flex;flex-direction:column-reverse;height:auto;align-items:stretch;padding:12px;gap:10px}
+dialog.rc-zoom .rc-facts,dialog.rc-zoom .rc-keys{display:flex;flex-direction:row;align-items:center;gap:6px 16px;max-height:none}
+dialog.rc-zoom .rc-facts{font-size:clamp(15px,2.2vw,24px)}
+dialog.rc-zoom .rc-key b{display:inline}
+.rc-zoom .rc-pan{width:100%;overflow:auto;max-height:calc(90dvh - 136px);border-radius:10px}
+.rc-zoom .rc-plan{display:block;max-height:calc(90dvh - 136px);min-width:550px}
+@media(max-width:600px){
+ .rc-zoom .rc-pan{max-height:calc(93dvh - 185px)}
+ .rc-zoom .rc-plan{max-height:none}
+ .rc-reader .rc-labels button{min-height:32px}
+}

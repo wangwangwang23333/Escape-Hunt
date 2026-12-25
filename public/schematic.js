@@ -78,7 +78,7 @@ function drawEdges(route,focus){
  return links.map(e=>path(e.kind+(on.has(e)?' active':e.kind!=='chute'&&focus&&(e.id===focus||e.to===focus)?' lit':''),e.d)).join('')+
    path('arrows','M673 347l10 11 10-11M673 462l10 11 10-11M673 577l10 11 10-11')+other.join('');
 }
-export function diagram({focus='',level='',route=[],adjacent=[],flags=[],hazards=[]}={}){
+export function diagram({focus='',level='',route=[],adjacent=[],flags=[],hazards=[],recap=null}={}){
  let art='';
  for(let i=0;i<9;i++){
   const f=bands[i],y=51+i*99;
@@ -88,6 +88,18 @@ export function diagram({focus='',level='',route=[],adjacent=[],flags=[],hazards
  art+=drawEdges(route,focus);
  for(const id of ids){
   const {x,t,w,h}=box(id),f=floor(id),title=name(id);
+  if(recap){
+   // Same rectangles and doorways as the movement map. The room number
+   // remains centered even when an event and the seat occupy the same tile.
+   const affected=recap.gas.includes(f)&&(id!=='B501'||recap.gas.includes('B4'));
+   const fresh=recap.added.includes(f)||(id==='B501'&&recap.added.includes('B4'));
+   const event=affected?(fresh?'fresh':'prior'):recap.duels.includes(id)?'duel':recap.melees.includes(id)?'melee':'';
+   const mine=id===recap.mine;
+   art+='<g class="rc-tile'+(event?' '+event:'')+(mine?' mine':'')+'" data-room="'+id+'" transform="translate('+x+' '+t+')">'+
+    '<rect width="'+w+'" height="'+h+'" rx="10"/>'+word(w/2,h/2+13,id,'sm-number')+
+    (mine?'<circle cx="'+(w-3)+'" cy="3" r="21"/>'+word(w-3,14,'我','rc-here'):'')+'</g>';
+   continue;
+  }
   const status=id===focus?'focus':route.includes(id)?'visited':adjacent.includes(id)?'near':level===f?'level':'';
   const danger=hazards.includes(f)&&(id!=='B501'||hazards.includes('B4'));
   const klass=[title?'facility':'plain',spawn.includes(id)?'start':'',danger?'gas':'',status].join(' ');

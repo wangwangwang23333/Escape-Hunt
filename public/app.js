@@ -183,7 +183,7 @@ function render(html){
     root.append(preview);
   }
   document.body.classList.toggle('mobile',phone);
-  syncRecap(root,state);
+  syncRecap(root,state,phone);
   syncJourney(state);
   if(showFinalMap&&state?.phase==='ended'&&state.journeys?.length){showFinalMap=false;openJourney(state)}
 }

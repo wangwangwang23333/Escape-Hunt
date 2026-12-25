@@ -116,7 +116,10 @@ header.desk-tools{width:min(95vw,1830px);min-height:clamp(56px,7.5svh,84px);flex
 .lb-results .rc-nav{padding:8px}
 .lb-results .rc-meta{padding:12px}
 .lb-results .rc-reader{min-height:260px}
-.lb-results .rc-reader:has(.rc-complete){min-height:0}
+/* Keep the controls outside the scrollable record even on a short screen. */
+.lb-results>.rc-reader:has(.rc-complete){flex:none;min-height:auto}
+.lb-results>.report{min-height:0;overflow:auto;align-content:start;grid-auto-rows:max-content;scrollbar-width:thin}
+.rc-complete{flex-wrap:wrap}
 .end.final-board{display:flex;align-items:stretch;justify-content:center}
 .final-board .end-left{width:100%;gap:10px;min-width:0;margin:auto 0;padding:var(--pad);height:100%;overflow:auto}
 .final-board .rc-complete>b{display:none}

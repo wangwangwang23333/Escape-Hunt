@@ -42,9 +42,10 @@ test('从实际结算读取袭击与并列毒区，在对应的回放步骤才�
   const data=recapData({guided:true,phase:'review',round:1,checks:{report:room.report}});
   const html=index=>recapHTML(data,{index,paused:true},1200);
   assert.match(html(3),/fx-rocket[\s\S]*火箭筒袭击 · B204/);
-  assert.match(html(4),/fx-gas[\s\S]*新增毒气楼层 · B3、B4/);
+  assert.match(html(4),/rc-fumes[\s\S]*新增 <b>B3、B4/);
   assert.doesNotMatch(html(3),/fx-gas|B3、B4/);
-  assert.doesNotMatch(html(4),/fx-rocket|B204/);
+  assert.doesNotMatch(html(4),/fx-rocket|火箭筒袭击/);
+  assert.match(html(4),/rc-tile" data-room="B204"/);
   assert.doesNotMatch(html(5),/fx-scene/);
 });
 

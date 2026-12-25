@@ -9,6 +9,7 @@ import {itemsView} from './items.js';
 import {notebook} from './notebook.js';
 import {ritual} from './ritual.js';
 import {dashboard,report,ranking} from './play.js';
+import {personalRecap} from './recap-map.js';
 import {miniMap} from './atlas.js';
 import {btn,icon,esc,num,time,ext,tag,advanceText,operationName,who,done,seat,floors} from './shared.js';
 import {directory, floorRange, floorList} from './directory.js';
@@ -233,7 +234,7 @@ export function phoneView(s){
   }else if(s.phase==='ended'){
     mid='<div class="row"><h2>本局结束！</h2>'+journeyLink(s)+'</div>'+(s.guided?ranking(s):'')+history(s);
   }else if(s.phase==='playback'){
-    mid=report(s.checks.report)+'<div class="rc-pending">等待房主开启'+operationName(s.playback.next)+'</div>';
+    mid=report(s.checks.report,personalRecap(s))+'<div class="rc-pending">等待房主开启'+operationName(s.playback.next)+'</div>';
   }else{
     const action=s.guided?actionBar(s):current&&!done(s)?btn('done','我已完成','primary jumbo','check'):'';
     const alternate=!!(action&&s.guided&&current&&s.sheet?.job==='私家侦探'&&!s.sheet.plan.moved&&!s.sheet.over);
@@ -242,7 +243,7 @@ export function phoneView(s){
         btn('public','出生战斗 · '+(loss?'你损失 '+loss+' 血':'你未受伤')+icon('next'),'spawn-link','swords'):'')+
       (s.phase==='items'?itemsView(s,true):s.phase==='rations'||s.phase==='dice'?ritual(s,true):'')+
       (alternate?action:'')+
-      (s.sheet?(s.phase==='review'?report(s.checks.report)+publicChanges(s):'')+dashboard(s):'')+
+      (s.sheet?(s.phase==='review'?report(s.checks.report,personalRecap(s))+publicChanges(s):'')+dashboard(s):'')+
       (alternate?'':action)+
       (s.initiative?.pending||s.guided&&['review','rations','items','dice'].includes(s.phase)?'':s.checks?.openingPending||(s.sheet&&['talk','turn'].includes(s.phase))?'':'<div class="turns">'+s.order.map(n=>orderSeat(s,n,s.finished.includes(n)?'ok':s.current===n?'now':'')).join('')+'</div>');
   }

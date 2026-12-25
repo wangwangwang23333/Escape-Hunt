@@ -23,6 +23,17 @@ function hp(p, delta, source) {
   p.hp = Math.max(p.boost ? 1 : 0, Math.min(MAX_HP, before + delta));
   const amount = p.hp - before;
   log(p, source + ' · 生命 ' + (amount >= 0 ? '+' : '') + amount + '，现为 ' + p.hp);
+  return amount;
+}
+
+// Record the actual loss at this step. Later damage, healing or a move to
+// B701 can all make the final sheet misleading during playback.
+function takeDamage(p, damage, source) {
+  const loss = -hp(p, -damage, source);
+  if (!damage) return '未扣血';
+  if (!loss && !p.hp) return '未扣血（生命已为 0）';
+  const text = loss ? '扣 ' + loss + ' 血' : '未扣血';
+  return p.boost && loss < damage ? text + '，肾上腺素保留 1 血' : text;
 }
 
 function spend(room, p, item) {
@@ -49,6 +60,7 @@ function onRound(room) {
   delete room.game.settlement;
   const players = ordered(room);
   for (const p of players) {
+    delete p.plan.recap;
     p.revived = p.shadow && p.blood >= 2;
     if (p.revived) {
       p.shadow = false;
@@ -86,12 +98,23 @@ function groupByRoom(living) {
 function roomsAndCombat(room, groups) {
   // Immediate movement and draw effects have already run at the table.
   const surgery = groups.get('B202') || [];
-  const operating = surgery.length === 2 && enabled(room, 'B202');
-  if (operating) for (const p of surgery) {
-    hp(p, 4, '手术');
-    journey.note(room, p, 'surgery');
+  const open = enabled(room, 'B202');
+  const operating = surgery.length === 2 && open;
+  for (const p of surgery) {
+    const recap = p.plan.recap;
+    if (operating) {
+      const gain = hp(p, 4, '手术');
+      recap.room = gain ? '手术回复 ' + gain + ' 血，免战' : '已满血，手术免战';
+      recap.combat = '手术免战';
+      journey.note(room, p, 'surgery');
+    } else if (!open) {
+      recap.room = '手术室已关闭，未手术';
+    } else {
+      recap.room = surgery.length === 1 ? '只有一名存活者，未手术' : '存活者超过两人，转入乱斗';
+    }
   }
-  room.report.push('房间效果已结算');
+  // Section 8.3 does not disclose surgery or rooms disabled by a hacker.
+  room.report.push('房间效果无公开项目');
   const events = combat(room, groups, {operating});
   room.report.push(events.join('；') || '未发生战斗');
 }
@@ -105,6 +128,7 @@ function combat(room, groups, {operating=false, opening=false}) {
   for (const [id, group] of groups) {
     if (group.length < 2) continue;
     if (!(id === 'B202' && operating)) {
+      const kind = group.length > 2 ? '乱斗' : '战斗';
       const fighters = group.map(combatant);
       const best = Math.max(...fighters.map(f => f.strength));
       const suppression = fighters.some(f => f.strength === best && f.gun);
@@ -112,18 +136,22 @@ function combat(room, groups, {operating=false, opening=false}) {
         journey.note(room, p, 'battle', group.length, opening);
         if (strength === best) {
           log(p, '战斗力 ' + strength + '，未受战斗伤害');
+          if (!opening) p.plan.recap.combat = kind + '战力最高，未扣血';
           continue;
         }
         const full = suppression && !gun;
-        hp(p, -(full ? best : best - strength), full ? '枪械压制' : '战斗');
+        const loss = takeDamage(p, full ? best : best - strength, full ? '枪械压制' : '战斗');
+        if (!opening) p.plan.recap.combat = kind + (full ? '遭枪械压制，' : '') + loss;
       }
-      publicEvents.push(id + (group.length > 2 ? ' 乱斗' : ' 战斗'));
+      publicEvents.push(id + ' ' + kind);
     }
     for (const carrier of group.filter(p => p.job === '病毒携带者')) {
       for (const p of group) {
         if (p === carrier) continue;
         p.infect++;
-        if (!marksOnly) hp(p, 1 - group.length, '感染');
+        if (!opening) {
+          p.plan.recap.combat += ' · 感染' + (marksOnly ? '仅加标记' : takeDamage(p, group.length - 1, '感染'));
+        }
         infections.push(p.seat + ' 号感染 ' + p.infect + ' 层');
       }
     }
@@ -164,6 +192,18 @@ function rockets(room, living, groups) {
   room.report.push(sites.length ? '火箭筒袭击 · ' + sites.join('、') : '无火箭筒袭击');
 }
 
+function gasProtection(room, p, level) {
+  const site = p.location;
+  if (!room.hazards.includes(level)) return '所在楼层无毒气';
+  if (site === 'B501' && !room.hazards.includes('B4')) return 'B4 无毒气，大仓库安全';
+  if (p.revived) return '复活当轮免疫毒气';
+  if (p.bag.includes('防毒面具')) return '防毒面具挡住毒气';
+  if (site === '202' && enabled(room, site)) return '停机坪免疫毒气';
+  // Do not disclose a secret detox or the action that caused it.
+  if (room.game.safe.includes(site)) return '未受毒气伤害';
+  return '';
+}
+
 function gas(room, living) {
   const votes = new Map();
   for (const p of living) {
@@ -179,15 +219,17 @@ function gas(room, living) {
   const modifiers = living.filter(p => p.job === '化学家').map(p => p.plan.chem);
   for (const p of living) {
     const site = p.location, level = floor(site);
-    if (!room.hazards.includes(level) || room.game.safe.includes(site) || p.revived ||
-        p.bag.includes('防毒面具') || (site === '202' && enabled(room, site))) continue;
-    if (site === 'B501' && !room.hazards.includes('B4')) continue;
+    const protection = gasProtection(room, p, level);
+    if (protection) {
+      p.plan.recap.gas = protection;
+      continue;
+    }
     let damage = GAS[Math.min(room.round, GAS.length) - 1];
     for (const effect of modifiers) {
       if (effect === 'plus' && added.includes(level)) damage += 2;
       if (effect === site) damage -= 2;
     }
-    hp(p, -Math.max(0, damage), '毒气');
+    p.plan.recap.gas = '毒气' + takeDamage(p, Math.max(0, damage), '毒气');
   }
   room.report.push(added.length ? '新增毒气楼层 · ' + added.join('、') : '没有新增毒气楼层');
 }
@@ -519,6 +561,15 @@ function resolve(room) {
   const living = players.filter(p => !p.shadow), shadows = players.filter(p => p.shadow);
   const groups = groupByRoom(living);
   room.report = [];
+  // The plan belongs to one player, is restored with undo and is never
+  // copied to the public report. Capture location before the death check.
+  for (const p of players) {
+    p.plan.recap = {
+      round:room.round, location:p.location, room:'',
+      combat:p.shadow ? '暗影不参战' : '未发生战斗',
+      gas:p.shadow ? '暗影免疫毒气' : ''
+    };
+  }
   roomsAndCombat(room, groups);
   drain(room, living, shadows, groups);
   rockets(room, living, groups);

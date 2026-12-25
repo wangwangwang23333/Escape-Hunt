@@ -1,3 +1,4 @@
+import {roomLine} from './recap-map.js';
 import {$,btn,esc,icon,num,floors,who,tag,done} from './shared.js';
 import {ids,spawn,name,distance} from './routes.mjs';
 import {moveForm,startMap} from './atlas.js';
@@ -324,8 +325,8 @@ export function dashboard(s){
  return '<section class="player-card'+(intro?' is-opening':'')+'">'+
   (intro?introduction(s)+body+(x.ready?metrics:'')+actions:bar+metrics+body+actions)+'</section>';
 }
-export function report(lines){
- return lines?.length?'<ol class="report">'+lines.map((l,i)=>'<li><b>'+num(i+1)+'</b>'+esc(l)+'</li>').join('')+'</ol>':'';
+export function report(lines,personal=null){
+ return lines?.length?'<ol class="report">'+lines.map((l,i)=>'<li><b>'+num(i+1)+'</b>'+esc(i===0?roomLine(l,personal):l)+'</li>').join('')+'</ol>':'';
 }
 export function ranking(s){
  const rows=s.checks.ranks.map(a=>{
