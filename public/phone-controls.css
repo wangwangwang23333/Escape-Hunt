@@ -33,7 +33,7 @@
 .mobile #modal :is(#skill,#offer){gap:7px}
 .mobile #modal [data-find-room]{min-height:48px;color:#a4f3ec;font-size:16px;margin-top:-3px}
 .mobile #modal .field-native.is-blank+[data-find-room]{color:#c0d5e9}
-.mobile #modal :is(#skill,#offer) .seat-picks button{min-height:48px;padding-block:4px}
+.mobile #modal :is(#skill,#offer) .seat-picks [data-target-seat]{min-height:48px;padding-block:4px}
 .mobile .field-native select{display:block;min-width:0;width:100%;text-overflow:ellipsis;cursor:pointer;appearance:auto;margin-top:6px;padding:9px 10px;color:#eff9ff;min-height:48px;font-size:16px;line-height:1.4;border-color:#496a8f;border-radius:11px;background:#1c3351}
 .mobile .field-native.is-blank select{color:#b7cce3;font-weight:500}
 .mobile .seat-picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:-4px}
@@ -56,7 +56,7 @@
 .mobile .pick-top h2{font-size:17px}
 .mobile .pick-top .panel-time{margin-left:auto}
 .mobile .seat-picks:has(>button:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
-.seat-picks button{display:flex;align-items:center;gap:7px;padding:6px;min-height:53px;border-radius:10px;text-align:left;background:#192e4a;border:1px solid #365576;min-width:0}
+.seat-picks [data-target-seat]{display:flex;align-items:center;gap:7px;padding:6px;min-height:53px;border-radius:10px;text-align:left;background:#192e4a;border:1px solid #365576;min-width:0}
 .seat-picks .avatar{width:32px;flex:none}
 .seat-picks button>span{min-width:0}
 .seat-picks b,.seat-picks small{font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

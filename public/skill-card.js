@@ -1,4 +1,4 @@
-import {esc,icon} from './shared.js';
+import {btn,esc,icon,publicJobTag} from './shared.js';
 
 // Short, seat-facing instructions. Keep the unabridged §3.2 text in the
 // same card. Counters, targets and outcomes always come from the seat.
@@ -18,6 +18,21 @@ export const skills={
   '慈善家':{when:'行动时预约',action:'赠送道具',effect:'结算时送出 1 张道具。对方必须选 1 点基因，公开转给你。',note:'每人限收 1 次。对方可以暂时超重。'},
   '化学家':{when:'自己行动时',action:'调节毒气',effect:'本轮可让新毒区伤害 +2，或让一间已有毒气的房间伤害 −2，最低为 0。'}
 };
+
+// A custom name in a manual game may have no matching rule.
+export function jobButton(job){
+  if(!Object.hasOwn(skills,job))return '';
+  const title=esc(job);
+  return btn('jobInfo',title+icon('next'),'seat-job','',
+    'data-id="'+title+'" aria-label="查看'+title+'技能" aria-haspopup="dialog"');
+}
+
+// The target and the reference are siblings. Reading a rule must never
+// toggle a checkbox, change the selected seat or submit the form.
+export function jobTarget(s,player,control){
+  const tag=publicJobTag(s,player,jobButton);
+  return tag?'<div class="job-target">'+control+tag+'</div>':control;
+}
 
 export function skillCard(job,original,{opening=false,used={},shadow=false}={}){
   const info=skills[job];

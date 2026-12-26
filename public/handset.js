@@ -1,4 +1,5 @@
 import {btn,icon,num,esc,stages,done,seat,publicJobs,publicJobTag,seatJob} from './shared.js';
+import {jobButton,jobTarget} from './skill-card.js';
 import {floor,name} from './routes.mjs';
 import {avatar,isShadow,statusBadges} from './avatars.js';
 
@@ -34,15 +35,14 @@ export function playerTimer(s) {
     (acting&&!mine?statusBadges(s,s.current):'')+
     '<div class="timing" data-hint role="status"></div></div><div class="countdown" data-time>--:--</div></div>';
 }
-function roster(s) {
+function roster(s,annotate) {
   const inLobby=s.phase==='lobby', showRank=!inLobby&&!s.checks?.openingPending&&!s.initiative?.pending;
   const order=inLobby?s.players.map(p=>p.seat):s.order;
-  const annotate=!!s.me&&s.me!=='host'&&s.me!=='screen'&&s.players.some(p=>p.id===s.me);
   const shadows=!inLobby&&s.guided!==false?s.checks?.shadows||[]:[];
   const portraits=annotate||shadows.length>0;
   const draw=s.initiative?.pending, c=s.checks;
   const title=showRank?'行动顺序':draw?'抽签进度':'玩家';
-  const guide=annotate?'<small>'+icon('edit')+'点玩家记笔记</small>':'';
+  const guide=annotate?'<small>'+icon('edit')+'点昵称记笔记</small>':'';
   const head='<div class="pi-heading"><strong>'+title+'</strong>'+guide+'</div>';
   return head+'<div class="public-list">'+order.map((n,i)=>{
     const p=seat(s,n);
@@ -58,17 +58,19 @@ function roster(s) {
     else if(s.phase==='items'&&!shadow)status=!c.items.required.includes(n)?'免确认':c.items.confirmed.includes(n)?'已确认':'待确认';
     else if(s.phase==='rations'&&!shadow)status=!c.rations.required.includes(n)?'免交':c.rations.confirmed.includes(n)?'已提交':'待交水粮';
     else if(s.phase==='dice'&&c.dice.seat===n)status=c.dice.result?'已投骰':'待投骰';
-    const attrs=annotate?'button type="button" data-act="noteSeat" data-id="'+n+'"':'div';
+    const name='<strong>'+num(n)+' 号 '+esc(p.name)+(mine?' <small>我</small>':'')+'</strong>';
+    const nick=annotate?btn('noteSeat',name,'pi-note','','data-id="'+n+'" aria-label="给 '+num(n)+' 号 '+esc(p.name)+' 记笔记"'):name;
     const score=inLobby?'':shadow?'<b class="sh-label">暗影</b>':'<b class="pi-score">'+esc(p.score)+(s.guided?' 血':'')+'</b>';
-    return '<'+attrs+' class="public-row'+(live?' is-active':'')+(mine?' pi-me':'')+'">'+
+    return '<div data-id="'+n+'" class="public-row'+(live?' is-active':'')+(mine?' pi-me':'')+'">'+
       (showRank?'<b class="pi-rank" aria-label="第 '+(i+1)+' 位">'+(i+1)+'</b>':'')+
-      (portraits?avatar(n,shadow):'')+'<span class="pi-name"><strong>'+num(n)+' 号 '+esc(p.name)+(mine?' <small>我</small>':'')+'</strong>'+
-      publicJobTag(s,p)+statusBadges(s,n)+'</span>'+
-      (status?'<em>'+status+'</em>':'')+score+(annotate?'</button>':'</div>');
+      (portraits?avatar(n,shadow):'')+'<span class="pi-name">'+nick+
+      publicJobTag(s,p,annotate?jobButton:null)+statusBadges(s,n)+'</span>'+
+      (status?'<em>'+status+'</em>':'')+score+'</div>';
   }).join('')+'</div>';
 }
 // Only fields present on the spectator projection are used in this view.
 export function publicNow(s) {
+  const player=!!s.me&&s.me!=='host'&&s.me!=='screen'&&s.players.some(p=>p.id===s.me);
   const c=s.checks, l=s.phase==='lobby', gas=c?.hazards||[], text=s.phase==='ended'?s.history.at(-1)?.notice:s.notice;
   const news=c?.news||[], draw=s.initiative?.pending, opening=c?.openingPending;
   const tags=[s.guided&&gas.length?'<span class="pi-gas">毒气 <b>'+esc(gas.join(' · '))+'</b></span>':'',
@@ -82,7 +84,7 @@ export function publicNow(s) {
     (s.phase==='dice'?'<p class="callout">第 '+c.dice.index+' 瓶果汁 · '+num(c.dice.seat)+' 号'+(c.dice.result?'投出 '+c.dice.result+' 点':'等待投骰')+'</p>':'')+
     (text?'<section class="dispatch">'+icon('notice')+'<p aria-label="房主公示">'+esc(text)+'</p></section>':'')+
     (news.length?'<div class="pi-news" aria-label="本轮消息">'+news.map(v=>'<p>'+esc(v)+'</p>').join('')+'</div>':'')+
-    (tags?'<div class="public-tags">'+tags+'</div>':'')+publicJobs(s)+roster(s)+'</div>';
+    (tags?'<div class="public-tags">'+tags+'</div>':'')+publicJobs(s,player?jobButton:null)+roster(s,player)+'</div>';
 }
 // Keep a single visible control for each field. The select remains the form value.
 export function touchFields(panel,picker,s) {
@@ -106,9 +108,9 @@ export function touchFields(panel,picker,s) {
       grid.innerHTML=options.map(o=>{
         const n=+o.value,p=seat(s,n);
         const job=seatJob(s,p),name=esc(s.sheet.seat===n?'我':p?.name||'');
-        const label=job?'<b>'+num(n)+' '+name+'</b>'+publicJobTag(s,p):'<b>'+num(n)+' 号</b><small>'+name+'</small>';
-        return '<button type="button" data-target-seat="'+n+'" aria-label="'+esc(o.textContent+(job?' · '+job:''))+'">'+
-          avatar(n,isShadow(s,n))+'<span>'+label+'</span></button>';
+        const label=job?'<b>'+num(n)+' '+name+'</b>':'<b>'+num(n)+' 号</b><small>'+name+'</small>';
+        return jobTarget(s,p,'<button type="button" data-target-seat="'+n+'" aria-label="'+esc(o.textContent+(job?' · '+job:''))+'">'+
+          avatar(n,isShadow(s,n))+'<span>'+label+'</span></button>');
       }).join('');
       grid.onclick=e=>{
         const b=e.target.closest('[data-target-seat]');
@@ -133,7 +135,7 @@ export function touchFields(panel,picker,s) {
         find.innerHTML='<span>'+esc(text)+'</span>'+icon('down');
         find.setAttribute('aria-label',title+' '+text);
       }
-      if(grid)for(const b of grid.children)b.setAttribute('aria-pressed',String(b.dataset.targetSeat===el.value));
+      if(grid)for(const b of grid.querySelectorAll('[data-target-seat]'))b.setAttribute('aria-pressed',String(b.dataset.targetSeat===el.value));
       field.classList.toggle('is-blank',!el.value);
     };
     sync();el.addEventListener('change',sync);

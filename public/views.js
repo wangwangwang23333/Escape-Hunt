@@ -225,7 +225,7 @@ export function phoneView(s){
       return btn('seat',avatar(j+1)+'<span>'+num(j+1)+(old?' · '+(old===p?'我':esc(old.name)):'')+'</span>'+(old?.ready?icon('check'):''),old===p?'mine':'','','data-id="'+(j+1)+'" aria-label="'+num(j+1)+' 号'+(old?(old===p?'我的座位':esc(old.name))+(old.ready?' 已准备':''):'空座')+'" '+(old?'disabled':''));
     }).join('')+'</div>'+btn('ready',p.ready?'取消准备':'我准备好了',p.ready?'secondary':'primary',p.ready?'':'check');
   }else if(s.phase==='ended'){
-    mid='<div class="row"><h2>本局结束！</h2>'+journeyLink(s)+'</div>'+(s.guided?ranking(s):'')+history(s);
+    mid='<div class="row"><h2>本局结束！</h2>'+journeyLink(s)+'</div>'+(s.guided?ranking(s,true):'')+history(s);
   }else if(s.phase==='playback'){
     mid=report(s.checks.report,personalRecap(s))+'<div class="rc-pending">等待房主开启'+operationName(s.playback.next)+'</div>';
   }else{

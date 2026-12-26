@@ -201,11 +201,6 @@
 #juice p{margin:0}
 .mobile .dialog-head .map-return{min-height:42px;padding:4px 8px;gap:4px}
 .mobile dialog[data-hub="map"] .dialog-head:after{margin-inline:0 6px;color:#a6c8eb}
-.mobile button.public-row{width:100%;min-width:0;text-align:left;line-height:1.4}
-.mobile .public-row>.ico{width:16px;height:16px;color:#8db9dd;flex:none}
-.mobile button.public-row:active{background:#275373}
-.mobile button.public-row>b:nth-last-child(2){font-size:14px;font-weight:600;color:#ffbc80;white-space:nowrap}
-.mobile button.public-row>b.sh-label{color:#e1caff}
 .mobile .timing:empty{display:none}
 .mobile .phone-phase:has(.countdown) {min-height:48px}
 .mobile .player-card .action-grid{grid-template-columns:1fr 1fr}

@@ -27,7 +27,7 @@ let music;
 let token=host||phone?localStorage.getItem(key)||'':'';
 let state,cfg,skew=0,busy=false,toastId,sequence=0,stream,retry,order,confirmPos;
 let editVersion, noteTimer, noteQueue=Promise.resolve(), lastCommand=0;
-const reference=$('#reference'),picker=$('#touch-picker');
+const reference=$('#reference'),picker=$('#touch-picker'),jobInfo=$('#job-info');
 const drafts=paneMemory(modal);
 const topPanel=()=>reference.open?reference:modal;
 let robotTimer,likeAfter=0,showFinalMap=location.hash==='#journey';
@@ -80,7 +80,7 @@ function showOpeningAdvice(){
 function closePrivate(){
   pendingAdvice=null;
   drafts.clear();
-  clearTimeout(noteTimer);picker.close();reference.close();modal.close();
+  clearTimeout(noteTimer);jobInfo.close();picker.close();reference.close();modal.close();
 }
 function updateReference(s,old){
   if(!reference.open)return;
@@ -236,6 +236,7 @@ function paint(s){
   const changed=old&&((s.phase==='turn'&&done(s)!==done(old))||s.initiative?.pending!==old.initiative?.pending||s.checks?.openingPending!==old.checks?.openingPending||s.checks?.dice?.id!==old.checks?.dice?.id||s.phase!==old.phase||s.current!==old.current||s.round!==old.round);
   const review=JSON.stringify(old?.recoveryRequests)!==JSON.stringify(s.recoveryRequests);
   state=s;
+  if(jobInfo.open&&(s.phase==='lobby'||!s.publicJobs?.includes(jobInfo.dataset.job)||s.me!==old?.me))jobInfo.close();
   if(host&&s.phase==='lobby'){
     prefs=s.prefs||legacyPrefs;
     if(modal.open&&modal.dataset.kind==='settings'&&old){
@@ -267,6 +268,7 @@ function paint(s){
   if(modal.open&&modal.dataset.kind==='confirm'&&['items','rations'].includes(s.phase)&&s.version!==editVersion)modal.close();
   if(phone)refreshTrade(s,old);
   if(phone&&alertTurn(s,navigator,!document.hidden)){
+    jobInfo.close();
     if(modal.open && !['personal','waiting','pin'].includes(modal.dataset.kind))modal.close();
     if(reference.open?!reference.dataset.hub:modal.open)notify('轮到你行动');
   }
@@ -524,7 +526,7 @@ function moreDrinks(s,count){
 }
 function swipeBy(direction){
   const panel=topPanel();
-  if(!phone||!state?.me||picker.open||(panel.open&&!panel.dataset.hub))return;
+  if(!phone||!state?.me||picker.open||jobInfo.open||(panel.open&&!panel.dataset.hub))return;
   const active=panel.open?panel.dataset.hub:'home';
   const pages=['home','map',state.sheet?'skill':'guide','public','private'];
   const index=active==='guide'?2:pages.indexOf(active);
@@ -726,6 +728,17 @@ async function click({act,id,seat,tab,tradeId}){
       return;
     }
     case 'noteSeat':memo();focusPlayer(Number(id));return;
+    case 'jobInfo':{
+      const card=phone&&s?.me&&play.publicSkill(s,id);
+      if(!card)return;
+      jobInfo.dataset.job=id;
+      jobInfo.innerHTML='<div class="dialog-head"><h2 id="job-title">'+esc(id)+'</h2>'+
+        '<button type="button" class="square" data-close-job aria-label="关闭" autofocus>'+icon('close')+'</button></div>'+
+        '<div class="dialog-body">'+card+'</div>';
+      jobInfo.showModal();
+      jobInfo.scrollTop=0;
+      return;
+    }
     case 'private':return memo();
     case 'public':return dialog('公示',view.publicInfo(s),'public');
     case 'history':return dialog('回合记录',view.history(s,true),'history');
@@ -845,6 +858,14 @@ reference.addEventListener('close',()=>{
   showOpeningAdvice();
 });
 picker.addEventListener('close',()=>{if(!picker.open){picker.replaceChildren();picker.onclick=null}});
+jobInfo.addEventListener('click',e=>{
+  if(e.target===jobInfo||e.target.closest('[data-close-job]'))jobInfo.close();
+});
+jobInfo.addEventListener('close',()=>{
+  if(jobInfo.open)return;
+  jobInfo.replaceChildren();
+  delete jobInfo.dataset.job;
+});
 reference.addEventListener('cancel',e=>{
   if(reference.dataset.kind==='personal'&&$('#notes')?.dataset.dirty){
     e.preventDefault();lock(()=>click({act:'close'}));
@@ -854,7 +875,7 @@ function shield(){
   if(reference.open&&reference.dataset.kind==='personal'&&$('#notes')?.dataset.dirty){
     clearTimeout(noteTimer);void saveNotes($('#notes'),true);
   }
-  picker.close();reference.close();
+  jobInfo.close();picker.close();reference.close();
   if(phone)drafts.hold();
   if(['draw','sheet','order','confirm'].includes(modal.dataset.kind)&&phone){modal.replaceChildren();modal.close()}
 }

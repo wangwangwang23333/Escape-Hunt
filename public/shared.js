@@ -41,14 +41,15 @@ export const tag=txt=>'<span class="tag">'+txt+'</span>';
 export function seatJob(s,p){
   return s.phase!=='lobby'&&s.publicJobs?.length&&p?.job&&s.publicJobs.includes(p.job)?p.job:'';
 }
-export function publicJobTag(s,p){
+export function publicJobTag(s,p,render){
   const name=seatJob(s,p);
-  return name?'<bdi class="seat-job" title="'+esc(name)+'">'+esc(name)+'</bdi>':'';
+  if(!name)return '';
+  return render?.(name)||'<bdi class="seat-job" title="'+esc(name)+'">'+esc(name)+'</bdi>';
 }
-export function publicJobs(s){
+export function publicJobs(s,render){
   if(s.phase==='lobby'||!s.publicJobs?.length||s.players?.some(p=>seatJob(s,p)))return '';
   return '<section class="public-jobs" aria-label="本局职业"><strong>'+icon('skill')+'本局职业</strong><div>'+
-    s.publicJobs.map(job=>'<span>'+esc(job)+'</span>').join('')+'</div></section>';
+    s.publicJobs.map(job=>render?.(job)||'<span>'+esc(job)+'</span>').join('')+'</div></section>';
 }
 export const seat=(s,n)=>s.players.find(p=>p.seat===n);
 export const who=(s,n)=>num(n)+' 号 · '+esc(seat(s,n)?.name);

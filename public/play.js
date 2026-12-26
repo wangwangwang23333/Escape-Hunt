@@ -1,6 +1,6 @@
-import {skills,skillCard} from './skill-card.js';
+import {skills,skillCard,jobButton,jobTarget} from './skill-card.js';
 import {roomLine} from './recap-map.js';
-import {$,btn,esc,icon,num,floors,who,tag,done,publicJobTag} from './shared.js';
+import {$,btn,esc,icon,num,floors,who,tag,done,publicJobTag,seatJob} from './shared.js';
 import {ids,spawn,name,distance} from './routes.mjs';
 import {moveForm,startMap} from './atlas.js';
 import {deck,inventoryHeader,inventoryRow,thumbnail} from './cards.js';
@@ -25,6 +25,11 @@ export function setManual(text){
 export async function loadBook(){setManual(await (await fetch('/manual.txt')).text())}
 export function row(k){return guideRows.get(k==='果汁'?'酒':k)?.cells||[]}
 export function knownJob(key){return guideRows.get(key)?.key==='3.2'}
+// Public cards contain rule text and per-game limits only, never seat state.
+export function publicSkill(s,job){
+ if(s.phase==='lobby'||!s.publicJobs?.includes(job)||!knownJob(job)||!Object.hasOwn(skills,job))return '';
+ return skillCard(job,row(job)[2],{opening:true});
+}
 const attrs={power:'武力',speed:'速度',load:'负重'};
 const short=(act,text,id='',cls='secondary')=>btn(act,text,cls,'','data-id="'+esc(id)+'"');
 const options=(list,label=x=>x,def)=>list.map(v=>'<option value="'+esc(v)+'" '+(def===v?'selected':'')+'>'+esc(label(v))+'</option>').join('');
@@ -45,10 +50,9 @@ const chooseTarget=(s,values,label='目标玩家')=>select('to',label,values,n=>
 function forecasts(s,seats){
  return '<div class="checks pa-forecasts" role="group" aria-label="预告目标，可多选">'+seats.map(n=>{
   const player=s.players.find(p=>p.seat===n);
-  const job=publicJobTag(s,player);
-  const label=job?'<b>'+num(n)+' '+esc(player.name)+'</b>'+job:'<b>'+num(n)+' 号</b><bdi>'+esc(player.name)+'</bdi>';
-  return '<label><input name="targets" type="checkbox" value="'+n+'">'+avatar(n)+
-    '<span>'+label+'</span></label>';
+  const label=seatJob(s,player)?'<b>'+num(n)+' '+esc(player.name)+'</b>':'<b>'+num(n)+' 号</b><bdi>'+esc(player.name)+'</bdi>';
+  return jobTarget(s,player,'<label><input name="targets" type="checkbox" value="'+n+'">'+avatar(n)+
+    '<span>'+label+'</span></label>');
  }).join('')+'</div>';
 }
 const purposes={power:'战斗力',speed:'移动步数',load:'背包容量'};
@@ -351,12 +355,12 @@ export function dashboard(s){
 export function report(lines,personal=null){
  return lines?.length?'<ol class="report">'+lines.map((l,i)=>'<li><b>'+num(i+1)+'</b>'+esc(i===0?roomLine(l,personal):l)+'</li>').join('')+'</ol>':'';
 }
-export function ranking(s){
+export function ranking(s,phone=false){
  const rows=s.checks.ranks.map(a=>{
   const person=s.players.find(p=>p.seat===a.seat);
   const shadow=isShadow(s,a.seat);
   return '<div class="hl-rank" data-rank="'+a.rank+'"><strong>#'+a.rank+'</strong>'+avatar(a.seat,shadow)+
-    '<span class="hl-who"><bdi>'+esc(person?.name)+'</bdi><small>'+num(a.seat)+' 号'+publicJobTag(s,person)+(shadow?' · 暗影':'')+'</small></span>'+
+    '<span class="hl-who"><bdi>'+esc(person?.name)+'</bdi><small>'+num(a.seat)+' 号'+publicJobTag(s,person,phone?jobButton:null)+(shadow?' · 暗影':'')+'</small></span>'+
     '<span>'+a.hp+' 血</span><b>'+a.score+' 分</b></div>';
  }).join('');
  return '<div class="endrows hl-board">'+rows+highlightsHTML(s)+'</div>';

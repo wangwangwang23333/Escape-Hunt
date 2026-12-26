@@ -46,6 +46,58 @@ function player(job,bag=[],moved=true){
 }
 const pane=(s,key='skill',mode)=>play.panes(key,s,mode)[1];
 
+test('手机公示可查看 14 个职业的技能与原文，只展示每局上限，不使用个人进度',()=>{
+  const {skills}=require('../public/skill-card.js');
+  const s=player('预言家');
+  s.sheet.used={predict:4,hypnosis:3,track:2,dog:2};
+  s.sheet.plan.skillResults={predict:'秘密目标'};
+  s.sheet.shadow=true;
+  for(const [job,description] of jobs){
+    s.publicJobs=[job];
+    const card=play.publicSkill(s,job),info=skills[job];
+    assert.ok(card.includes(info.when)&&card.includes(info.effect),job);
+    assert.ok(card.includes('<p>'+description+'</p>'),job);
+    if(info.limit)assert.ok(card.includes('每局 '+info.limit+' 次'),job);
+    assert.doesNotMatch(card,/秘密目标|剩 .*次|次数已满|暗影 · 暂停|<form|<button|data-act=/);
+    assert.ok(publicInfo(s).includes('aria-label="查看'+job+'技能"'),job);
+  }
+  assert.equal(play.publicSkill({...s,phase:'lobby'},s.publicJobs[0]),'');
+  assert.equal(play.publicSkill(s,'预言家'),'');
+  assert.equal(play.publicSkill({...s,publicJobs:['constructor']},'constructor'),'');
+});
+
+test('昵称记笔记和职业查技能彼此独立，名单模式不关联座位，自填与隐藏职业没有入口',()=>{
+  const s=player('预言家');
+  s.players[1].job='黑客';
+  s.players[2].job='自拟<甲>';
+  assert.doesNotMatch(publicInfo(s),/jobInfo|黑客|自拟/);
+  s.publicJobs=['自拟<甲>','黑客'];
+  const html=publicInfo(s);
+  assert.equal((html.match(/data-act="noteSeat"/g)||[]).length,3);
+  assert.equal((html.match(/data-act="jobInfo"/g)||[]).length,1);
+  assert.match(html,/测试2<\/strong><\/button><button type="button" data-act="jobInfo"[^>]+data-id="黑客"/);
+  assert.match(html,/自拟&lt;甲&gt;/);
+  assert.doesNotMatch(html,/自拟<甲>|本局职业/);
+  assert.equal(play.publicSkill(s,'自拟<甲>'),'');
+  const list=publicInfo({...s,players:s.players.map(({job,...rest})=>rest)});
+  const [names,roster]=list.split('<div class="pi-heading">');
+  assert.match(names,/data-act="jobInfo"[^>]+data-id="黑客"/);
+  assert.doesNotMatch(names,/测试2|data-seat=|记笔记/);
+  assert.doesNotMatch(roster,/jobInfo|黑客|自拟/);
+});
+
+test('预告选人时查技能的按钮在选择控件外，结局仅手机排名提供入口',()=>{
+  const s=player('预言家',[],false);
+  s.players[1].job='病毒携带者';
+  assert.doesNotMatch(pane(s),/jobInfo|病毒携带者/);
+  s.publicJobs=['病毒携带者'];
+  assert.match(pane(s),/value="2"[^]*?<\/label><button type="button" data-act="jobInfo"[^>]+data-id="病毒携带者"/);
+  s.phase='ended';
+  s.checks.ranks=[{seat:2,hp:10,score:10,rank:1}];
+  assert.match(phoneView(s),/data-act="jobInfo"[^>]+data-id="病毒携带者"/);
+  assert.doesNotMatch(play.ranking(s),/data-act="jobInfo"/);
+});
+
 test('导读只采用手册 3.2 的职业定义和 15.1 的道具效果，果汁映射原表中的酒',()=>{
   assert.equal(jobs.length,14);
   assert.equal(items.length,15);
