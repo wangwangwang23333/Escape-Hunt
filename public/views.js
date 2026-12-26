@@ -1,3 +1,4 @@
+import {visibilityTitle} from './match-settings.js';
 import {actionBar} from './player-turn.js';
 import {stage,dock,playerTimer,publicNow} from './handset.js';
 import {journeyLink} from './journey.js';
@@ -11,7 +12,7 @@ import {ritual} from './ritual.js';
 import {dashboard,report,ranking} from './play.js';
 import {personalRecap} from './recap-map.js';
 import {miniMap} from './atlas.js';
-import {btn,icon,esc,num,time,ext,tag,advanceText,operationName,who,done,seat,floors} from './shared.js';
+import {btn,icon,esc,num,time,ext,tag,advanceText,operationName,who,done,seat,floors,publicJobTag,publicJobs} from './shared.js';
 import {directory, floorRange, floorList} from './directory.js';
 import {atlas as routeAtlas} from './atlas.js';
 import {avatar,isShadow,orderSeat,statusBadges} from './avatars.js';
@@ -83,7 +84,7 @@ function lobby(s,host,cfg,invite,prefs){
   const settings=host?'<div class="settings-line"><span>'+icon('clock')+prefs.rounds+' 轮</span>'+
     (prefs.guided?'<span>开局 '+time(prefs.opening)+'</span>':'')+
     '<span>讨论 '+time(prefs.talk)+'</span><span>行动 '+time(prefs.turn)+'</span><span>结算 '+time(prefs.review)+'</span>'+
-    (prefs.guided||prefs.jobs?.length?'<span class="visibility-hint">'+(prefs.showJobs?'公开职业名单':'职业名单保密')+'</span>':'')+'</div>':'';
+    (prefs.guided||prefs.jobs?.length?'<span class="visibility-hint">'+visibilityTitle(prefs)+'</span>':'')+'</div>':'';
   const status=waiting?'<span class="df-wait">'+waiting+' 人待准备</span>':n?'<span class="df-ready">'+(n===cap?'全员就绪':n+' 人已准备')+'</span>':'';
   const full=n===cap;
   const mode=!host?'':prefs.guided?(n===9&&prefs.rounds===6?'职业版 · 自动结算':'练习局 · 正式局为 9 人 6 轮'):'手动计时与公示';
@@ -201,8 +202,8 @@ function endPage(s,host){
     '<div class="lb-final-title"><h1>最终排名</h1><span>第 '+s.round+' 轮 · 金魔方积分</span>'+journeyLink(s)+'</div>'+ranking(s)+'</section></main>';
   const ordered=[...s.players].sort((a,b)=>b.score-a.score);
   return '<main class="end"><section class="box end-left"><div class="finishpic"><img src="/team.png" alt=""></div><h1>本局结束！</h1><p>共完成 '+s.rounds+' 轮 · 以下为手动登记的公开数值</p><div class="endrows">'+
-    ordered.map(p=>'<div>'+avatar(p.seat,isShadow(s,p.seat))+num(p.seat)+' 号　'+esc(p.name)+'<b>'+p.score+'</b></div>').join('')+'</div></section><section class="box finish">'+
-    history(s)+(host?btn('publish','修正末轮公示','secondary','edit')+btn('reset','返回大厅','primary','back'):'')+'</section></main>';
+    ordered.map(p=>'<div>'+avatar(p.seat,isShadow(s,p.seat))+num(p.seat)+' 号　'+esc(p.name)+publicJobTag(s,p)+'<b>'+p.score+'</b></div>').join('')+'</div></section><section class="box finish">'+
+    publicJobs(s)+history(s)+(host?btn('publish','修正末轮公示','secondary','edit')+btn('reset','返回大厅','primary','back'):'')+'</section></main>';
 }
 export function board(s,host,cfg,invite,prefs){
   if(s.phase==='lobby')return lobby(s,host,cfg,invite,prefs);
@@ -249,7 +250,7 @@ export function publicInfo(s){
     (s.history.length?history(s):'');
 }
 export function history(s,dialog=false){
-  return (dialog?'':'<h2>回合记录</h2>')+(s.history.length?[...s.history].reverse().map(r=>'<details '+(s.phase!=='ended'&&r===s.history.at(-1)?'open':'')+'><summary>第 '+r.round+' 轮</summary>'+report(r.report)+(r.notice?'<p class="notice">'+esc(r.notice)+'</p>':'')+(r.flags.length?'<p>标记楼层　'+r.flags.join('、')+'</p>':'')+'<div class="scores">'+r.scores.map(x=>'<span>'+num(x.seat)+' 号 <b>'+x.score+'</b></span>').join('')+'</div></details>').join(''):'<p>房主确认结算后，这里会保存每轮的楼层标记、公开数值和文字。</p>')+
+  return (dialog?publicJobs(s):'<h2>回合记录</h2>')+(s.history.length?[...s.history].reverse().map(r=>'<details '+(s.phase!=='ended'&&r===s.history.at(-1)?'open':'')+'><summary>第 '+r.round+' 轮</summary>'+report(r.report)+(r.notice?'<p class="notice">'+esc(r.notice)+'</p>':'')+(r.flags.length?'<p>标记楼层　'+r.flags.join('、')+'</p>':'')+'<div class="scores">'+r.scores.map(x=>'<span>'+num(x.seat)+' 号 <b>'+x.score+'</b></span>').join('')+'</div></details>').join(''):'<p>房主确认结算后，这里会保存每轮的楼层标记、公开数值和文字。</p>')+
     (s.checks?.opening?'<details><summary>开局 · 出生战斗</summary>'+openingPanel(s,true)+'</details>':'');
 }
 export function personal(s){return notebook(s)}

@@ -36,9 +36,17 @@ export const icon=id=>'<svg class="ico" viewBox="0 0 24 24" fill="none" aria-hid
 export const btn=(act,text,cls='subtle',ic='',attrs='')=>'<button type="button" data-act="'+act+'" class="'+cls+'" '+attrs+'>'+(ic?icon(ic):'')+text+'</button>';
 export const ext=(id,text,ic='open')=>'<a class="ext" href="'+links[id]+'" target="_blank" rel="noopener noreferrer">'+icon(ic)+text+icon('open')+'</a>';
 export const tag=txt=>'<span class="tag">'+txt+'</span>';
-// Use only the unordered, server-approved set. Never read seats or the candidate pool.
+// Only public player data can link a profession to a seat. Never infer one
+// from the position of a name in the separately sorted list.
+export function seatJob(s,p){
+  return s.phase!=='lobby'&&s.publicJobs?.length&&p?.job&&s.publicJobs.includes(p.job)?p.job:'';
+}
+export function publicJobTag(s,p){
+  const name=seatJob(s,p);
+  return name?'<bdi class="seat-job" title="'+esc(name)+'">'+esc(name)+'</bdi>':'';
+}
 export function publicJobs(s){
-  if(s.phase==='lobby'||!s.publicJobs?.length)return '';
+  if(s.phase==='lobby'||!s.publicJobs?.length||s.players?.some(p=>seatJob(s,p)))return '';
   return '<section class="public-jobs" aria-label="本局职业"><strong>'+icon('skill')+'本局职业</strong><div>'+
     s.publicJobs.map(job=>'<span>'+esc(job)+'</span>').join('')+'</div></section>';
 }

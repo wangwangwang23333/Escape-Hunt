@@ -1,4 +1,4 @@
-import {defaults,settings,bindSettings,readSettings,startOptions} from './match-settings.js';
+import {defaults,settings,bindSettings,readSettings,startOptions,visibilityTitle} from './match-settings.js';
 import {skills,skillReceipt} from './skill-card.js';
 import {endChoices} from './player-turn.js';
 import {paneMemory} from './pane-memory.js';
@@ -734,7 +734,7 @@ async function click({act,id,seat,tab,tradeId}){
     case 'start':case 'demo':{
       const n=s.players.length;
       const mode=n?(prefs.guided?(n===9&&prefs.rounds===6?'职业版':'练习局'):'手动模式')+' · '+n+' 人':'演示 · 9 人';
-      const visibility=(prefs.guided||n&&prefs.jobs.length)?(prefs.showJobs?'公开职业名单，座位保密。':'职业名单保密。'):'';
+      const visibility=(prefs.guided||n&&prefs.jobs.length)?visibilityTitle(prefs)+'。':'';
       const counts=n&&s.players.some(p=>!p.ready)?s.players.filter(p=>!p.ready).length+' 人尚未准备。':'';
       const prompt=mode+' · '+prefs.rounds+' 轮。'+counts+(prefs.guided&&n?'开局准备 '+time(prefs.opening)+'，':'')+'每轮讨论 '+time(prefs.talk)+'。'+visibility;
       return confirm(n?'确认人员已到齐':'体验主持流程',prompt,'begin',n?'确认开始':'开始演示',act);

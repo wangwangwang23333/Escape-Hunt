@@ -115,7 +115,7 @@ test('开局设置校验版本和各字段，失败保留旧设置、人数及�
   await run('settings', {...change, capacity:10}, 400);
   await run('settings', {...change, prefs:null}, 400);
   for (const invalid of [
-    {guided:1}, {showJobs:'false'}, {rounds:0}, {rounds:13}, {opening:undefined},
+    {guided:1}, {showJobs:'false'}, {showJobSeats:'true'}, {rounds:0}, {rounds:13}, {opening:undefined},
     {opening:null}, {talk:14}, {turn:45.5}, {review:1801}, {talk:'300'},
     {jobs:'黑客'}, {jobs:['黑客','黑客']}, {jobs:['','黑客']}, {jobs:['自拟职业','黑客']}
   ]) await run('settings', {capacity:3, prefs:{...prefs, ...invalid}}, 400);
@@ -125,6 +125,22 @@ test('开局设置校验版本和各字段，失败保留旧设置、人数及�
   await run('addBot');
   await run('settings', {capacity:3, prefs:manual}, 409);
   assert.deepEqual((await run('settings', {capacity:3, prefs})).prefs, prefs);
+});
+
+test('逐人公开职业设置跨重启存档，改回隐藏后一并关闭，撤销保留旧版设置形状', async t => {
+  const {run, restart, get, host} = await fixture(t);
+  const save = prefs => run('settings', {capacity:3, prefs});
+  await save(prefs);
+  const visible = {...prefs, showJobSeats:true};
+  assert.deepEqual((await save(visible)).prefs, visible);
+  restart();
+  assert.deepEqual((await get(host)).prefs, visible);
+  assert.ok(!('prefs' in await get()));
+  assert.deepEqual((await run('undo')).prefs, prefs);
+  assert.deepEqual((await run('redo')).prefs, visible);
+  const hidden = await save({...visible, showJobs:false});
+  assert.equal(hidden.prefs.showJobs, false);
+  assert.equal(hidden.prefs.showJobSeats, false);
 });
 
 test('大厅只有房主可设置人数。容量和座号独立，回座、换座不占新增名额',async t=>{

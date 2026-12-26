@@ -1,4 +1,4 @@
-import {btn,icon,num,esc,stages,done,seat,publicJobs} from './shared.js';
+import {btn,icon,num,esc,stages,done,seat,publicJobs,publicJobTag,seatJob} from './shared.js';
 import {floor,name} from './routes.mjs';
 import {avatar,isShadow,statusBadges} from './avatars.js';
 
@@ -63,7 +63,7 @@ function roster(s) {
     return '<'+attrs+' class="public-row'+(live?' is-active':'')+(mine?' pi-me':'')+'">'+
       (showRank?'<b class="pi-rank" aria-label="第 '+(i+1)+' 位">'+(i+1)+'</b>':'')+
       (portraits?avatar(n,shadow):'')+'<span class="pi-name"><strong>'+num(n)+' 号 '+esc(p.name)+(mine?' <small>我</small>':'')+'</strong>'+
-      statusBadges(s,n)+'</span>'+
+      publicJobTag(s,p)+statusBadges(s,n)+'</span>'+
       (status?'<em>'+status+'</em>':'')+score+(annotate?'</button>':'</div>');
   }).join('')+'</div>';
 }
@@ -105,8 +105,10 @@ export function touchFields(panel,picker,s) {
       grid.setAttribute('role','group');grid.setAttribute('aria-label',title);
       grid.innerHTML=options.map(o=>{
         const n=+o.value,p=seat(s,n);
-        return '<button type="button" data-target-seat="'+n+'" aria-label="'+esc(o.textContent)+'">'+
-          avatar(n,isShadow(s,n))+'<span><b>'+num(n)+' 号</b><small>'+esc(s.sheet.seat===n?'我':p?.name||'')+'</small></span></button>';
+        const job=seatJob(s,p),name=esc(s.sheet.seat===n?'我':p?.name||'');
+        const label=job?'<b>'+num(n)+' '+name+'</b>'+publicJobTag(s,p):'<b>'+num(n)+' 号</b><small>'+name+'</small>';
+        return '<button type="button" data-target-seat="'+n+'" aria-label="'+esc(o.textContent+(job?' · '+job:''))+'">'+
+          avatar(n,isShadow(s,n))+'<span>'+label+'</span></button>';
       }).join('');
       grid.onclick=e=>{
         const b=e.target.closest('[data-target-seat]');

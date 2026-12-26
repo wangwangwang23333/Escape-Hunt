@@ -65,7 +65,8 @@ function roster(room) {
 }
 
 function project(room, me) {
-  const players = roster(room);
+  const byPlayer = room.game.publicJobSeats;
+  const players = roster(room).map(p => byPlayer?.has(p.id) ? {...p, job:byPlayer.get(p.id)} : p);
   const demo = room.examples.length > 0 && !room.players.size;
   const checks = room.guided ? sheets.summary(room) : null;
   const journeys = journey.view(room);
@@ -398,7 +399,8 @@ function readJobs(values, count) {
 
 function readSettings(room, prefs) {
   check(prefs && typeof prefs.guided === 'boolean' && typeof prefs.showJobs === 'boolean', '请确认主持模式和职业公开设置');
-  const {guided, rounds, opening, showJobs} = prefs;
+  const {guided, rounds, opening, showJobs, showJobSeats} = prefs;
+  check(showJobSeats === undefined || typeof showJobSeats === 'boolean', '请确认是否公开每位玩家的职业');
   check(guided || !room.examples.length, '人机需要职业版模式，请先移除人机', 409);
   check(Number.isInteger(rounds) && rounds >= 1 && rounds <= 12, '轮数须为 1 至 12 的整数');
   check(opening !== undefined, '请填写首轮准备时长');
@@ -406,7 +408,8 @@ function readSettings(room, prefs) {
   const jobs = readJobs(prefs.jobs, roster(room).length);
   check(jobs.join('\n').length <= 1600, '候选职业清单过长');
   check(!guided || jobs.every(sheets.knownJob), '候选职业须使用手册中的名称');
-  return {guided, rounds, ...durations, jobs, showJobs};
+  return {guided, rounds, ...durations, jobs, showJobs,
+    ...(showJobSeats === undefined ? {} : {showJobSeats:showJobs && showJobSeats})};
 }
 
 function start(room, data) {
@@ -417,7 +420,7 @@ function start(room, data) {
     demo ? '演示需要空大厅' : '请先邀请至少一位玩家入座', 409);
   check(!room.examples.length || data.guided === true, '人机需要开启自动游戏', 409);
   const botJobs = new Map();
-  let dealt = [];
+  const dealt = new Map();
   const rounds = demo && data.rounds === undefined ? room.rounds : data.rounds;
   const defaults = (demo || data.guided === true) && data.durations === undefined;
   const times = defaults ? {...DEFAULT_TIMES, opening:OPENING_TIME} : data.durations;
@@ -431,8 +434,8 @@ function start(room, data) {
     const jobs = readJobs(data.jobs, players.length);
     if (jobs.length) {
       shuffle(jobs);
-      dealt = jobs.slice(0, players.length);
       players.forEach(({id,bot}, i) => {
+        if (data.guided !== true && data.showJobs === true) dealt.set(id, jobs[i]);
         if (bot) botJobs.set(id, jobs[i]);
         else room.personal.set(id, {job: jobs[i], notes: room.personal.get(id)?.notes || ''});
       });
@@ -455,10 +458,12 @@ function start(room, data) {
   if(room.guided && !demo && data.initiative===true)room.game.dealEachRound=true;
   if (room.guided) sheets.init(room, botJobs);
   if (data.showJobs === true) {
-    // Only the deal is public. Never read editable private notes or preserve
-    // seat order, including when the host supplied more names than seats.
-    if (room.guided) dealt = Array.from(room.sheets.values(), s => s.job);
-    if (dealt.length) room.game.publicJobs = [...new Set(dealt)].sort();
+    // Snapshot the deal once. Never derive public roles from editable notes.
+    if (room.guided) for (const [id, sheet] of room.sheets) dealt.set(id, sheet.job);
+    if (dealt.size) {
+      room.game.publicJobs = [...new Set(dealt.values())].sort();
+      if (data.showJobSeats === true) room.game.publicJobSeats = dealt;
+    }
   }
   beginRound(room);
 }

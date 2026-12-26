@@ -1,6 +1,6 @@
 import {skills,skillCard} from './skill-card.js';
 import {roomLine} from './recap-map.js';
-import {$,btn,esc,icon,num,floors,who,tag,done} from './shared.js';
+import {$,btn,esc,icon,num,floors,who,tag,done,publicJobTag} from './shared.js';
 import {ids,spawn,name,distance} from './routes.mjs';
 import {moveForm,startMap} from './atlas.js';
 import {deck,inventoryHeader,inventoryRow,thumbnail} from './cards.js';
@@ -45,8 +45,10 @@ const chooseTarget=(s,values,label='目标玩家')=>select('to',label,values,n=>
 function forecasts(s,seats){
  return '<div class="checks pa-forecasts" role="group" aria-label="预告目标，可多选">'+seats.map(n=>{
   const player=s.players.find(p=>p.seat===n);
+  const job=publicJobTag(s,player);
+  const label=job?'<b>'+num(n)+' '+esc(player.name)+'</b>'+job:'<b>'+num(n)+' 号</b><bdi>'+esc(player.name)+'</bdi>';
   return '<label><input name="targets" type="checkbox" value="'+n+'">'+avatar(n)+
-    '<span><b>'+num(n)+' 号</b><bdi>'+esc(player.name)+'</bdi></span></label>';
+    '<span>'+label+'</span></label>';
  }).join('')+'</div>';
 }
 const purposes={power:'战斗力',speed:'移动步数',load:'背包容量'};
@@ -354,7 +356,7 @@ export function ranking(s){
   const person=s.players.find(p=>p.seat===a.seat);
   const shadow=isShadow(s,a.seat);
   return '<div class="hl-rank" data-rank="'+a.rank+'"><strong>#'+a.rank+'</strong>'+avatar(a.seat,shadow)+
-    '<span class="hl-who"><bdi>'+esc(person?.name)+'</bdi><small>'+num(a.seat)+' 号'+(shadow?' · 暗影':'')+'</small></span>'+
+    '<span class="hl-who"><bdi>'+esc(person?.name)+'</bdi><small>'+num(a.seat)+' 号'+publicJobTag(s,person)+(shadow?' · 暗影':'')+'</small></span>'+
     '<span>'+a.hp+' 血</span><b>'+a.score+' 分</b></div>';
  }).join('');
  return '<div class="endrows hl-board">'+rows+highlightsHTML(s)+'</div>';

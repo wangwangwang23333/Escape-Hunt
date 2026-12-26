@@ -237,19 +237,22 @@ dialog[data-kind="settings"]{width:min(94vw,614px)}
 #settings .timer-choice{display:flex;gap:8px;align-items:flex-start}
 .timer-choice label:first-child{flex:1}
 .timer-choice label+label{width:35%;max-width:89px}
-#settings .match-visibility{
-  display:flex;align-items:center;justify-content:space-between;gap:12px;color:#ebf5ff;cursor:pointer;
-  min-height:50px;font-size:16px
+#settings .match-visibility{border:0;padding:0;margin:0;min-inline-size:0}
+.match-visibility legend{font-size:15px;font-weight:650;color:#e3efff;margin-bottom:8px;padding:0}
+.match-visibility>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:4px;background:#09192c;border-radius:12px}
+.match-visibility label{position:relative}
+.match-visibility input{position:absolute;inset:0;margin:0;padding:0;width:100%;height:100%;cursor:pointer;opacity:0}
+.match-visibility label span{
+  display:grid;place-items:center;border:1px solid transparent;border-radius:9px;min-height:43px;
+  color:#b7cee5;font-size:clamp(13px,3.8vw,15px);font-weight:580
 }
-.match-visibility small{display:block;line-height:1.5;margin-top:3px}
-#settings input[role=switch]{
-  cursor:pointer;appearance:none;flex:none;display:flex;align-items:center;min-height:0;
-  width:50px;height:29px;background:#364d6a;border:1px solid #56708d;padding:3px;margin:0;border-radius:16px
-}
-#settings input[role=switch]::before{content:"";display:block;width:21px;height:21px;border-radius:50%;background:#f0f6fe}
-#settings input[role=switch]:checked{background:var(--cyan);border-color:var(--cyan)}
-#settings input[role=switch]:checked::before{transform:translateX(21px);background:#10324a}
-#settings input[role=switch]:disabled{cursor:default;opacity:.45}
+.match-visibility input:checked+span{background:#194551;border-color:#61c6bd;color:#a1fff0}
+.match-visibility input[value=seats]:checked+span{background:#583d31;border-color:#fdac77;color:#ffd4af}
+.match-visibility input:focus-visible+span{outline:2px solid white}
+.match-visibility input:disabled{cursor:default}
+.match-visibility input:disabled+span{opacity:.45}
+.match-visibility small{display:block;font-size:14px;line-height:1.5;margin-top:7px}
+.match-visibility:has(input[value=seats]:checked) small{color:#ffc797}
 .match-pool{padding:0;border:1px solid #374e6c;border-radius:12px;background:#112139}
 .match-pool summary,.pool-actions{display:flex;align-items:center;gap:10px}
 .match-pool summary{list-style:none;min-height:46px;padding:6px 12px;color:#daebff;font-weight:600}
@@ -274,3 +277,39 @@ dialog[data-kind="settings"]{width:min(94vw,614px)}
   .df-lobby .settings-line .visibility-hint{margin-left:0}
 }
 @media(max-width:370px){.pool-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Jobs appear on the player row only after an explicit seat-level reveal. */
+.seat-job{color:#8be4dc;font-size:.9em;line-height:1.32;font-weight:580;overflow-wrap:anywhere}
+.board-view .lb-panel .lb-who .playername>span.lb-named{
+  display:flex;align-items:center;justify-content:space-between;gap:5px;
+  white-space:nowrap;font-size:1em;line-height:1.38
+}
+.lb-named>span{display:flex;align-items:baseline;gap:.3em;flex:1;min-width:0;overflow:hidden}
+.lb-named>span>bdi{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.board-view .lb-panel .lb-named .df-bot{margin:0;flex:none}
+@media(min-width:951px) and (max-width:1279px){
+  .board-view .lb-panel .lb-named>span{font-size:14px;gap:3px}
+}
+.lb-named .seat-job{
+  max-width:max(6.1em,52%);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#133740;
+  border:1px solid #347172;border-radius:6px;padding:.07em .4em;font-size:.84em;flex:none
+}
+.lb-row.now .lb-named .seat-job{background:#ffddbd;color:#532915;border-color:#ef9762}
+.public-row .pi-name>.seat-job{display:block;font-size:13px}
+.hl-who small .seat-job,.endrows .seat-job{font-size:1em;margin-left:.6em;color:#90e5da}
+@media(min-width:951px){
+  .live.board-view .lb-panel:has(.lb-named){
+    --named-column:minmax(clamp(224px,21vw,405px),1.7fr);
+    --cols:7% var(--named-column) minmax(0,1fr) 15%
+  }
+  .live.board-view .lb-panel.ordered:has(.lb-named){
+    --cols:7% var(--named-column) minmax(0,1fr) 9% 14%
+  }
+  .live.board-view .lb-panel.df-no-state:has(.lb-named){
+    --cols:8% var(--named-column) minmax(0,1.3fr)
+  }
+}
+@media(max-width:570px){
+  .board-view .lb-panel .lb-who .playername>span.lb-named{display:block}
+  .lb-named .seat-job,.lb-named>span{display:block;max-width:100%;width:fit-content}
+}

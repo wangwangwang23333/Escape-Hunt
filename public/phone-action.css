@@ -155,3 +155,14 @@
  .mobile .skill-action{font-size:15px;gap:4px;padding:5px}
  .mobile .role-bar>.text{font-size:14px}
 }
+
+.mobile #modal .seat-picks:has(.seat-job):has(>button:nth-child(2)){grid-template-columns:repeat(2,minmax(0,1fr))}
+.mobile #modal .seat-picks button:has(.seat-job)>span:last-child{display:block;min-width:0}
+.mobile #modal :is(.seat-picks,.pa-forecasts) .seat-job{
+  display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#97eae2
+}
+@media(max-width:360px){
+  .mobile #modal .pa-forecasts label:has(.seat-job){padding-inline:5px;gap:4px}
+  .mobile #modal .pa-forecasts label:has(.seat-job) .avatar{width:23px}
+  .mobile #modal .pa-forecasts label:has(.seat-job) .seat-job{font-size:12px}
+}

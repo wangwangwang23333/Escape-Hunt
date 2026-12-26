@@ -195,6 +195,36 @@ test('准备和第一轮讨论分别计时，出生点保密，病毒仅在出�
   assert.deepEqual(next.history[0].report,review.checks.report);
 });
 
+test('逐人公开按最初发牌展示，转为暗影、重启和回退均保留职业且不泄露物资与位置',async t=>{
+  const {read,host,build,advance,start,roles,restart}=await setup(t,3,true);
+  const jobs=['驯兽师','富豪','雇佣兵'];
+  const opened=await start(jobs,{showJobs:true,showJobSeats:true});
+  const byJob=await roles();
+  const {驯兽师:strong,富豪:victim,雇佣兵:third}=byJob;
+  const check = s => {
+    assert.deepEqual(s.publicJobs,[...jobs].sort());
+    assert.deepEqual(Object.fromEntries(s.players.map(p=>[p.job,p.seat])),byJob);
+    assert.doesNotMatch(JSON.stringify(s),/"(private|sheet|location|bag|notes|plan|publicJobSeats)"|金条|B603|B701/);
+  };
+  check(opened);
+  await build(strong,'B307',9,1);
+  await build(victim,'B307',0);
+  await build(third,'B603',4);
+  const result=await advance();
+  assert.deepEqual(result.checks.shadows,[victim]);
+  check(result);
+  restart();
+  check(await read());
+  check(await host('undo'));
+  const restored=await host('redo');
+  assert.deepEqual(restored.checks.shadows,[victim]);
+  check(restored);
+  const lobby=await host('reset');
+  assert.ok(lobby.players.every(p=>!('job' in p)));
+  const hidden=await start(jobs);
+  assertPublic(hidden);
+});
+
 test('出生战斗归零成为暗影并交出遗物，第一轮从停尸间移动，其他玩家出生房间不公开',async t=>{
   const {read,act,host,sheet,build,advance,start,roles}=await setup(t,3);
   await start(['驯兽师','富豪','雇佣兵']);

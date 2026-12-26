@@ -1,7 +1,14 @@
 import {esc,icon} from './shared.js';
 import {skills} from './skill-card.js';
 
-export const defaults={guided:true,rounds:6,opening:600,talk:300,turn:60,review:90,jobs:[],showJobs:false};
+export const defaults={guided:true,rounds:6,opening:600,talk:300,turn:60,review:90,jobs:[],showJobs:false,showJobSeats:false};
+const visibility=[
+  ['hidden','不公开','每人只能查看自己的职业。'],
+  ['list','仅职业名单','大屏和手机显示本局职业，不标座位。'],
+  ['seats','按座位公开','发牌后，所有人都能看到每个座位的昵称和职业。']
+];
+export const visibilityMode=p=>p.showJobs===true?(p.showJobSeats===true?'seats':'list'):'hidden';
+export const visibilityTitle=p=>({hidden:'职业保密',list:'仅公开职业名单',seats:'按座位公开职业'})[visibilityMode(p)];
 const timers={opening:'开局准备',talk:'每轮讨论',turn:'每人行动',review:'抽卡与结算'};
 const presets=[15,30,45,60,90,120,180,240,300,360,480,600,900,1200,1800];
 const jobs=Object.keys(skills);
@@ -26,8 +33,10 @@ export function settings(p,s){
     '<label>人数上限<select name="capacity">'+counts(9,cap,'人',min)+'</select></label>'+
     '<label>总轮数<select name="rounds">'+counts(12,p.rounds,'轮')+'</select></label></div>'+
     '<div class="match-times">'+Object.keys(timers).map(k=>duration(k,p[k])).join('')+'</div>'+
-    '<label class="match-visibility"><span><b>公开本局职业名单</b><small id="visibility-hint">大屏和手机显示已发职业，不标座位。</small></span>'+
-    '<input type="checkbox" role="switch" name="showJobs" aria-label="公开本局职业名单" aria-describedby="visibility-hint"'+(p.showJobs?' checked':'')+'></label>'+
+    '<fieldset class="match-visibility" aria-describedby="visibility-hint"><legend>职业公开范围</legend><div>'+
+    visibility.map(([key,name])=>'<label><input type="radio" name="visibility" value="'+key+'"'+
+      (key===visibilityMode(p)?' checked':'')+'><span>'+name+'</span></label>').join('')+
+    '</div><small id="visibility-hint" aria-live="polite"></small></fieldset>'+
     '<details class="match-pool"><summary>候选职业 <span data-pool-count></span>'+icon('down')+'</summary>'+
     '<div data-guided-pool><div class="pool-actions"><span>从选中的职业中随机发牌</span>'+
     '<button type="button" data-pool-all>全选</button></div><div class="pool-options">'+
@@ -50,9 +59,11 @@ export function bindSettings(form){
     form.querySelector('[data-timer=opening]').hidden=!guided;
     form.querySelector('[data-pool-count]').textContent=guided?count+' / '+jobs.length:count?count+' 种':'玩家自填';
     form.querySelector('[data-pool-all]').disabled=count===jobs.length;
-    el.showJobs.disabled=!guided&&!count;
-    if(el.showJobs.disabled)el.showJobs.checked=false;
-    form.querySelector('#visibility-hint').textContent=el.showJobs.disabled?'手动模式需先填写候选职业。':'大屏和手机显示已发职业，不标座位。';
+    const canDeal=guided||count>0;
+    for(const radio of el.visibility)radio.disabled=!canDeal&&radio.value!=='hidden';
+    if(!canDeal)el.visibility.value='hidden';
+    form.querySelector('#visibility-hint').textContent=canDeal?
+      visibility.find(([key])=>key===el.visibility.value)[2]:'玩家自填的职业保密。填写候选职业后可选择公开范围。';
     for(const key of Object.keys(timers)){
       const input=el[key+'Seconds'];
       input.disabled=el[key].value!=='custom'||key==='opening'&&!guided;
@@ -75,7 +86,8 @@ export function readSettings(form,players){
     form.querySelector('details').open=true;
     throw Error('请至少选择 '+minimum+' 个不同职业。');
   }
-  const prefs={guided,rounds:+el.rounds.value,showJobs:el.showJobs.checked&&!el.showJobs.disabled,
+  const mode=el.visibility.value;
+  const prefs={guided,rounds:+el.rounds.value,showJobs:mode==='list'||mode==='seats',showJobSeats:mode==='seats',
     jobs:guided&&pool.length===jobs.length?[]:pool};
   for(const key of Object.keys(timers)){
     const n=+(el[key].value==='custom'?el[key+'Seconds'].value:el[key].value);
@@ -84,8 +96,9 @@ export function readSettings(form,players){
   return {capacity:+el.capacity.value,prefs};
 }
 export function startOptions(prefs,demo){
-  const {rounds,guided,jobs,talk,turn,review,opening,showJobs}=prefs;
+  const {rounds,guided,jobs,talk,turn,review,opening}=prefs;
+  const mode=visibilityMode(prefs);
   const interactive=guided&&!demo;
-  return {rounds,guided,showJobs:showJobs===true,durations:{talk,turn,review,...(guided?{opening}:{})},
+  return {rounds,guided,showJobs:mode!=='hidden',showJobSeats:mode==='seats',durations:{talk,turn,review,...(guided?{opening}:{})},
     interactive,openingBattle:interactive,itemStage:interactive,initiative:interactive,...(demo?{}:{jobs})};
 }

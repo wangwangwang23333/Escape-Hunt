@@ -203,6 +203,55 @@ test('实际职业含人机与演示的随机发牌，手动模式只公开开�
   assert.ok(automatic.players.every(p => !('job' in p)));
 });
 
+test('逐人公开只展示开局发牌，手动修改和私人笔记不外发，重置和换档清空对应关系', async t => {
+  const api = await setup(t);
+  const a = await api.joinSeat(7), b = await api.joinSeat(2);
+  await api.act(a.token, 'save', {job:'自填职业', notes:'保密草稿'});
+  const reveal = {...settings, showJobs:true, showJobSeats:true};
+  const noDeal = await api.run('start', reveal);
+  assert.ok(!('publicJobs' in noDeal));
+  assert.ok(noDeal.players.every(p => !('job' in p)));
+  await api.run('reset');
+  const jobs = ['角色一', '角色二', '角色三'];
+  const stream = await api.stream();
+  const game = await api.run('start', {...reveal, jobs});
+  const assigned = [await api.state(b.token), await api.state(a.token)].map(v => v.private.job);
+  assert.equal(new Set(assigned).size, 2);
+  assert.deepEqual(game.publicJobs, [...assigned].sort());
+  await api.act(a.token, 'save', {job:'修改职业', notes:'保密草稿'});
+  const recovered = await api.recover(7, a.state.recoveryCode);
+  assert.equal(recovered.state.private.job, '修改职业');
+  for (const frame of [game, recovered.state, stream.frames.at(-1), await api.state(), await api.state(b.token)]) {
+    assert.deepEqual(frame.players.map(p => p.job), assigned);
+    assert.doesNotMatch(JSON.stringify(frame.players), /保密草稿|修改职业|自填职业/);
+  }
+  assert.doesNotMatch(JSON.stringify(await api.state()), /保密草稿|修改职业|自填职业|publicJobSeats/);
+  assert.ok((await api.run('reset')).players.every(p => !('job' in p)));
+  assert.deepEqual((await api.run('undo')).players.map(p => p.job), assigned);
+  assert.ok((await api.run('redo')).players.every(p => !('job' in p)));
+  for (const options of [{showJobs:false}, {showJobSeats:false}, {showJobSeats:'true'}]) {
+    const next = await api.run('start', {...reveal, jobs, ...options});
+    assert.equal('publicJobs' in next, options.showJobs !== false);
+    assert.ok(next.players.every(p => !('job' in p)));
+    await api.run('reset');
+  }
+});
+
+test('逐人公开覆盖九人演示和混合房，按玩家身份匹配实际发牌', async t => {
+  const api = await setup(t);
+  const options = {guided:true, rounds:6, showJobs:true, showJobSeats:true};
+  const demo = await api.run('demo', options);
+  assert.deepEqual(demo.players.map(p => p.job).sort(), demo.publicJobs);
+  await api.run('reset');
+  const a = await api.joinSeat(7);
+  await api.run('fillBots');
+  const game = await api.run('start', options);
+  assert.equal(game.players.filter(p => p.bot).length, 8);
+  assert.deepEqual(game.players.map(p => p.job).sort(), game.publicJobs);
+  assert.equal(game.players.find(p => p.seat === 7).job, (await api.state(a.token)).sheet.job);
+  assert.deepEqual((await api.state()).players, game.players);
+});
+
 test('本人确认自动换位，末位等待房主，一次进入核对并完整回退，跨轮存档保留', async t => {
   const {host, state, joinSeat, action, act, run, next, restart} = await setup(t, {disk:true});
   const a = await joinSeat(2), b = await joinSeat(8);
