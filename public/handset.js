@@ -63,7 +63,7 @@ function roster(s,annotate) {
     const score=inLobby?'':shadow?'<b class="sh-label">0 血 · 暗影</b>':'<b class="pi-score">'+esc(p.score)+(s.guided?' 血':'')+'</b>';
     return '<div data-id="'+n+'" class="public-row'+(live?' is-active':'')+(mine?' pi-me':'')+'">'+
       (showRank?'<b class="pi-rank" aria-label="第 '+(i+1)+' 位">'+(i+1)+'</b>':'')+
-      (portraits?avatar(n,shadow):'')+'<span class="pi-name">'+nick+
+      (portraits?avatar(n,shadow,p.avatar):'')+'<span class="pi-name">'+nick+
       publicJobTag(s,p,annotate?jobButton:null)+statusBadges(s,n)+'</span>'+
       (status?'<em>'+status+'</em>':'')+score+'</div>';
   }).join('')+'</div>';
@@ -110,7 +110,7 @@ export function touchFields(panel,picker,s) {
         const job=seatJob(s,p),name=esc(s.sheet.seat===n?'我':p?.name||'');
         const label=job?'<b>'+num(n)+' '+name+'</b>':'<b>'+num(n)+' 号</b><small>'+name+'</small>';
         return jobTarget(s,p,'<button type="button" data-target-seat="'+n+'" aria-label="'+esc(o.textContent+(job?' · '+job:''))+'">'+
-          avatar(n,isShadow(s,n))+'<span>'+label+'</span></button>');
+          avatar(n,isShadow(s,n),p?.avatar)+'<span>'+label+'</span></button>');
       }).join('');
       grid.onclick=e=>{
         const b=e.target.closest('[data-target-seat]');

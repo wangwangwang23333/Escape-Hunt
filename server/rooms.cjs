@@ -14,6 +14,7 @@ const FLOORS = ['2F', '1F', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7'];
 const DEFAULT_TIMES = { talk: 300, turn: 60, review: 90 };
 const OPENING_TIME = 600;
 const DEMO_NAMES = ['小林', '阿夏', '可可', '松子', '北辰', '青禾', '小乔', '阿乐', '风铃'];
+const AVATAR_UPDATE = Symbol('avatarUpdate');
 
 function check(condition, message, status = 400) {
   if (!condition) throw Object.assign(new Error(message), { status });
@@ -76,6 +77,7 @@ function project(room, me) {
   if (playback) Object.assign(checks, {rations:null, items:null, dice:null});
   return {
     code: room.code, me, version: room.version, phase: room.phase, players,
+    ...(room.game.avatarRevision ? {avatarRevision:room.game.avatarRevision} : {}),
     demo, capacity: demo ? CAPACITY : room.capacity, round: room.round, rounds: room.rounds,
     order: room.game.openingPending ? players.map(p => p.seat) : room.order,
     ...(room.game.initiative ? { initiative: {
@@ -115,6 +117,13 @@ function findSeat(room, seat, id) {
   return seat;
 }
 
+function setAvatar(player, avatar) {
+  check(typeof avatar === 'string' && /^(?:default|original-[1-9]|(?:toon|meme)-(?:[1-9]|1[0-2]))$/u.test(avatar),
+    '请选择列表中的头像');
+  if (avatar === 'default') delete player.avatar;
+  else player.avatar = avatar;
+}
+
 function join(room, data) {
   check(room.phase === 'lobby', '本轮已开始，请等房主返回大厅', 409);
   check(roster(room).length < room.capacity, '房间已满', 409);
@@ -122,7 +131,9 @@ function join(room, data) {
   const duplicate = roster(room).some(p => p.name.toLowerCase() === name.toLowerCase());
   check(!duplicate, '昵称已被使用，请换一个', 409);
   const id = randomUUID();
-  room.players.set(id, { id, name, seat: findSeat(room, data.seat), ready: false, score: 0 });
+  const player = { id, name, seat: findSeat(room, data.seat), ready: false, score: 0 };
+  if (Object.hasOwn(data, 'avatar')) setAvatar(player, data.avatar);
+  room.players.set(id, player);
   clearSteps(room);
   return issueKey(room, id);
 }
@@ -517,7 +528,7 @@ function stepLabel(room, type, seatNumber) {
 
 function capture(room, type, seatNumber) {
   const { phase, round, rounds, order, current, finished, durations, flags, notice, history, examples } = room;
-  const {journeys, ...game} = room.game;
+  const {journeys, avatarRevision, ...game} = room.game;
   const remaining = room.deadline === null ? room.remaining : Math.max(0, room.deadline - Date.now());
   const flow = structuredClone({
     capacity: room.capacity,
@@ -601,6 +612,14 @@ function applyAction(room, me, data) {
   const type = data.type;
   const host = me === 'host';
   const navigating = type === 'undo' || type === 'redo';
+  if (type === 'avatar') {
+    const player = room.players.get(me);
+    check(player && (!('id' in data) || data.id === me) && (!('seat' in data) || data.seat === player.seat),
+      '只能修改自己的头像', 403);
+    const before = player.avatar;
+    setAvatar(player, data.avatar);
+    return player.avatar === before ? me : AVATAR_UPDATE;
+  }
   if(type==='initiative'){
     check(host ? data.fill===true : room.players.has(me)&&!data.fill,'只能为自己抽取顺位卡',403);
     const before=capture(room,type,room.players.get(me)?.seat);
@@ -1072,6 +1091,11 @@ function createRooms({storage} = {}) {
     };
     const recipient = apply(draft);
     if (recipient === undefined) draft.version++;
+    // Cosmetic updates reach everyone without invalidating an in-flight move.
+    // Keep this sequence in the persisted game object but outside its timeline:
+    // starting, resetting or rewinding a game must preserve the latest avatars.
+    const avatarRevision = (room.game.avatarRevision ?? 0) + Number(recipient === AVATAR_UPDATE);
+    if (avatarRevision) draft.game.avatarRevision = avatarRevision;
     draft.lastUsed = Date.now();
     persist(draft);
     for (const [ticket, r] of requests) if (!draft.requests.has(ticket)) clearTimeout(r.timer);
@@ -1079,7 +1103,7 @@ function createRooms({storage} = {}) {
     syncReplies(room);
     if (Array.isArray(recipient)) {
       for (const id of recipient) update(room, id);
-    } else update(room, recipient);
+    } else update(room, recipient === AVATAR_UPDATE ? undefined : recipient);
   }
 
   function checkpoint() {

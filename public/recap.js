@@ -32,8 +32,8 @@ export function recapData(s,phone=false){
     for(const {rank,seat,hp,score} of ranks){
       if(![rank,seat,hp,score].every(Number.isInteger)||rank<1||rank>9||seat<1||seat>9)return null;
       if(!groups.has(rank))groups.set(rank,[]);
-      const name=s.players?.find(p=>p.seat===seat)?.name||'';
-      groups.get(rank).push({seat,name,hp,score,shadow:!!s.checks.shadows?.includes(seat)});
+      const person=s.players?.find(p=>p.seat===seat),name=person?.name||'';
+      groups.get(rank).push({seat,name,hp,score,face:person?.avatar,shadow:!!s.checks.shadows?.includes(seat)});
     }
     const frames=[...groups].sort(([a],[b])=>b-a).map(([rank,rows])=>({
       title:(rows.length>1?'并列':'')+'第 '+rank+' 名',rank,rows
@@ -86,8 +86,8 @@ export function recapData(s,phone=false){
 function publicResult(frame,i){
   const {text}=frame;
   if(frame.awards)return honorsHTML(frame.awards);
-  if(frame.rows)return '<div class="rc-places">'+frame.rows.map(({seat,name,hp,score,shadow})=>
-    '<div>'+avatar(seat,shadow)+'<b><span class="rc-seat">'+num(seat)+'</span> '+esc(name)+'</b><span>'+hp+' 血</span><strong>'+score+' 分</strong></div>').join('')+'</div>';
+  if(frame.rows)return '<div class="rc-places">'+frame.rows.map(({seat,name,hp,score,face,shadow})=>
+    '<div>'+avatar(seat,shadow,face)+'<b><span class="rc-seat">'+num(seat)+'</span> '+esc(name)+'</b><span>'+hp+' 血</span><strong>'+score+' 分</strong></div>').join('')+'</div>';
   const lines=text.split('；');
   if(i===5){
     const groups={交水和粮食:[],交水:[],交粮食:[],免交:[],未交:[]};
@@ -201,7 +201,8 @@ export function syncRecap(root,state,phone=false){
   const data=recapData(state,phone);
   const key='floor:recap:'+state?.code;
   const version=state?.version;
-  const signature=data&&JSON.stringify(data);
+  // Switching a portrait must not restart the ranking reveal on other screens.
+  const signature=data&&JSON.stringify(data,(key,value)=>key==='face'?undefined:value);
   const same=old&&old.key===key&&old.signature===signature;
   if(old){
     clearTimeout(old.timer);

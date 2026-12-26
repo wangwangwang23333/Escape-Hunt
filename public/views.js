@@ -15,7 +15,7 @@ import {miniMap} from './atlas.js';
 import {btn,icon,esc,num,time,ext,tag,advanceText,operationName,who,done,seat,floors,publicJobTag,publicJobs} from './shared.js';
 import {directory, floorRange, floorList} from './directory.js';
 import {atlas as routeAtlas} from './atlas.js';
-import {avatar,isShadow,orderSeat,statusBadges} from './avatars.js';
+import {avatar,isShadow,orderSeat,statusBadges,faceTrigger,joinFace} from './avatars.js';
 
 const brand='<a class="brand" href="/"><img src="/logo.svg" width="42" height="42" alt="">禁闭逃杀<span>主持台</span></a>';
 const pin=(n)=>btn('pin','回座码','nav','lock');
@@ -24,7 +24,7 @@ export function header(s,host,phone){
   if(phone&&s){
     const p=s.players.find(x=>x.id===s.me);
     const shadow=isShadow(s,p.seat);
-    return '<header class="pocket-bar"><div class="identity">'+avatar(p.seat,shadow)+'<div><small><span class="pocket-room">房间 '+s.code+'</span><span data-compact-clock hidden></span>'+(shadow?'<em class="sh-label">暗影</em>':'')+'</small>'+
+    return '<header class="pocket-bar"><div class="identity">'+faceTrigger(p.seat,shadow,p.avatar)+'<div><small><span class="pocket-room">房间 '+s.code+'</span><span data-compact-clock hidden></span>'+(shadow?'<em class="sh-label">暗影</em>':'')+'</small>'+
       '<h2>'+num(p.seat)+' 号 · '+esc(p.name)+'</h2></div></div><nav>'+
       btn('cheer','点赞','like-key','like')+pin()+(s.sheet?btn('guide','说明书','nav'):'')+'</nav>'+statusBadges(s,p.seat)+'</header>';
   }
@@ -55,13 +55,13 @@ export function home(last,persistent){
     (persistent?btn('archives','本机存档','text','history'):'')+
     '<div class="muted">同一 Wi-Fi · 最多 9 人</div></div></main>';
 }
-export function entry(code,name){
+export function entry(code,name,face){
   const room=code?'<div class="joined-room"><span>房间 <b>'+esc(code)+'</b></span>'+btn('changeRoom','换房间','text')+'</div>'+
     '<input type="hidden" name="code" value="'+esc(code)+'">':
     '<label>房间号<input type="text" inputmode="numeric" name="code" placeholder="4 位数字" minlength="4" maxlength="4" pattern="[0-9]{4}" enterkeyhint="next" required></label>';
   return '<main class="phone"><section class="box launch"><div class="join-art"><img src="/team.png" alt=""></div>'+
     (code?'':'<h1>手机入座</h1>')+'<form id="join">'+room+
-    '<label>昵称<input name="name" maxlength="12" required placeholder="怎么称呼你？" enterkeyhint="go" autocomplete="nickname" value="'+esc(name)+'"></label>'+
+    '<div class="join-profile"><div class="join-portrait">'+joinFace(face)+'</div><label>昵称<input name="name" maxlength="12" required placeholder="怎么称呼你？" enterkeyhint="go" autocomplete="nickname" value="'+esc(name)+'"></label></div>'+
     '<button class="primary">加入房间'+icon('next')+'</button></form>'+btn('recover','找回原座','secondary','back')+'</section></main>';
 }
 const qr=invite=>'<img class="qr" alt="扫码入座" src="/qr.svg?link='+encodeURIComponent(invite)+'">';
@@ -73,7 +73,7 @@ function lobby(s,host,cfg,invite,prefs){
     const p=seat(s,i+1),number=num(i+1);
     const name=p?.bot?p.name.replace(/^人机[·\s]+/,''):p?.name;
     const state=!p?'':p.bot?'人机':p.ready?'已准备':'待准备';
-    const inside=avatar(i+1)+'<b>'+number+'</b><span class="df-name">'+esc(name)+'</span>'+
+    const inside=avatar(i+1,false,p?.avatar)+'<b>'+number+'</b><span class="df-name">'+esc(name)+'</span>'+
       (p?'<em class="'+(p.ready?'df-ready':'df-wait')+'">'+(p.ready?icon('check'):'')+state+'</em>':'');
     return p&&host?btn('remove',inside,'person filled','','data-id="'+p.id+'" title="管理 '+number+' 号座位"'):
       '<div class="person'+(p?' filled':'')+'"'+(p?'':' aria-label="'+number+' 号空座"')+'>'+inside+'</div>';
@@ -202,7 +202,7 @@ function endPage(s,host){
     '<div class="lb-final-title"><h1>最终排名</h1><span>第 '+s.round+' 轮 · 金魔方积分</span>'+journeyLink(s)+'</div>'+ranking(s)+'</section></main>';
   const ordered=[...s.players].sort((a,b)=>b.score-a.score);
   return '<main class="end"><section class="box end-left"><div class="finishpic"><img src="/team.png" alt=""></div><h1>本局结束！</h1><p>共完成 '+s.rounds+' 轮 · 以下为手动登记的公开数值</p><div class="endrows">'+
-    ordered.map(p=>'<div>'+avatar(p.seat,isShadow(s,p.seat))+num(p.seat)+' 号　'+esc(p.name)+publicJobTag(s,p)+'<b>'+p.score+'</b></div>').join('')+'</div></section><section class="box finish">'+
+    ordered.map(p=>'<div>'+avatar(p.seat,isShadow(s,p.seat),p.avatar)+num(p.seat)+' 号　'+esc(p.name)+publicJobTag(s,p)+'<b>'+p.score+'</b></div>').join('')+'</div></section><section class="box finish">'+
     publicJobs(s)+history(s)+(host?btn('publish','修正末轮公示','secondary','edit')+btn('reset','返回大厅','primary','back'):'')+'</section></main>';
 }
 export function board(s,host,cfg,invite,prefs){
@@ -222,7 +222,7 @@ export function phoneView(s){
   if(s.phase==='lobby'){
     mid='<div class="row"><h2>点空座换位</h2><span class="pill">'+s.players.length+' / '+(s.capacity||9)+'</span></div><div class="chairs">'+Array.from({length:9},(_,j)=>{
       const old=seat(s,j+1);
-      return btn('seat',avatar(j+1)+'<span>'+num(j+1)+(old?' · '+(old===p?'我':esc(old.name)):'')+'</span>'+(old?.ready?icon('check'):''),old===p?'mine':'','','data-id="'+(j+1)+'" aria-label="'+num(j+1)+' 号'+(old?(old===p?'我的座位':esc(old.name))+(old.ready?' 已准备':''):'空座')+'" '+(old?'disabled':''));
+      return btn('seat',avatar(j+1,false,old?.avatar)+'<span>'+num(j+1)+(old?' · '+(old===p?'我':esc(old.name)):'')+'</span>'+(old?.ready?icon('check'):''),old===p?'mine':'','','data-id="'+(j+1)+'" aria-label="'+num(j+1)+' 号'+(old?(old===p?'我的座位':esc(old.name))+(old.ready?' 已准备':''):'空座')+'" '+(old?'disabled':''));
     }).join('')+'</div>'+btn('ready',p.ready?'取消准备':'我准备好了',p.ready?'secondary':'primary',p.ready?'':'check');
   }else if(s.phase==='ended'){
     mid='<div class="row"><h2>本局结束！</h2>'+journeyLink(s)+'</div>'+(s.guided?ranking(s,true):'')+history(s);
@@ -260,5 +260,5 @@ export function publish(s){
     '<h3>公开数值</h3><div class="score-edit">'+s.players.map(p=>'<label><span>'+num(p.seat)+' '+esc(p.name)+'</span><input type="number" step="any" '+(s.guided?'readonly':'')+' name="score'+p.seat+'" required value="'+p.score+'"></label>').join('')+'</div><button class="primary">更新公示</button></form>';
 }
 export function editOrder(s,order){
-  return '<div class="order-edit">'+order.map((n,i)=>'<div>'+avatar(n,isShadow(s,n))+'<b>'+who(s,n)+statusBadges(s,n)+'</b>'+btn('up','','secondary','up','aria-label="向前" data-id="'+i+'" '+(!i?'disabled':''))+btn('down','','secondary','down','aria-label="向后" data-id="'+i+'" '+(i===order.length-1?'disabled':''))+'</div>').join('')+'</div>'+btn('reorder','确认顺序','primary');
+  return '<div class="order-edit">'+order.map((n,i)=>'<div>'+avatar(n,isShadow(s,n),seat(s,n)?.avatar)+'<b>'+who(s,n)+statusBadges(s,n)+'</b>'+btn('up','','secondary','up','aria-label="向前" data-id="'+i+'" '+(!i?'disabled':''))+btn('down','','secondary','down','aria-label="向后" data-id="'+i+'" '+(i===order.length-1?'disabled':''))+'</div>').join('')+'</div>'+btn('reorder','确认顺序','primary');
 }

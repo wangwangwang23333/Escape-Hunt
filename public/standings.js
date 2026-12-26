@@ -85,7 +85,7 @@ export function leaderboard(s,host,frame){
     return '<li data-seat="'+n+'" class="line-item lb-row '+state+(current?' now':'')+
       (s.phase==='turn'&&s.finished.includes(n)?' completed':'')+(shadow?' shadow':'')+'">'+
       '<span class="lb-rank'+(rankColor&&rank<=3?' place-'+rank:'')+'">'+rank+'</span>'+
-      '<span class="lb-who'+(human.length>7?' df-long-name':'')+'">'+avatar(n,shadow)+'<span class="playername" title="'+esc(p.name)+'">'+
+      '<span class="lb-who'+(human.length>7?' df-long-name':'')+'">'+avatar(n,shadow,p.avatar)+'<span class="playername" title="'+esc(p.name)+'">'+
         label+'</span></span>'+
       life(p,shadow,delta,s.guided)+
       (ordered?'<span class="lb-order">'+num(order)+'</span>':'')+

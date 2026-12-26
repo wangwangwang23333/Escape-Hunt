@@ -86,7 +86,7 @@ function grid() {
     const preview=[hp==null?'':hp+'血',combat==null?'':'战'+combat].filter(Boolean).join(' ')||mark||text.trim().split('\n',1)[0];
     const name=mine?'我':p.bot?p.name.replace(/^人机[·\s]+/,''):p.name;
     const flag=mark===marks[0]?' nb-good':mark?' nb-maybe':text?' nb-annotated':'';
-    return button('player','<span class="nb-portrait'+flag+'">'+avatar(n,isShadow(s,n))+
+    return button('player','<span class="nb-portrait'+flag+'">'+avatar(n,isShadow(s,n),p.avatar)+
       '<b>'+num(n)+'</b></span><span class="nb-preview"><strong>'+esc(name)+'</strong>'+
       (preview?'<small class="'+(mark===marks[0]?'nb-trust':mark?'nb-doubt':text?'nb-written':'')+'">'+
       esc(Array.from(preview).slice(0,12).join(''))+'</small>':'')+'</span>'+statusBadges(s,n),

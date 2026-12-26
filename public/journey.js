@@ -32,12 +32,12 @@ export function journeyView(s,index=0,seat=0,playing=false){
     button('close',icon('close'),'aria-label="关闭复盘"')+'</div></div>';
   const strip='<div class="jr-bar"><div class="jr-rounds">'+tabs+'</div>'+(r.legacy?'<small class="jr-legacy" title="仅列出原存档能核对的操作">旧档回放</small>':'')+button('all',icon('people')+'全员',pressed(!active))+'</div>';
   const details=active?'<div class="jr-focus" aria-live="polite"><div class="jr-name">'+
-    avatar(active.seat,active.shadow)+'<b>'+num(active.seat)+' '+nick(s,active.seat)+'</b><strong>'+end(active)+'</strong></div>'+
+    avatar(active.seat,active.shadow,s.players.find(p=>p.seat===active.seat)?.avatar)+'<b>'+num(active.seat)+' '+nick(s,active.seat)+'</b><strong>'+end(active)+'</strong></div>'+
     '<div class="jr-route">'+active.route.map((id,i)=>'<span>'+esc(i===active.route.length-1?room(id):id)+'</span>').join(icon('next'))+'</div>'+
     (actionText(active)?'<div class="jr-tags">'+(active.actions?.length?active.actions.map(t=>'<span>'+esc(t)+'</span>').join(''):actionText(active))+'</div>':'')+'</div>':'';
   const list=r.turns.map(t=>'<button data-jr-seat="'+t.seat+'"'+pressed(t===active)+
     (active&&target(active)===target(t)&&active!==t?' data-jr-shared':'')+' aria-label="'+num(t.seat)+' 号 '+nick(s,t.seat)+'，'+esc(room(target(t)))+'，'+end(t)+'">'+
-    avatar(t.seat,t.shadow)+'<span class="jr-person"><b>'+num(t.seat)+' '+nick(s,t.seat)+'</b>'+
+    avatar(t.seat,t.shadow,s.players.find(p=>p.seat===t.seat)?.avatar)+'<span class="jr-person"><b>'+num(t.seat)+' '+nick(s,t.seat)+'</b>'+
     (actionText(t)?'<small>'+actionText(t)+'</small>':'')+'</span><span class="jr-stop" data-place="'+esc(target(t))+'">'+esc(room(target(t)))+'<small>'+end(t)+'</small></span></button>').join('');
   return header+strip+'<div class="jr-content"><section class="jr-board"><div class="jr-picture">'+journeyMap(r.turns,active?.seat||0,r.gas||[])+'</div>'+
     '<div class="jr-caption"><b>第 '+r.round+' 轮 · '+esc(where)+'</b>'+group+

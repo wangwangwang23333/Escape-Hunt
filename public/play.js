@@ -52,26 +52,33 @@ function forecasts(s,seats){
  return '<div class="checks pa-forecasts" role="group" aria-label="预告目标，可多选">'+seats.map(n=>{
   const player=s.players.find(p=>p.seat===n);
   const label=seatJob(s,player)?'<b>'+num(n)+' '+esc(player.name)+'</b>':'<b>'+num(n)+' 号</b><bdi>'+esc(player.name)+'</bdi>';
-  return jobTarget(s,player,'<label><input name="targets" type="checkbox" value="'+n+'">'+avatar(n)+
+  return jobTarget(s,player,'<label><input name="targets" type="checkbox" value="'+n+'">'+avatar(n,false,player?.avatar)+
     '<span>'+label+'</span></label>');
  }).join('')+'</div>';
 }
 const purposes={power:'战斗力',speed:'移动步数',load:'背包容量'};
 function pointGrid(values,total,extra=false){
  const heading=extra?'奖励基因':'分配基因';
+ const full=values.reduce((a,b)=>a+b,0)>=total;
  return '<div class="gene-set" data-total="'+total+'">'+
-  '<div class="pa-gene-head"><b>'+heading+' · '+total+' 点</b><span class="gene-left" role="status">已分完</span></div>'+
+  '<div class="pa-gene-head"><b>'+heading+' · '+total+' 点</b><span class="gene-left" role="status">先减再加</span></div>'+
   Object.keys(attrs).map((k,i)=>{
    const min=k==='speed'&&!extra?1:0;
+   const max=total-Number(!extra&&k!=='speed');
    const step=(action,sign,title,locked)=>btn(action,'','secondary',sign,
       'data-id="'+k+'" aria-label="'+title+attrs[k]+'"'+(locked?' disabled':''));
    return '<div class="gene-line"><span><b>'+attrs[k]+'</b><small>'+(min?'步数 ≥ 1':purposes[k])+'</small></span>'+
     step('minusGene','minus','减少',values[i]<=min)+
-    '<input name="'+k+'" aria-label="'+attrs[k]+'" type="number" inputmode="numeric" min="'+min+'" max="'+total+'" required value="'+values[i]+'">'+
-    step('plusGene','plus','增加',values[i]>=total)+'</div>';
+    '<input name="'+k+'" aria-label="'+attrs[k]+'" type="number" inputmode="numeric" min="'+min+'" max="'+max+'" required value="'+values[i]+'">'+
+    step('plusGene','plus','增加',full||values[i]>=max)+'</div>';
   }).join('')+'</div>';
 }
 function sum(s){return s.power+s.speed+s.load}
+function loadWarning(x,bonus=0){
+ if(!x.weight||x.bag.includes('次元口袋'))return '';
+ const min=Math.max(0,x.weight-bonus);
+ return '<p class="pa-load-warning" role="status" data-min-load="'+min+'" hidden></p>';
+}
 function build(s,extra,from){
  const x=s.sheet,b=x.ready&&x.job==='驯兽师'?1:0;
  if(extra)return f('bonus',pointGrid([x.points,0,0],x.points,true)+hint('预告命中，分配结果向全场公开。'),'确认分配');
@@ -80,7 +87,7 @@ function build(s,extra,from){
  '<div class="birth-choices">'+spawn.map(n=>'<button type="button" data-birth="'+n+'" aria-pressed="'+(n===id)+'">'+n+'</button>').join('')+'</div>'+
  '<p class="spawn-info" aria-live="polite"></p>'+
  pointGrid([x.power-b,x.speed,x.load-b],10)+(x.job==='驯兽师'?hint('驯兽师额外获得武力 +1、负重 +1。'):'')+
- (x.weight&&!x.bag.includes('次元口袋')?'<p class="pa-load-warning" data-min-load="'+Math.max(0,x.weight-(x.job==='驯兽师'?1:0))+'" hidden></p>':''),
+ loadWarning(x,x.job==='驯兽师'?1:0),
  '确认出生 · '+id);
 }
 export function tally(){
@@ -89,23 +96,21 @@ export function tally(){
  const total=Number(box.dataset.total),left=total-inputs.reduce((v,el)=>v+Number(el.value),0);
  for(const el of inputs){
    el.previousElementSibling.disabled=el.value!==''&&Number(el.value)<=Number(el.min);
-   el.nextElementSibling.disabled=Number(el.value)>=Number(el.max);
+   el.nextElementSibling.disabled=left<=0||Number(el.value)>=Number(el.max);
  }
  const status=box.querySelector('.gene-left'),submit=form.querySelector('.primary');
  const bad=inputs.find(el=>!el.validity.valid);
  const problem=bad?(bad.name==='speed'&&bad.validity.rangeUnderflow?'速度至少 1 点':attrs[bad.name]+'填 '+bad.min+'～'+bad.max+' 的整数'):
    left<0?'超出 '+(-left)+' 点':left>0?'剩余 '+left+' 点':'';
- status.textContent=problem||'已分完';
+ status.textContent=problem||'先减再加';
  status.classList.toggle('pa-error',!!bad||left<0);
  submit.disabled=!!problem;
- if(form.id==='build'){
-   submit.textContent='确认出生 · '+form.elements.location.value;
-   const warning=form.querySelector('[data-min-load]');
-   if(warning){
-     const over=Number(warning.dataset.minLoad)-Number(form.elements.load.value);
-     warning.hidden=!!problem||over<=0;
-     warning.textContent=warning.hidden?'':'开局会超重 '+over+' 点，行动前需整理背包。';
-   }
+ if(form.id==='build')submit.textContent='确认出生 · '+form.elements.location.value;
+ const warning=form.querySelector('[data-min-load]');
+ if(warning){
+   const over=Number(warning.dataset.minLoad)-Number(form.elements.load.value);
+   warning.hidden=!form.elements.load.validity.valid||over<=0;
+   warning.textContent=warning.hidden?'':'确认后超重 '+over+' 点，需先整理背包。';
  }
 }
 function effectForm(s,mode=''){
@@ -113,7 +118,7 @@ function effectForm(s,mode=''){
  if(id==='B101'&&!x.gas.length)return x.plan.bonusVotes?hint('已加票，无房间可解毒。'):
   f(mode?'skill':'effect',body+hidden('room','votes'),(mode?'远程加票':'加票')+' · 基础票变为 10 票');
  return f(mode?'skill':'effect',body+(id==='B101'?select('room','控制室 · 选一项',[...(x.plan.bonusVotes?[]:['votes']),...x.gas],a=>a==='votes'?'本轮基础票变为 10 票':'秘密解除 '+roomText(a)+' 的毒气'):
- id==='B304'?pointGrid([x.power,x.speed,x.load],sum(x)):hint(row('201')[3])),mode?'远程执行 '+name(mode):'使用'+name(id));
+ id==='B304'?pointGrid([x.power,x.speed,x.load],sum(x))+loadWarning(x):hint(row('201')[3])),mode?'远程执行 '+name(mode):'使用'+name(id));
 }
 function skillOptions(s){
  const x=s.sheet,j=x.job,p=x.plan,u=x.used||{},info=skills[j]||{};
@@ -294,8 +299,8 @@ function introduction(s){
  return '<button type="button" class="skill-intro" data-act="skill"><span><b>'+icon('skill')+esc(x.job)+'</b>'+
   '<small>技能详情'+icon('next')+'</small></span><span>'+esc(excerpt)+'</span></button>';
 }
-function attributes(x){
- if(x.shadow)return '<div class="pa-shadow">'+avatar(x.seat,true)+'<b>暗影</b><span>速度 '+x.speed+'</span><span>累计吸血 '+x.blood+' 点</span></div>';
+function attributes(x,s){
+ if(x.shadow)return '<div class="pa-shadow">'+avatar(x.seat,true,s.players.find(p=>p.seat===x.seat)?.avatar)+'<b>暗影</b><span>速度 '+x.speed+'</span><span>累计吸血 '+x.blood+' 点</span></div>';
  const hp=x.boost?'生命 ≥ 1':x.revived?'复活保护':'生命';
  return '<div class="metrics"><span>'+hp+'<b data-hp>'+x.hp+'</b></span><span>武力<b>'+x.power+'</b></span>'+
    '<span>速度<b>'+(x.boost?10:x.speed)+'</b></span><span'+(x.over?' class="pa-over"':'')+'>负重<b>'+x.weight+'/'+(x.bag.includes('次元口袋')?'∞':x.load)+'</b></span></div>';
@@ -304,7 +309,7 @@ const itemSummary=items=>unique(items).map(item=>item+(count(items,item)>1?' × 
 export function dashboard(s){
  const x=s.sheet;if(!x)return '';
  const p=x.plan,l=x.loot,canAct=can(s),talk=s.phase==='talk',active=canAct&&p.moved;
- const metrics=attributes(x);
+ const metrics=attributes(x,s);
  const picking=!!(l.choose?.length||l.gold),freeToUse=active&&!x.shadow&&!x.over&&!picking;
  const roomLoot=freeToUse&&(l.canDraw||l.drops?.length||l.ground?.length||l.canGold);
  let body=x.scan?short('scan',icon('list')+'基因库 · 查看全员属性'+icon('next'),'','gp-open'):'';
@@ -374,7 +379,7 @@ export function ranking(s,phone=false){
  const rows=s.checks.ranks.map(a=>{
   const person=s.players.find(p=>p.seat===a.seat);
   const shadow=isShadow(s,a.seat);
-  return '<div class="hl-rank" data-rank="'+a.rank+'"><strong>#'+a.rank+'</strong>'+avatar(a.seat,shadow)+
+  return '<div class="hl-rank" data-rank="'+a.rank+'"><strong>#'+a.rank+'</strong>'+avatar(a.seat,shadow,person?.avatar)+
     '<span class="hl-who"><bdi>'+esc(person?.name)+'</bdi><small>'+num(a.seat)+' 号'+publicJobTag(s,person,phone?jobButton:null)+(shadow?' · 暗影':'')+'</small></span>'+
     '<span>'+a.hp+' 血</span><b>'+a.score+' 分</b></div>';
  }).join('');

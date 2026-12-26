@@ -1,4 +1,5 @@
-import {num} from './shared.js';
+import {btn,esc,icon,num} from './shared.js';
+import {avatarArt,avatarNames} from './avatar-art.js';
 
 // A seat may be at zero HP while still able to heal. The server marks shadows
 // after the death check and removes the mark at the start of a revival round.
@@ -55,10 +56,43 @@ export const ghost='<svg class="sh-ghost" viewBox="0 0 32 32" aria-hidden="true"
   '<path d="M14.7 13.3v2.3m6.1-2.3v2.3" stroke="#321c54" stroke-width="2.7" stroke-linecap="round"/>'+
   '<path d="M7.1 7.2 8.2 10l2.7 1.1-2.7 1-1.1 2.8L6 12l-2.7-1L6 10z" fill="#ffe3a6"/></svg>';
 
-export function avatar(n,shadow=false) {
-  const x=(n-1)%3*50, y=Math.floor((n-1)/3)*50;
+const categories=[['toon','搞笑卡通',12],['meme','表情包',12],['original','默认头像',9]];
+export function faceId(id) {
+  return typeof id==='string'&&/^(?:original-[1-9]|(?:toon|meme)-(?:[1-9]|1[0-2]))$/.test(id)?id:'default';
+}
+export function avatar(n,shadow=false,choice) {
+  const id=faceId(choice),original=id.startsWith('original-');
+  const index=original?Number(id.slice(9)):n;
+  const x=(index-1)%3*50, y=Math.floor((index-1)/3)*50;
   const attrs=shadow?'role="img" aria-label="暗影" title="暗影" class="avatar avatar-shadow"':'aria-hidden="true" class="avatar"';
-  return '<span '+attrs+' style="--x:'+x+'%;--y:'+y+'%">'+(shadow?ghost:'')+'</span>';
+  const art=id!=='default'&&!original?avatarArt(id):'';
+  return '<span '+attrs+' data-face="'+id+'" style="--x:'+x+'%;--y:'+y+'%">'+art+(shadow?ghost:'')+'</span>';
+}
+
+export function faceTrigger(n,shadow,id) {
+  return btn('avatar',avatar(n,shadow,id)+(shadow?'':icon('edit')),'face-trigger','','aria-label="更换我的头像"');
+}
+
+export function joinFace(choice){
+  const id=faceId(choice);
+  const art=id==='default'?'<span class="face-stack">'+avatar(2)+avatar(1)+'</span>':avatar(1,false,id);
+  return '<input type="hidden" name="avatar" value="'+id+'">'+
+    btn('avatar',art+'<span>'+(id==='default'?'选头像':'换头像')+'</span>','join-face');
+}
+
+export function facePicker(choice,tab){
+  const selected=faceId(choice);
+  const [active,label,count]=categories.find(([key])=>key===tab)
+    ||categories.find(([key])=>selected.startsWith(key+'-'))||categories[0];
+  const tabs=categories.map(([key,text])=>btn('faceTab',text,'','','data-id="'+key+'" aria-pressed="'+(key===active)+'"')).join('');
+  const list=Array.from({length:count},(_,i)=>{
+    const id=active+'-'+(i+1),name=avatarNames[id]||label+' '+(i+1),on=id===selected;
+    return btn('pickFace',avatar(1,false,id)+(on?icon('check'):''),'face-option','',
+      'data-id="'+id+'" aria-label="'+esc(name)+'" aria-pressed="'+on+'"');
+  }).join('');
+  return '<div class="face-tabs" role="group" aria-label="头像风格">'+tabs+'</div>'+
+    '<div class="face-grid" role="group" aria-label="'+label+'">'+list+'</div>'+
+    btn('pickFace','跟随座位'+(selected==='default'?icon('check'):''),'face-reset','','data-id="default" aria-pressed="'+(selected==='default')+'"');
 }
 
 export function orderSeat(s,n,cls) {

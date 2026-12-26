@@ -21,7 +21,7 @@ export function genePanel(s,key='0'){
   const rows=sorted.map(([n,...values])=>{
     const mine=s.sheet.seat===n, label=mine?'我':s.players.find(p=>p.seat===n)?.name||'';
     return '<tr data-scan-seat="'+n+'"'+(mine?' class="gp-me"':'')+'><th scope="row">'+
-      btn('noteSeat',avatar(n,isShadow(s,n))+'<b>'+num(n)+'</b><span>'+esc(label)+'</span>','gp-player','','data-id="'+n+'" aria-label="'+esc(num(n)+' 号 '+label+' · 记笔记')+'"')+
+      btn('noteSeat',avatar(n,isShadow(s,n),s.players.find(p=>p.seat===n)?.avatar)+'<b>'+num(n)+'</b><span>'+esc(label)+'</span>','gp-player','','data-id="'+n+'" aria-label="'+esc(num(n)+' 号 '+label+' · 记笔记')+'"')+
       '</th>'+values.map((v,i)=>'<td><b'+(v>0&&v===peak[i+1]?' class="gp-high"':'')+'>'+v+'</b></td>').join('')+'</tr>';
   }).join('');
   return '<section class="gp-scan"><div class="gp-summary"><strong>第 '+s.round+' 轮 · 基因快照</strong><span>三项各 +1</span></div>'+

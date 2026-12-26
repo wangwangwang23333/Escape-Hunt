@@ -39,7 +39,7 @@ function requestCard(s,t) {
   const actions=receive?btn('reject','拒绝','secondary','',attr)+btn('accept','接受','primary','check',attr):
     btn('reject','撤回','secondary','',attr);
   return '<article class="trade tr-request'+(receive?' tr-in':'')+'" data-from="'+esc(t.from)+'">'+
-    '<div class="tr-party">'+avatar(other,isShadow(s,other))+'<strong>'+num(other)+' 号 · <bdi>'+esc(p.name)+'</bdi>'+statusBadges(s,other)+'</strong><span>'+status+'</span></div>'+
+    '<div class="tr-party">'+avatar(other,isShadow(s,other),p.avatar)+'<strong>'+num(other)+' 号 · <bdi>'+esc(p.name)+'</bdi>'+statusBadges(s,other)+'</strong><span>'+status+'</span></div>'+
     value+'<div class="tr-controls">'+(bot?'<small>约 3 秒后回复</small>':'')+actions+'</div></article>';
 }
 

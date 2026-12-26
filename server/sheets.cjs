@@ -112,8 +112,15 @@ function summary(r){
 }
 const stats=['power','speed','load'], cn={power:'武力',speed:'速度',load:'负重'};
 function allocate(s,d,total,extra=false){
- check(stats.every(k=>Number.isSafeInteger(d[k])&&d[k]>=0)&&stats.reduce((v,k)=>v+d[k],0)===total,'请分完 '+total+' 点，属性不能为负');
+ // Only opening builds have a pool of 10. Redistribution spends permanent
+ // genes, never weapon bonuses, temporary speed or unlimited bag capacity.
+ check(stats.every(k=>Number.isSafeInteger(d[k])&&d[k]>=0),'属性须为非负整数');
  check(extra||d.speed>=1,'每轮必须移动，请至少保留 1 点速度');
+ for(const k of stats){
+  const max=total-Number(!extra&&k!=='speed');
+  check(d[k]<=max,cn[k]+'最多可分配 '+max+' 点');
+ }
+ check(stats.reduce((v,k)=>v+d[k],0)===total,'请分完 '+total+' 点');
  for(const k of stats)s[k]=(extra?s[k]:0)+d[k];
 }
 function effect(r,s,id,d,remote=false){
@@ -221,8 +228,9 @@ function changeTrade(r,s,d){
 }
 function skill(r,s,d){
  const p=s.plan,k=s.job,t=bySeat(r,d.to),u=s.used;
- function spend(key,max=1){
+ function spend(key,max=1,apply){
   check(!p[key]&&(u[key]||0)<max,'该技能本轮已用或已达次数上限');
+  if(apply)apply();
   p[key]=true;u[key]=(u[key]||0)+1;
  }
  check(!s.shadow,'暗影无法使用职业技能');
@@ -240,7 +248,7 @@ function skill(r,s,d){
   }else skillResult(s,'hypnosis','超过 5 步，催眠失败');
  }else if(k==='黑客'){
   if(d.mode==='block'){check(ids.includes(d.room),'关闭目标无效');spend('block');p.blockedRoom=d.room;r.game.blocked.push(d.room);skillResult(s,'block','本轮已关闭 '+d.room);journey.note(r,s,'block',d.room)}
-  else{spend('remote');effect(r,s,d.mode,d,true)}
+  else spend('remote',1,()=>effect(r,s,d.mode,d,true));
  }else if(k==='私家侦探'){
   check(!s.forced&&!p.moved&&t&&t!==s&&!s.targeted.includes(t.seat)&&t.location,'无法跟踪该目标');
   spend('track',3);s.targeted.push(t.seat);move(r,s,[t.location],t.seat);

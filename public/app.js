@@ -6,6 +6,7 @@ import {openJourney,syncJourney} from './journey.js';
 import {turnAlert} from './turn-alert.js';
 import {myCard} from './initiative.js';
 import {syncRecap} from './recap.js';
+import {faceId,facePicker,joinFace} from './avatars.js';
 import * as items from './items.js';
 import {initNotebook,syncNotebook,restoreNotebook,focusPlayer,recordScan} from './notebook.js';
 import {spawnChoice} from './atlas.js';
@@ -195,7 +196,7 @@ function render(html){
 function entry(){
   alertTurn(null);
   state=null;
-  render(view.entry(code,localStorage.floorName||''));
+  render(view.entry(code,localStorage.floorName||'',localStorage.floorAvatar));
   if(code)rec.inspect(code,$('.launch')).catch(e=>notify(e.message));
 }
 function fail(msg){
@@ -233,6 +234,12 @@ function paint(s){
   if(state&&s.version<state.version)return;
   if(phone&&!s.me){erase();modal.close();entry();return}
   const old=state;
+  // Profile updates don't invalidate a game action. An older HTTP response
+  // can arrive after a newer portrait has already arrived on the event stream.
+  if(old&&s.version===old.version&&(s.avatarRevision??0)<(old.avatarRevision??0)){
+    const faces=new Map(old.players.map(p=>[p.id,p.avatar]));
+    s={...s,avatarRevision:old.avatarRevision,players:s.players.map(p=>({...p,avatar:faces.get(p.id)}))};
+  }
   const changed=old&&((s.phase==='turn'&&done(s)!==done(old))||s.initiative?.pending!==old.initiative?.pending||s.checks?.openingPending!==old.checks?.openingPending||s.checks?.dice?.id!==old.checks?.dice?.id||s.phase!==old.phase||s.current!==old.current||s.round!==old.round);
   const review=JSON.stringify(old?.recoveryRequests)!==JSON.stringify(s.recoveryRequests);
   state=s;
@@ -502,7 +509,7 @@ async function sheet(d){
   if(d.op==='draw'&&state.sheet.lastDraw?.round===state.round){
     dialog('抽取结果',reveal(state),'draw');return;
   }
-  if(['draw','keep','gold','pick','recycle','air','take','skill','discard','juice','use','move'].includes(d.op)){
+  if(['draw','keep','gold','pick','recycle','air','take','skill','effect','discard','juice','use','move'].includes(d.op)){
     if(state.sheet.over||state.sheet.loot.choose||state.sheet.loot.gold){
       const [title,body]=play.panes('bag',state);
       dialog(title,body,'sheet');drafts.mark('bag');return
@@ -580,6 +587,25 @@ async function click({act,id,seat,tab,tradeId}){
     return;
   }
   switch(act){
+    case 'avatar':case 'faceTab':{
+      const current=me()?.avatar||$('#join [name=avatar]')?.value;
+      dialog('选择头像',facePicker(current,id),'avatar');
+      if(act==='faceTab')modal.querySelector('[data-act=faceTab][aria-pressed=true]')?.focus({preventScroll:true});
+      return;
+    }
+    case 'pickFace':{
+      const face=faceId(id);
+      if(s?.me){
+        if(face!==faceId(me()?.avatar))await perform('avatar',{avatar:face});
+        else modal.close();
+      }else{
+        const box=$('#join .join-portrait');
+        if(box)box.innerHTML=joinFace(face);
+        modal.close();
+      }
+      localStorage.floorAvatar=face;
+      return;
+    }
     case 'journey':return openJourney(s);
     case 'home':{
       const wasHome=!reference.open&&!modal.open;
@@ -692,7 +718,7 @@ async function click({act,id,seat,tab,tradeId}){
       return;
     case 'changeRoom':
       closePrivate();state=null;
-      render(view.entry('',localStorage.floorName||''));
+      render(view.entry('',localStorage.floorName||'',localStorage.floorAvatar));
       $('#join [name=code]').focus();return;
     case 'recover':{
       const f=$('#join [name=code]');
@@ -826,7 +852,7 @@ document.addEventListener('submit',e=>{
     if(f.dataset.sheet!==undefined||f.id==='move')return sheet(play.sheetData(f,fd));
     if(f.id==='claim'||f.classList.contains('approve-seat'))return rec.submit(f,d);
     if(f.id==='join'){
-      if(!await saved(d.code))accept(d.code,await request('/api/rooms/'+d.code+'/join',{name:d.name.trim()}));
+      if(!await saved(d.code))accept(d.code,await request('/api/rooms/'+d.code+'/join',{name:d.name.trim(),avatar:faceId(d.avatar)}));
     }else if(f.id==='notes'){
       clearTimeout(noteTimer);await saveNotes(f);reference.close();notify('已保存');
     }else if(f.id==='settings'){

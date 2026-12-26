@@ -1,3 +1,4 @@
+import {avatar} from './avatars.js';
 // The personal code, approval ticket and credential are never placed in a URL.
 export function recoveryUI({query,esc,number,dialog,modal,request,notify,perform,room,clock,accept}){
   let current, pending, timer, revision=0;
@@ -9,7 +10,7 @@ export function recoveryUI({query,esc,number,dialog,modal,request,notify,perform
     const players=available(s);
     if(!players.length)return '<p class="sub">暂无可找回的真人座位。</p>';
     return '<p class="sub">选回你的座位，验证后继续。</p><div class="return-grid">'+players.map(p=>
-      '<button data-act="claim" type="button" data-seat="'+p.seat+'"><b>'+number(p.seat)+'</b><span>'+esc(p.name)+'</span></button>').join('')+'</div>';
+      '<button data-act="claim" type="button" data-seat="'+p.seat+'">'+avatar(p.seat,false,p.avatar)+'<b>'+number(p.seat)+'</b><span>'+esc(p.name)+'</span></button>').join('')+'</div>';
   }
   // On an in-progress game the only possible action is to resume a seat.
   async function inspect(code,launch,show=false){
