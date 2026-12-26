@@ -103,7 +103,7 @@ function createServer(env = {}) {
         const local = origins.slice(0, 2).includes(current);
         const base = override || (local && ips.length ? origins[2] : current);
         return send(200, {
-          app:'floor-desk', rules:2, build:'home-7', persistent: !!storage,
+          app:'floor-desk', rules:2, build:'home-8', persistent: !!storage,
           base, lan: !origins.slice(0, 2).includes(base), serverTime: Date.now()
         });
       }

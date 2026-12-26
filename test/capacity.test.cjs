@@ -53,6 +53,80 @@ async function fixture(t) {
   };
 }
 
+const prefs = {
+  guided:true, rounds:5, opening:480, talk:300, turn:75, review:90,
+  jobs:['富豪','预言家','黑客'], showJobs:true
+};
+
+test('大厅设置只给房主，容量、计时和职业按一次操作保存、撤销和重做，对局结束后沿用', async t => {
+  const api = await fixture(t);
+  const {host, run, get} = api;
+  const player = await api.join(3);
+  assert.equal((await get(host)).prefs, null);
+  const saved = await run('settings', {capacity:3, prefs});
+  assert.deepEqual(saved.prefs, prefs);
+  assert.equal(saved.capacity, 3);
+  assert.match(saved.undoLabel, /开局设置/);
+  for (const view of [await get(), await get(player.token)]) {
+    assert.equal(view.capacity, 3);
+    assert.doesNotMatch(JSON.stringify(view), /"prefs"|"showJobs"|"publicJobs"|富豪|预言家|黑客/);
+  }
+  api.restart();
+  assert.deepEqual((await get(host)).prefs, prefs);
+  const original = await run('undo');
+  assert.equal(original.capacity, 9);
+  assert.equal(original.prefs, null);
+  api.restart();
+  const restored = await run('redo');
+  assert.equal(restored.capacity, 3);
+  assert.deepEqual(restored.prefs, prefs);
+  const changed = {...prefs, talk:180, jobs:[], showJobs:false};
+  await run('settings', {capacity:5, prefs:changed});
+  const undone = await run('undo');
+  assert.equal(undone.capacity, 3);
+  assert.deepEqual(undone.prefs, prefs);
+  await run('redo');
+  assert.deepEqual((await api.limit(6)).prefs, changed);
+  const started = await run('start', {guided:true, rounds:6});
+  assert.ok(!('prefs' in started));
+  assert.equal(started.rounds, 6);
+  assert.equal(started.durations.talk, 300);
+  await run('settings', {capacity:4, prefs}, 409);
+  api.restart();
+  assert.ok(!('prefs' in await get(host)));
+  const lobby = await run('reset');
+  assert.equal(lobby.capacity, 6);
+  assert.deepEqual(lobby.prefs, changed);
+  assert.ok(!('prefs' in await run('undo')));
+  assert.deepEqual((await run('redo')).prefs, changed);
+});
+
+test('开局设置校验版本和各字段，失败保留旧设置、人数及回退记录', async t => {
+  const api = await fixture(t);
+  const {host, run, get, act} = api;
+  const a = await api.join(1);
+  await api.join(2);
+  const before = await run('settings', {capacity:4, prefs});
+  const change = {type:'settings', capacity:3, prefs};
+  await act(a.token, {...change, expectedVersion:before.version}, 403);
+  await act(host, change, 409);
+  await act(host, {...change, expectedVersion:before.version-1}, 409);
+  await run('settings', {...change, capacity:1}, 409);
+  await run('settings', {...change, capacity:10}, 400);
+  await run('settings', {...change, prefs:null}, 400);
+  for (const invalid of [
+    {guided:1}, {showJobs:'false'}, {rounds:0}, {rounds:13}, {opening:undefined},
+    {opening:null}, {talk:14}, {turn:45.5}, {review:1801}, {talk:'300'},
+    {jobs:'黑客'}, {jobs:['黑客','黑客']}, {jobs:['','黑客']}, {jobs:['自拟职业','黑客']}
+  ]) await run('settings', {capacity:3, prefs:{...prefs, ...invalid}}, 400);
+  assert.deepEqual(await get(host), before);
+  const manual = {...prefs, guided:false, jobs:['自拟职业','另一职业']};
+  assert.deepEqual((await run('settings', {capacity:3, prefs:manual})).prefs, manual);
+  await run('addBot');
+  await run('settings', {capacity:3, prefs:manual}, 409);
+  assert.deepEqual((await run('settings', {capacity:3, prefs})).prefs, prefs);
+});
+
 test('大厅只有房主可设置人数。容量和座号独立，回座、换座不占新增名额',async t=>{
   const api = await fixture(t);
   const {get,host,act,run,limit} = api;
@@ -134,6 +208,7 @@ test('缺少容量字段的旧局按九席恢复，保留原有设备令牌及�
       try {
         const room = deserialize(db.prepare('SELECT payload FROM rooms').get().payload);
         delete room.capacity;
+        delete room.prefs;
         const bytes = serialize(room);
         db.prepare('UPDATE rooms SET payload=?,digest=?').run(bytes,createHash('sha256').update(bytes).digest('hex'));
       } finally { db.close(); }
@@ -141,6 +216,7 @@ test('缺少容量字段的旧局按九席恢复，保留原有设备令牌及�
   });
   const s = await api.get(a.token);
   assert.equal(s.capacity,9);
+  assert.equal((await api.get(api.host)).prefs, null);
   assert.equal(s.players[0].seat,9);
   assert.equal(s.recoveryCode,a.state.recoveryCode);
   assert.equal((await api.run('fillBots')).players.length,9);

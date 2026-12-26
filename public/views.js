@@ -65,12 +65,6 @@ export function entry(code,name){
 }
 const qr=invite=>'<img class="qr" alt="扫码入座" src="/qr.svg?link='+encodeURIComponent(invite)+'">';
 export const qrLarge=invite=>qr(invite)+'<p class="center">'+esc(invite)+'</p>'+btn('copy','复制链接','secondary','copy');
-export function capacity(s){
-  const min=Math.max(1,s.players.length);
-  return '<form id="capacity"><p>真人和人机共用人数上限。正式局为 9 人，少人也能练习。当前共有 '+s.players.length+' 人。</p>'+
-    '<div class="size-choices">'+Array.from({length:9},(_,i)=>'<label><input type="radio" name="capacity" value="'+(i+1)+'" '+(i+1<min?'disabled':'')+' '+(i+1===(s.capacity||9)?'checked':'')+'><span>'+(i+1)+' 人</span></label>').join('')+'</div>'+
-    '<button class="primary">保存人数</button></form>';
-}
 function lobby(s,host,cfg,invite,prefs){
   const n=s.players.length,cap=s.capacity||9,waiting=s.players.filter(p=>!p.ready).length;
   // The capacity limits participants, not the seat numbers they can choose.
@@ -83,15 +77,13 @@ function lobby(s,host,cfg,invite,prefs){
     return p&&host?btn('remove',inside,'person filled','','data-id="'+p.id+'" title="管理 '+number+' 号座位"'):
       '<div class="person'+(p?' filled':'')+'"'+(p?'':' aria-label="'+number+' 号空座"')+'>'+inside+'</div>';
   }).join('');
-  const tools=host?'<div class="bot-tools">'+btn('capacity','人数上限','secondary','settings')+
+  const tools=host?'<div class="bot-tools">'+btn('settings','对局设置','secondary','settings')+
     (n&&n<cap&&prefs.guided?btn('addBot','添加人机','secondary','plus')+
     (n+1<cap?btn('fillBots','补满剩余 '+(cap-n)+' 席','secondary','people'):''):'')+'</div>':'';
-  // The host's settings are local until the game starts. Do not display
-  // unrelated defaults from the TV browser on the public screen.
   const settings=host?'<div class="settings-line"><span>'+icon('clock')+prefs.rounds+' 轮</span>'+
     (prefs.guided?'<span>开局 '+time(prefs.opening)+'</span>':'')+
     '<span>讨论 '+time(prefs.talk)+'</span><span>行动 '+time(prefs.turn)+'</span><span>结算 '+time(prefs.review)+'</span>'+
-    btn('settings','流程设置','text','settings')+'</div>':'';
+    (prefs.guided||prefs.jobs?.length?'<span class="visibility-hint">'+(prefs.showJobs?'公开职业名单':'职业名单保密')+'</span>':'')+'</div>':'';
   const status=waiting?'<span class="df-wait">'+waiting+' 人待准备</span>':n?'<span class="df-ready">'+(n===cap?'全员就绪':n+' 人已准备')+'</span>':'';
   const full=n===cap;
   const mode=!host?'':prefs.guided?(n===9&&prefs.rounds===6?'职业版 · 自动结算':'练习局 · 正式局为 9 人 6 轮'):'手动计时与公示';
@@ -261,11 +253,6 @@ export function history(s,dialog=false){
     (s.checks?.opening?'<details><summary>开局 · 出生战斗</summary>'+openingPanel(s,true)+'</details>':'');
 }
 export function personal(s){return notebook(s)}
-export function settings(p){
-  return '<form id="settings"><label>主持模式<select name="guided"><option value="1">职业版 · 手机操作与自动结算</option><option value="0" '+(!p.guided?'selected':'')+'>手动计时与公示</option></select></label><div class="settings-grid">'+[['rounds','总轮数',1,12],['opening','职业版开局准备（秒）',15,1800],['talk','讨论时长（秒）',15,1800],['turn','每人行动（秒）',15,1800],['review','每个结算阶段（秒）',15,1800]].map(([id,title,min,max])=>
-    '<label>'+title+'<input type="number" required min="'+min+'" max="'+max+'" name="'+id+'" value="'+p[id]+'"></label>').join('')+'</div>'+
-    '<p>选房结束后先结算出生战斗。每轮抽完顺位卡再计讨论时间。抽卡和各结算环节共用同一时长设置。</p><label>候选职业名（可选）<textarea name="jobs" rows="3" maxlength="1600" placeholder="每行一个职业名，留空从全部职业中随机抽取">'+esc(p.jobs.join('\n'))+'</textarea></label><p>正式对局使用 9 人、6 轮。其他人数或轮数用于练习。开局时随机分配，每人的结果只发到本人手机。</p><button class="primary">保存设置</button></form>';
-}
 export function publish(s){
   return '<form id="publish"><p>此处填写的内容全场可见，请勿填写私人身份、位置或手牌。</p><h3>标记楼层</h3><div class="floor-check">'+floors.map(f=>'<label><input name="flag" type="checkbox" value="'+f+'" '+(s.flags.includes(f)?'checked':'')+'><b>'+f+'</b></label>').join('')+'</div>'+
     '<label>本轮公示<textarea name="notice" rows="3" maxlength="240" placeholder="输入已共同确认的结果">'+esc(s.phase==='ended'?s.history.at(-1)?.notice:s.notice)+'</textarea></label>'+

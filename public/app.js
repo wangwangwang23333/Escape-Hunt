@@ -1,3 +1,4 @@
+import {defaults,settings,bindSettings,readSettings,startOptions} from './match-settings.js';
 import {skills,skillReceipt} from './skill-card.js';
 import {endChoices} from './player-turn.js';
 import {paneMemory} from './pane-memory.js';
@@ -30,8 +31,10 @@ const reference=$('#reference'),picker=$('#touch-picker');
 const drafts=paneMemory(modal);
 const topPanel=()=>reference.open?reference:modal;
 let robotTimer,likeAfter=0,showFinalMap=location.hash==='#journey';
-let prefs={guided:true,rounds:6,opening:600,talk:180,turn:60,review:90,jobs:[]};
-try{Object.assign(prefs,JSON.parse(sessionStorage.getItem(key+':settings')||'{}'))}catch{}
+// Older builds only saved pre-game preferences in this host tab.
+const legacyPrefs={...defaults};
+if(host)try{Object.assign(legacyPrefs,JSON.parse(sessionStorage.getItem(key+':settings')||'{}'))}catch{}
+let prefs=legacyPrefs;
 const now=()=>Date.now()+skew;
 const invite=()=>cfg.base+'/join/'+code;
 const me=()=>state?.players.find(p=>p.id===state.me);
@@ -139,7 +142,7 @@ function accept(room,result){
   localStorage.floorName=result.state.players.find(p=>p.id===result.state.me).name;
   location.replace('/join/'+room);
 }
-const expectedTypes=['initiative','capacity','addBot','fillBots','botAct','roll','start','demo','remove','order','advance','pause','resume','extend','publish','undo','redo','reset'];
+const expectedTypes=['initiative','settings','addBot','fillBots','botAct','roll','start','demo','remove','order','advance','pause','resume','extend','publish','undo','redo','reset'];
 async function perform(type,data={}){
   const used=token;
   if(host&&type==='advance'&&state.guided&&!state.demo){
@@ -232,6 +235,19 @@ function paint(s){
   const changed=old&&((s.phase==='turn'&&done(s)!==done(old))||s.initiative?.pending!==old.initiative?.pending||s.checks?.openingPending!==old.checks?.openingPending||s.checks?.dice?.id!==old.checks?.dice?.id||s.phase!==old.phase||s.current!==old.current||s.round!==old.round);
   const review=JSON.stringify(old?.recoveryRequests)!==JSON.stringify(s.recoveryRequests);
   state=s;
+  if(host&&s.phase==='lobby'){
+    prefs=s.prefs||legacyPrefs;
+    if(modal.open&&modal.dataset.kind==='settings'&&old){
+      if(s.capacity!==old.capacity||JSON.stringify(s.prefs)!==JSON.stringify(old.prefs)){
+        modal.close();notify('对局设置已更新，请重新打开核对。');
+      }else{
+        // New arrivals may rule out a smaller capacity without changing the host's draft.
+        for(const o of modal.querySelectorAll('[name=capacity] option'))o.disabled=+o.value<s.players.length;
+        editVersion=s.version;
+      }
+    }
+  }
+  if(old?.phase==='lobby'&&s.phase!=='lobby')$('#toast').className='';
   if(phone)drafts.sync(s);
   if(s.phase!=='items')items.resetItems();
   if(phone&&old?.phase!=='lobby'&&s.phase==='lobby'&&old)forgetDraft(s);
@@ -243,7 +259,7 @@ function paint(s){
     else if(JSON.stringify(s.sheet)===JSON.stringify(old.sheet)&&JSON.stringify(s.order)===JSON.stringify(old.order)&&editVersion===old.version)editVersion=s.version;
   }
   if(modal.open&&s.phase==='dice'&&s.checks.dice.result&&modal.querySelector('[data-act=rollFor]'))modal.close();
-  if(changed&&modal.open&&['confirm','order','publish','settings','floor','capacity'].includes(modal.dataset.kind))modal.close();
+  if(changed&&modal.open&&['confirm','order','publish','settings','floor'].includes(modal.dataset.kind))modal.close();
   if(phone&&modal.open&&modal.dataset.kind==='advice'&&
     (!s.checks?.openingPending||s.sheet?.ready||s.sheet?.job!==old?.sheet?.job))modal.close();
   if(phone)updateReference(s,old);
@@ -588,7 +604,6 @@ async function click({act,id,seat,tab,tradeId}){
       if(s.sheet?.over||s.sheet?.loot.choose||s.sheet?.loot.gold)return click({act:'bag'});
       return modal.close();
     }
-    case 'capacity':return dialog('房间人数',view.capacity(s),'capacity');
     case 'addBot':case 'fillBots':return perform(act,{expectedVersion:s.version});
     case 'botAct':return perform('botAct',pos);
     case 'roll':{
@@ -713,17 +728,18 @@ async function click({act,id,seat,tab,tradeId}){
     case 'private':return memo();
     case 'public':return dialog('公示',view.publicInfo(s),'public');
     case 'history':return dialog('回合记录',view.history(s,true),'history');
-    case 'settings':return dialog('流程设置',view.settings(prefs),'settings');
+    case 'settings':
+      dialog('对局设置',settings(prefs,s),'settings');
+      return bindSettings(modal.querySelector('#settings'));
     case 'start':case 'demo':{
       const n=s.players.length;
-      const prompt=prefs.guided?(n?(n===9&&prefs.rounds===6?'职业版 · 9 人。':'练习局 · '+n+' 人。')+'每人会收到秘密职业，请用手机完成加点与出生地选择。':'使用九个演示座位，模拟移动和投票。'):n?'已入座 '+n+' 人，其中 '+s.players.filter(p=>p.ready).length+' 人准备好。'+(prefs.jobs.length?'将随机发放候选职业。':'由玩家自行记录职业。'):'生成 9 个示例座位，不开放真人入座。用大屏可手动完成整套流程。';
-      return confirm(n?'确认人员已到齐':'体验主持流程',prompt+(prefs.guided&&n?'首轮准备 '+time(prefs.opening)+'。':'')+'共 '+prefs.rounds+' 轮，计时到点只提醒。','begin',n?'确认开始':'开始演示',act);
+      const mode=n?(prefs.guided?(n===9&&prefs.rounds===6?'职业版':'练习局'):'手动模式')+' · '+n+' 人':'演示 · 9 人';
+      const visibility=(prefs.guided||n&&prefs.jobs.length)?(prefs.showJobs?'公开职业名单，座位保密。':'职业名单保密。'):'';
+      const counts=n&&s.players.some(p=>!p.ready)?s.players.filter(p=>!p.ready).length+' 人尚未准备。':'';
+      const prompt=mode+' · '+prefs.rounds+' 轮。'+counts+(prefs.guided&&n?'开局准备 '+time(prefs.opening)+'，':'')+'每轮讨论 '+time(prefs.talk)+'。'+visibility;
+      return confirm(n?'确认人员已到齐':'体验主持流程',prompt,'begin',n?'确认开始':'开始演示',act);
     }
-    case 'begin':{
-      const {rounds,jobs,guided,...durations}=prefs;
-      if(!guided)delete durations.opening;
-      return perform(id,{rounds,durations,guided,interactive:guided&&id==='start',openingBattle:guided&&id==='start',itemStage:guided&&id==='start',initiative:guided&&id==='start',...(id==='demo'?{}:{jobs})});
-    }
+    case 'begin':return perform(id,startOptions(prefs,id==='demo'));
     case 'publish':return dialog('编辑公示',view.publish(s),'publish');
     case 'order':order=s.order.slice();return dialog('调整本轮顺序',view.editOrder(s,order),'order');
     case 'up':case 'down':{
@@ -794,20 +810,16 @@ document.addEventListener('submit',e=>{
     }
     if(f.id==='ration')return perform('ration',{water:fd.has('water'),food:fd.has('food'),expectedVersion:state.version});
     if(f.dataset.sheet!==undefined||f.id==='move')return sheet(play.sheetData(f,fd));
-    if(f.id==='capacity'){
-      await perform('capacity',{capacity:+d.capacity});return notify('已设置房间人数为 '+d.capacity+' 人');
-    }
     if(f.id==='claim'||f.classList.contains('approve-seat'))return rec.submit(f,d);
     if(f.id==='join'){
       if(!await saved(d.code))accept(d.code,await request('/api/rooms/'+d.code+'/join',{name:d.name.trim()}));
     }else if(f.id==='notes'){
       clearTimeout(noteTimer);await saveNotes(f);reference.close();notify('已保存');
     }else if(f.id==='settings'){
-      const custom=[...new Set(d.jobs.split(/[\n,，、]/).map(x=>x.trim()).filter(Boolean))];
-      if(d.guided==='1'&&custom.some(x=>!play.knownJob(x)))throw Error('有职业名称不在手册内，请按手册名称填写或留空随机分配。');
-      if(d.guided!=='1'&&state.players.some(p=>p.bot))throw Error('人机需要职业版模式，请先移除人机。');
-      prefs={guided:d.guided==='1',opening:+d.opening,talk:+d.talk,turn:+d.turn,review:+d.review,rounds:+d.rounds,jobs:custom};
-      sessionStorage.setItem(key+':settings',JSON.stringify(prefs));modal.close();paint(state);
+      const data=readSettings(f,state.players);
+      if(data.capacity<state.players.length)throw Error('已有 '+state.players.length+' 人入座，请提高人数上限。');
+      await perform('settings',data);
+      notify('对局设置已保存');
     }else if(f.id==='publish'){
       await perform('publish',{...locationFields(state),notice:d.notice,flags:fd.getAll('flag'),scores:state.players.map(p=>({seat:p.seat,score:Number(d['score'+p.seat])}))});
       notify('公示已同步');

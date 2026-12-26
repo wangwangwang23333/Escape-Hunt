@@ -189,3 +189,14 @@ header.desk-tools{width:min(95vw,1830px);min-height:clamp(56px,7.5svh,84px);flex
    --cols:7% minmax(185px,1.44fr) minmax(0,1.35fr) 15%
  }
 }
+
+/* This list is separate from the ordered roster, including when ranks change. */
+.public-jobs{display:flex;align-items:center;gap:.8em;min-width:0;font-size:clamp(14px,1.14vw,21px)}
+.public-jobs strong{display:flex;align-items:center;gap:.22em;flex:none;color:#84eadd;font-weight:650}
+.public-jobs>div{display:flex;flex-wrap:wrap;gap:.32em .45em;min-width:0}
+.public-jobs span{display:block;max-width:100%;overflow-wrap:anywhere;color:#deecff;background:#223a57;border-radius:6px;padding:.12em .5em;line-height:1.5}
+.lb-panel .public-jobs{border-top:1px solid var(--line);padding-top:.6em;flex:none;max-height:15svh;overflow:auto;scrollbar-width:thin}
+.public-now .public-jobs{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;font-size:14px;padding:4px 0}
+.public-now .public-jobs>div{gap:5px}
+.public-now .public-jobs span{padding:3px 7px}
+@media(max-width:950px){.lb-panel .public-jobs{max-height:none;flex-direction:column;align-items:flex-start}}

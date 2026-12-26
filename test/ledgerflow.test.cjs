@@ -140,6 +140,69 @@ test('记录和职业只发给本人，旧版本与代操作被拒，撤销、�
   assert.equal((await state(fresh.token)).private.job, '大厅新职业');
 });
 
+test('公开职业只列实际发出的职业，所有视角同序，重启、换机和回退均不带出座位或私密记录', async t => {
+  const api = await setup(t, {disk:true});
+  const a = await api.joinSeat(7), b = await api.joinSeat(2);
+  await api.act(a.token, 'save', {job:'自填职业', notes:'我的笔记'});
+  const screen = await api.stream();
+  const jobs = ['富豪', '预言家', '驯兽师', '黑客', '暗影使者'];
+  const start = await api.run('start', {guided:true, rounds:6, jobs, showJobs:true});
+  const first = await api.state(a.token), second = await api.state(b.token);
+  const actual = [first.sheet.job, second.sheet.job].sort();
+  assert.equal(new Set(actual).size, 2);
+  assert.ok(actual.every(name => jobs.includes(name)));
+  for (const frame of [start, screen.frames.at(-1), await api.state(), first, second]) {
+    assert.deepEqual(frame.publicJobs, actual);
+    assert.ok(frame.players.every(p => !('job' in p)));
+  }
+  for (const frame of [start, screen.frames.at(-1), await api.state()]) {
+    const {publicJobs, ...rest} = frame;
+    assert.doesNotMatch(JSON.stringify(rest), /富豪|预言家|驯兽师|黑客|暗影使者|自填职业|我的笔记/);
+  }
+  assert.ok(!('publicJobs' in await api.run('undo')));
+  api.restart();
+  assert.ok(!('publicJobs' in await api.state()));
+  assert.deepEqual((await api.run('redo')).publicJobs, actual);
+  api.restart();
+  assert.deepEqual((await api.state()).publicJobs, actual);
+  const fresh = await api.recover(7, first.recoveryCode);
+  assert.deepEqual(fresh.state.publicJobs, actual);
+  assert.equal(fresh.state.sheet.job, first.sheet.job);
+  assert.ok(!('publicJobs' in await api.run('reset')));
+  assert.deepEqual((await api.run('undo')).publicJobs, actual);
+  assert.ok(!('publicJobs' in await api.run('redo')));
+  for (const showJobs of [undefined, false, 'false']) {
+    const hidden = await api.run('start', {guided:true, rounds:6, jobs, showJobs});
+    assert.ok(!('publicJobs' in hidden));
+    assert.ok(!('publicJobs' in await api.state()));
+    assert.ok(!('publicJobs' in await api.state(fresh.token)));
+    await api.run('reset');
+  }
+});
+
+test('实际职业含人机与演示的随机发牌，手动模式只公开开局分配的职业', async t => {
+  const api = await setup(t);
+  const demo = await api.run('demo', {guided:true, showJobs:true});
+  assert.equal(new Set(demo.publicJobs).size, 9);
+  await api.run('reset');
+  const a = await api.joinSeat(5);
+  await api.act(a.token, 'save', {job:'自填职业'});
+  assert.ok(!('publicJobs' in await api.run('start', {...settings, showJobs:true})));
+  await api.run('reset');
+  const manual = await api.run('start', {...settings, jobs:['富豪'], showJobs:true});
+  assert.deepEqual(manual.publicJobs, ['富豪']);
+  await api.act(a.token, 'save', {job:'个人修改'});
+  assert.deepEqual((await api.state()).publicJobs, ['富豪']);
+  await api.run('reset');
+  await api.run('fillBots');
+  const automatic = await api.run('start', {guided:true, rounds:6, showJobs:true});
+  const names = automatic.publicJobs;
+  assert.equal(new Set(names).size, 9);
+  assert.deepEqual(names, [...names].sort());
+  assert.ok(names.includes((await api.state(a.token)).sheet.job));
+  assert.ok(automatic.players.every(p => !('job' in p)));
+});
+
 test('本人确认自动换位，末位等待房主，一次进入核对并完整回退，跨轮存档保留', async t => {
   const {host, state, joinSeat, action, act, run, next, restart} = await setup(t, {disk:true});
   const a = await joinSeat(2), b = await joinSeat(8);
@@ -426,6 +489,20 @@ test('顺位交换和赠礼均由手机确认，公开结果不含道具，撤�
   await api.run('undo');assert.deepEqual((await api.state(b)).sheet,s.sheet);
 });
 
+test('默认首轮准备十分钟，顺位抽取九十秒，抽完才开始五分钟讨论', async t => {
+  const now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const api = await setup(t);
+  const {token} = await api.joinSeat(1);
+  const opened = await api.run('start', {guided:true, rounds:6, openingBattle:true, initiative:true});
+  assert.equal(opened.deadline, now + 600000);
+  const deal = await api.next(await api.act(token, 'sheet', build));
+  assert.equal(deal.deadline, now + 90000);
+  const talk = await api.act(token, 'initiative', {round:1, back:0});
+  assert.equal(talk.deadline, now + 300000);
+  assert.equal(talk.initiative.pending, false);
+});
+
 test('引导首轮准备独立计时，提前进入行动、撤销、重启和重新开局均保留正确时长', async t => {
   let now = Date.now();
   t.mock.method(Date, 'now', () => now);
@@ -433,7 +510,7 @@ test('引导首轮准备独立计时，提前进入行动、撤销、重启和�
   await joinSeat(1);
   const guided = {guided:true, rounds:2};
   let s = await run('start', guided);
-  assert.deepEqual(s.durations, {opening:600, talk:180, turn:60, review:90});
+  assert.deepEqual(s.durations, {opening:600, talk:300, turn:60, review:90});
   assert.equal(s.deadline, now + 600000);
   now += 34000;
   s = await next(s, true);
@@ -448,7 +525,7 @@ test('引导首轮准备独立计时，提前进入行动、撤销、重启和�
   s = await run('resume');
   assert.equal(s.deadline, now + 566000);
   s = await run('reset');
-  assert.deepEqual(s.durations, settings.durations);
+  assert.deepEqual(s.durations, {talk:300, turn:60, review:90});
   s = await run('undo');
   assert.equal(s.durations.opening, 600);
   assert.equal(s.remaining, 566000);

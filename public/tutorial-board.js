@@ -131,7 +131,7 @@ export function demoBoard(step,pc,phone,choice={}){
   if(prompt)detail=prompt[1];
   const track=marks[id]?'<div class="tour-strip">'+steps.map((name,i)=>'<span class="'+(i+1===marks[id]?'picked':i<marks[id]?'past':'')+'">'+name+'</span>').join('')+'</div>':'';
   const fx=pc&&(id==='rocket'?effectHTML(3,'火箭筒袭击 · B204'):id==='gas'?effectHTML(4,'新增毒气楼层 · B3'):'');
-  const clock=marks[id]&&marks[id]<=5?'':group==='开局'?'10:00':id==='order'||group==='结算'?'01:30':group==='讨论'?'03:00':group==='行动'?'01:00':'';
+  const clock=marks[id]&&marks[id]<=5?'':group==='开局'?'10:00':id==='order'||group==='结算'?'01:30':group==='讨论'?'05:00':group==='行动'?'01:00':'';
   return '<div class="tour-pc-top">'+icon('screen')+'电脑端 <span>4 人独立示例</span><strong>'+clock+'</strong></div>'+
     '<div class="tour-board-body">'+(pc&&['move','special','room'].includes(id)?miniMap({flags:[]}):demoList(id,pc,phone,choice))+
     '<div class="tour-card'+(pc?' done':'')+'" '+(pc?'data-demo-result="pc"':'')+'>'+

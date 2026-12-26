@@ -1,4 +1,4 @@
-import {btn,icon,num,esc,stages,done,seat} from './shared.js';
+import {btn,icon,num,esc,stages,done,seat,publicJobs} from './shared.js';
 import {floor,name} from './routes.mjs';
 import {avatar,isShadow,statusBadges} from './avatars.js';
 
@@ -82,7 +82,7 @@ export function publicNow(s) {
     (s.phase==='dice'?'<p class="callout">第 '+c.dice.index+' 瓶果汁 · '+num(c.dice.seat)+' 号'+(c.dice.result?'投出 '+c.dice.result+' 点':'等待投骰')+'</p>':'')+
     (text?'<section class="dispatch">'+icon('notice')+'<p aria-label="房主公示">'+esc(text)+'</p></section>':'')+
     (news.length?'<div class="pi-news" aria-label="本轮消息">'+news.map(v=>'<p>'+esc(v)+'</p>').join('')+'</div>':'')+
-    (tags?'<div class="public-tags">'+tags+'</div>':'')+roster(s)+'</div>';
+    (tags?'<div class="public-tags">'+tags+'</div>':'')+publicJobs(s)+roster(s)+'</div>';
 }
 // Keep a single visible control for each field. The select remains the form value.
 export function touchFields(panel,picker,s) {

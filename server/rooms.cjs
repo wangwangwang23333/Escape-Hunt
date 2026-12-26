@@ -11,7 +11,7 @@ const REQUEST_LIFETIME = 90_000;
 const ATTEMPT_WINDOW = 60_000;
 const HISTORY_LIMIT = 160;
 const FLOORS = ['2F', '1F', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7'];
-const DEFAULT_TIMES = { talk: 180, turn: 60, review: 90 };
+const DEFAULT_TIMES = { talk: 300, turn: 60, review: 90 };
 const OPENING_TIME = 600;
 const DEMO_NAMES = ['小林', '阿夏', '可可', '松子', '北辰', '青禾', '小乔', '阿乐', '风铃'];
 
@@ -85,6 +85,7 @@ function project(room, me) {
     durations: room.durations, deadline: room.deadline, remaining: room.remaining,
     flags: room.flags, notice: room.notice, history: room.history,
     guided: room.guided, step: room.step,
+    ...(room.game.publicJobs ? {publicJobs: room.game.publicJobs} : {}),
     ...(room.guided ? {steps: sheets.steps(room), checks} : {}),
     ...(playback ? {playback: {from:playback.from, to:playback.to, next:playback.next}} : {}),
     ...(room.phase === 'review' && room.game.playedThrough ? {playedThrough:room.game.playedThrough} : {}),
@@ -93,6 +94,7 @@ function project(room, me) {
     ...(room.players.has(me) ? { private: room.personal.get(me) || {job:'', notes:''} } : {}),
     ...(room.pins.has(me) ? { recoveryCode: room.pins.get(me) } : {}),
     ...(me === 'host' ? {
+      ...(room.phase === 'lobby' ? {prefs: room.prefs ?? null} : {}),
       undoLabel: room.undo.at(-1)?.label || '', redoLabel: room.redo.at(-1)?.label || '',
       savedAt: room.savedAt ?? null,
       recoveryRequests: [...room.requests.values()]
@@ -371,6 +373,42 @@ function beginRound(room) {
   if(room.game.dealEachRound&&!room.game.openingPending)beginDeal(room);
 }
 
+function readDurations(times, includeOpening) {
+  const durations = {};
+  for (const stage of Object.keys(DEFAULT_TIMES)) {
+    const n = times?.[stage];
+    check(Number.isInteger(n) && n >= 15 && n <= 1800, '各阶段须为 15 至 1800 秒的整数');
+    durations[stage] = n;
+  }
+  if (includeOpening) {
+    // Older clients set only talk for every discussion, including round one.
+    const opening = Object.hasOwn(times, 'opening') ? times.opening : durations.talk;
+    check(Number.isInteger(opening) && opening >= 15 && opening <= 1800, '首轮准备须为 15 至 1800 秒的整数');
+    durations.opening = opening;
+  }
+  return durations;
+}
+
+function readJobs(values, count) {
+  check(Array.isArray(values), '职业清单格式无效');
+  const jobs = [...new Set(values.map(value => field(value, '职业名', 64)))];
+  check(!jobs.length || jobs.length >= count, '不同的职业名数量须不少于入座人数');
+  return jobs;
+}
+
+function readSettings(room, prefs) {
+  check(prefs && typeof prefs.guided === 'boolean' && typeof prefs.showJobs === 'boolean', '请确认主持模式和职业公开设置');
+  const {guided, rounds, opening, showJobs} = prefs;
+  check(guided || !room.examples.length, '人机需要职业版模式，请先移除人机', 409);
+  check(Number.isInteger(rounds) && rounds >= 1 && rounds <= 12, '轮数须为 1 至 12 的整数');
+  check(opening !== undefined, '请填写首轮准备时长');
+  const durations = readDurations(prefs, true);
+  const jobs = readJobs(prefs.jobs, roster(room).length);
+  check(jobs.join('\n').length <= 1600, '候选职业清单过长');
+  check(!guided || jobs.every(sheets.knownJob), '候选职业须使用手册中的名称');
+  return {guided, rounds, ...durations, jobs, showJobs};
+}
+
 function start(room, data) {
   requirePhase(room, 'lobby');
   const demo = data.type === 'demo';
@@ -379,33 +417,21 @@ function start(room, data) {
     demo ? '演示需要空大厅' : '请先邀请至少一位玩家入座', 409);
   check(!room.examples.length || data.guided === true, '人机需要开启自动游戏', 409);
   const botJobs = new Map();
+  let dealt = [];
   const rounds = demo && data.rounds === undefined ? room.rounds : data.rounds;
   const defaults = (demo || data.guided === true) && data.durations === undefined;
-  const times = defaults ? room.durations : data.durations;
+  const times = defaults ? {...DEFAULT_TIMES, opening:OPENING_TIME} : data.durations;
   check(Number.isInteger(rounds) && rounds >= 1 && rounds <= 12, '轮数须为 1 至 12 的整数');
-  const durations = {};
-  for (const stage of Object.keys(DEFAULT_TIMES)) {
-    const n = times?.[stage];
-    check(Number.isInteger(n) && n >= 15 && n <= 1800, '各阶段须为 15 至 1800 秒的整数');
-    durations[stage] = n;
-  }
-  // Older clients set only talk for every discussion, including round one.
-  if (data.guided === true) {
-    const opening = defaults ? OPENING_TIME :
-      Object.hasOwn(times, 'opening') ? times.opening : durations.talk;
-    check(Number.isInteger(opening) && opening >= 15 && opening <= 1800, '首轮准备须为 15 至 1800 秒的整数');
-    durations.opening = opening;
-  }
+  const durations = readDurations(times, data.guided === true);
   if (demo) {
     room.examples = DEMO_NAMES.map((name, i) => ({
       id: randomUUID(), seat: i + 1, name, ready: true, score: 0
     }));
   } else if (data.jobs !== undefined) {
-    check(Array.isArray(data.jobs), '职业清单格式无效');
-    const jobs = [...new Set(data.jobs.map(value => field(value, '职业名', 64)))];
+    const jobs = readJobs(data.jobs, players.length);
     if (jobs.length) {
-      check(jobs.length >= players.length, '不同的职业名数量须不少于入座人数');
       shuffle(jobs);
+      dealt = jobs.slice(0, players.length);
       players.forEach(({id,bot}, i) => {
         if (bot) botJobs.set(id, jobs[i]);
         else room.personal.set(id, {job: jobs[i], notes: room.personal.get(id)?.notes || ''});
@@ -428,6 +454,12 @@ function start(room, data) {
   if (room.guided && !demo && data.openingBattle === true) room.game.openingPending = true;
   if(room.guided && !demo && data.initiative===true)room.game.dealEachRound=true;
   if (room.guided) sheets.init(room, botJobs);
+  if (data.showJobs === true) {
+    // Only the deal is public. Never read editable private notes or preserve
+    // seat order, including when the host supplied more names than seats.
+    if (room.guided) dealt = Array.from(room.sheets.values(), s => s.job);
+    if (dealt.length) room.game.publicJobs = [...new Set(dealt)].sort();
+  }
   beginRound(room);
 }
 
@@ -462,7 +494,7 @@ function stepLabel(room, type, seatNumber) {
   if (type === 'roll') return room.current + ' 号掷骰';
   const names = {
     start: '开始主持', demo: '开始演示', reset: '返回大厅',
-    order: '调整行动顺序', publish: '修改公示', capacity: '调整房间人数'
+    order: '调整行动顺序', publish: '修改公示', capacity: '调整房间人数', settings: '修改开局设置'
   };
   if (Object.hasOwn(names, type)) return names[type];
   const seat = String(seatNumber ?? room.current).padStart(2, '0');
@@ -484,6 +516,9 @@ function capture(room, type, seatNumber) {
   });
   // Completed route arrays are immutable, even when a new round is added.
   if (journeys) flow.game.journeys = journeys;
+  // Preferences are replaced only by settings and survive games and resets.
+  // Avoid copying the entire candidate list into every turn's checkpoint.
+  if (type === 'settings') flow.prefs = room.prefs ?? null;
   const participants = [...room.players.values()].map(({id, seat, score, ready}) => ({id, seat, score, ready}));
   const step = { type, label: stepLabel(room, type, seatNumber), flow, participants };
   if (['sheet','done','ration','items','botAct','initiative'].includes(type)) step.seat = seatNumber ?? room.current;
@@ -618,7 +653,7 @@ function applyAction(room, me, data) {
     return recipient;
   }
   const entering = type === 'start' || type === 'demo';
-  const track = entering || ['advance', 'publish', 'order', 'reset', 'botAct', 'capacity'].includes(type);
+  const track = entering || ['advance', 'publish', 'order', 'reset', 'botAct', 'capacity', 'settings'].includes(type);
   const before = track ? capture(room, type) : null;
   hostAction(room, data);
   if (entering) clearSteps(room);
@@ -759,12 +794,14 @@ function markDone(room, id) {
 
 function hostAction(room, data) {
   switch (data.type) {
+    case 'settings':
     case 'capacity':
       requirePhase(room, 'lobby');
       check(data.expectedVersion === room.version, '请核对最新房间人数后重试', 409);
       check(Number.isInteger(data.capacity) && data.capacity >= 1 && data.capacity <= CAPACITY,
         '房间人数须为 1 至 9 的整数');
       check(data.capacity >= roster(room).length, '房间人数不能小于已入座人数', 409);
+      if (data.type === 'settings') room.prefs = readSettings(room, data.prefs);
       room.capacity = data.capacity;
       return;
     case 'addBot':

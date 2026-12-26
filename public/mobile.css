@@ -187,13 +187,6 @@
 .item-step button,.item-tap{display:grid;place-items:center;font-size:15px;min-width:44px;min-height:44px;border:1px solid #4b6a89;background:#233f60;color:white;border-radius:10px}
 .item-tap{margin-left:auto;padding:7px 12px;white-space:nowrap}
 .item-tap[aria-pressed=true]{color:#082129;background:var(--cyan)}
-.size-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
-.size-choices label{position:relative}
-.size-choices input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
-.size-choices span{display:grid;place-items:center;font-size:16px;min-height:52px;border-radius:10px;background:#172b43;border:1px solid #39516d}
-.size-choices input:checked+span{border-color:var(--cyan);background:#154354;color:#91ffed}
-.size-choices input:disabled+span{opacity:.4}
-.size-choices input:focus-visible+span{outline:2px solid white}
 .bot-tools{flex-wrap:wrap}
 .bot-tools button:first-child{margin-right:auto}
 .solo-link{margin-top:12px;color:var(--cyan)}

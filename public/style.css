@@ -212,7 +212,6 @@ dialog .err{margin:0 16px 16px;padding:10px 15px;border-radius:7px;background:#7
 .guide-step section{gap:5px}
 .enlarged{min-height:480px}
 .close-floor{width:100%;aspect-ratio:6.5;flex:none;border-radius:6px;outline:1px solid #49648a}
-.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .floor-check{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
 .floor-check label{position:relative}
 .floor-check input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0;height:100%}

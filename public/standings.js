@@ -1,4 +1,4 @@
-import {btn,esc,icon,num,done,seat} from './shared.js';
+import {btn,esc,icon,num,done,seat,publicJobs} from './shared.js';
 import {avatar,infectionLayers,statusBadges} from './avatars.js';
 
 // Mid-game order is by the published score only. Never break ties with
@@ -83,5 +83,5 @@ export function leaderboard(s,host){
     (host&&s.phase==='talk'&&!card&&!prep?btn('order','调整顺位','text','sort'):'')+'</div>'+
     '<div class="lb-columns"><span>排名</span><span>玩家</span><span>'+(s.guided?'生命':'分数')+'</span>'+
     (ordered?'<span>顺位</span>':'')+'<span>'+(card?'抽卡':confirm?'确认':'状态')+'</span></div>'+
-    '<ol class="line-items'+(confirm?' rt-roster':'')+'">'+rowHTML+'</ol></section>';
+    '<ol class="line-items'+(confirm?' rt-roster':'')+'">'+rowHTML+'</ol>'+publicJobs(s)+'</section>';
 }

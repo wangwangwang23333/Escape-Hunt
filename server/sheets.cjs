@@ -350,6 +350,7 @@ function resolve(r,force=false){
  return settle.resolve(r)
 }
 module.exports={init,setOrder,prepare,onRound,restoreVotes,modify,auto,view,validateDone,blockers,steps,summary,resolve,finish:r=>settle.finish(r),
+ knownJob:job=>jobs.includes(job),
  openingBattle:settle.openingBattle,
  chooseItems:settle.chooseItems,
  chooseRation:settle.chooseRation,rollDice:settle.rollDice,continueSettlement:settle.continueSettlement};

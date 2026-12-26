@@ -14,7 +14,7 @@ const SAVE_ERROR = '本次更改未能保存，请检查存档目录权限和磁
 const OPEN_ERROR = '存档无法打开或校验未通过。请检查目录权限及主备存档，原文件已保留。';
 const RUNNING = '这个存档目录正在使用，请先关闭另一个主持台。';
 const fields = [
-  'code', 'version', 'lastUsed', 'capacity', 'players', 'personal', 'keys', 'pins', 'retiredPins',
+  'code', 'version', 'lastUsed', 'capacity', 'prefs', 'players', 'personal', 'keys', 'pins', 'retiredPins',
   'phase', 'round', 'rounds', 'order', 'current', 'finished', 'deadline', 'remaining',
   'durations', 'flags', 'notice', 'history', 'examples', 'undo', 'redo',
   'guided', 'step', 'sheets', 'report', 'hazards', 'game'

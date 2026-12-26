@@ -36,6 +36,12 @@ export const icon=id=>'<svg class="ico" viewBox="0 0 24 24" fill="none" aria-hid
 export const btn=(act,text,cls='subtle',ic='',attrs='')=>'<button type="button" data-act="'+act+'" class="'+cls+'" '+attrs+'>'+(ic?icon(ic):'')+text+'</button>';
 export const ext=(id,text,ic='open')=>'<a class="ext" href="'+links[id]+'" target="_blank" rel="noopener noreferrer">'+icon(ic)+text+icon('open')+'</a>';
 export const tag=txt=>'<span class="tag">'+txt+'</span>';
+// Use only the unordered, server-approved set. Never read seats or the candidate pool.
+export function publicJobs(s){
+  if(s.phase==='lobby'||!s.publicJobs?.length)return '';
+  return '<section class="public-jobs" aria-label="本局职业"><strong>'+icon('skill')+'本局职业</strong><div>'+
+    s.publicJobs.map(job=>'<span>'+esc(job)+'</span>').join('')+'</div></section>';
+}
 export const seat=(s,n)=>s.players.find(p=>p.seat===n);
 export const who=(s,n)=>num(n)+' 号 · '+esc(seat(s,n)?.name);
 export const done=s=>s.finished.includes(s.current);

@@ -344,7 +344,7 @@ test('空大厅演示使用九个示例座位，不可通过回座获取身份�
   assert.equal(s.demo, true);
   assert.equal(s.phase, 'talk');
   assert.equal(s.rounds, 6);
-  assert.deepEqual(s.durations, durations);
+  assert.deepEqual(s.durations, {talk:300, turn:60, review:90});
   assert.equal(s.players.length, 9);
   assert.equal(new Set(s.players.map(p => p.name)).size, 9);
   await recover({seat:1, code:'123456'}, 403);
