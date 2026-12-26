@@ -1,5 +1,5 @@
 import {btn,esc,icon,num} from './shared.js';
-import {avatarArt,avatarNames} from './avatar-art.js';
+import {avatarArt,avatarNames,tenthPortrait} from './avatar-art.js';
 
 // A seat may be at zero HP while still able to heal. The server marks shadows
 // after the death check and removes the mark at the start of a revival round.
@@ -56,16 +56,17 @@ export const ghost='<svg class="sh-ghost" viewBox="0 0 32 32" aria-hidden="true"
   '<path d="M14.7 13.3v2.3m6.1-2.3v2.3" stroke="#321c54" stroke-width="2.7" stroke-linecap="round"/>'+
   '<path d="M7.1 7.2 8.2 10l2.7 1.1-2.7 1-1.1 2.8L6 12l-2.7-1L6 10z" fill="#ffe3a6"/></svg>';
 
-const categories=[['toon','搞笑卡通',12],['meme','表情包',12],['original','默认头像',9]];
+const categories=[['toon','搞笑卡通',12],['meme','表情包',12],['original','默认头像',10]];
 export function faceId(id) {
-  return typeof id==='string'&&/^(?:original-[1-9]|(?:toon|meme)-(?:[1-9]|1[0-2]))$/.test(id)?id:'default';
+  return typeof id==='string'&&/^(?:original-(?:[1-9]|10)|(?:toon|meme)-(?:[1-9]|1[0-2]))$/.test(id)?id:'default';
 }
 export function avatar(n,shadow=false,choice) {
   const id=faceId(choice),original=id.startsWith('original-');
-  const index=original?Number(id.slice(9)):n;
+  const portrait=original?Number(id.slice(9)):n;
+  const index=portrait===10?1:portrait;
   const x=(index-1)%3*50, y=Math.floor((index-1)/3)*50;
   const attrs=shadow?'role="img" aria-label="暗影" title="暗影" class="avatar avatar-shadow"':'aria-hidden="true" class="avatar"';
-  const art=id!=='default'&&!original?avatarArt(id):'';
+  const art=id==='default'||original?(portrait===10?tenthPortrait:''):avatarArt(id);
   return '<span '+attrs+' data-face="'+id+'" style="--x:'+x+'%;--y:'+y+'%">'+art+(shadow?ghost:'')+'</span>';
 }
 

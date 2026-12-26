@@ -1,0 +1,61 @@
+/* Shared entrance and credentials for the three room modes. */
+.gate-home.home{grid-template-columns:minmax(0,1fr) clamp(340px,30vw,475px);gap:clamp(18px,2vw,36px);width:min(93vw,1510px);min-height:min(66svh,760px)}
+.gate-home .hero,.gate-home .startbox,.screen-card{border-radius:24px}
+.gate-home .startbox,.screen-card{border-color:#405677;background:radial-gradient(ellipse at 90% 0%,#21466866,transparent 67%),linear-gradient(136deg,#172943,#101d33)}
+.gate-home .startbox{align-items:stretch;text-align:left;padding:clamp(22px,2.45vw,40px);gap:clamp(14px,2svh,22px)}
+.gate-home .start-intro{display:flex;align-items:center;gap:14px;margin-bottom:8px}
+.gate-home .start-intro:before{content:'';width:6px;height:1.65em;background:var(--hot);box-shadow:9px 0 #ffab6b;transform:skewX(-15deg);margin-right:5px}
+.gate-home .start-intro:after{content:'';height:1px;background:#53729b77;flex:1}
+.gate-home .primary{justify-content:flex-start;padding-inline:20px;gap:12px;border-radius:14px}
+.gate-home .primary .ico:last-child,.gate-home .tutorial-entry .ico:last-child{margin-left:auto}
+.gate-home .gate-modes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.gate-modes a{flex-direction:column;min-height:clamp(90px,12svh,128px);border-radius:14px;padding:12px 5px}
+.gate-modes .ico{width:29px;height:29px;color:#97cdff}
+.gate-modes .gate-watch{background:#163b46;border-color:#397172;color:#b8f6e9}
+.gate-watch .ico{color:#79eddb}
+.gate-modes a:hover{border-color:currentColor}
+.gate-home .tutorial-entry{padding:0 6px;color:#bdd9fb;justify-content:start;background:none;min-height:44px;font-size:16px}
+.gate-home .start-history{margin-top:0;justify-content:space-between;gap:12px}
+.gate-home .start-history .text{font-size:14px;min-height:40px;color:#a5c2e6}
+.screen-gate{width:min(92vw,465px);margin:auto;padding:22px 0 32px}
+.screen-card{padding:clamp(20px,3vw,38px)}
+.gate-brand{display:flex;align-items:center;gap:12px;padding:0 0 22px;color:#9bf1e1}
+.gate-brand .ico{height:34px;width:34px}
+.gate-brand h1{font-size:28px;color:#f2faff}
+.screen-card .text{margin-top:14px}
+.screen-card input[name=code]{font-variant-numeric:tabular-nums;letter-spacing:.16em}
+.screen-card input[name=code]::placeholder{letter-spacing:0}
+.gate-label{display:flex;justify-content:space-between;align-items:center}
+.gate-label label,.gate-input input{margin:0}
+.gate-label .gate-clear{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:14px;color:#ffd7ab}
+.gate-clear input{width:18px;height:18px;margin:0;accent-color:#ff9459}
+.gate-pass{text-align:left;min-width:0}
+.gate-input{display:flex;align-items:center;position:relative;margin-top:6px}
+.gate-input>.ico{position:absolute;width:18px;height:18px;left:12px;color:#9fbad6;pointer-events:none}
+.gate-input input{min-width:0;padding-inline:39px 60px;min-height:48px}
+.gate-input .pass-eye{height:44px;margin:0;position:absolute;right:2px;font-size:14px;min-width:54px}
+.gate-input :disabled{opacity:.5}
+.gate-pass[hidden]{display:none}
+.launch .gate-recover{justify-content:center;width:100%;margin-top:8px}
+.ticket .ticket-lock{display:flex;align-items:center;gap:6px;color:#ffd298;font-size:14px;font-weight:600}
+.gate-pass .pass-eye:hover,.gate-home .tutorial-entry:hover{color:#ffc195}
+.screen-card .primary,.launch #join .primary,#new-room .primary{min-height:52px}
+@media(max-width:850px){
+ .gate-home.home{grid-template-columns:1fr;min-height:0;width:min(92vw,550px);gap:14px}
+ .gate-home.home .hero{min-height:0;aspect-ratio:2.25}
+ .gate-home .startbox{padding:20px;gap:12px}
+ .gate-home .hero,.gate-home .startbox{border-radius:18px}
+ .gate-home .start-intro{margin-bottom:1px}
+ .gate-home .start-intro h2{font-size:21px}
+ .gate-home .start-intro:before{height:20px;width:5px}
+ .gate-home .gate-modes a{min-height:68px;font-size:16px;flex-direction:row}
+ .gate-home .gate-modes .ico{width:24px;height:24px}
+ .gate-home .start-history{padding-top:7px}
+ .gate-home .word{margin-block:0}
+ .gate-home .hero .ribbon{font-size:clamp(10px,2.75vw,14px)}
+}
+@media(max-width:360px){
+ .gate-home .gate-modes{gap:7px}
+ .gate-home .gate-modes a{font-size:14px;gap:6px}
+ .gate-home .startbox{padding:15px;gap:9px}
+}

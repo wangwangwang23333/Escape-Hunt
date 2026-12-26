@@ -1,0 +1,45 @@
+/* Popup and trigger share the same surface on every desktop OS. */
+.choice-trigger{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;width:100%;
+  min-height:44px;padding:8px 11px;margin:5px 0 0;border:1px solid #466382;border-radius:10px;
+  font-size:16px;font-weight:550;color:#eef6ff;text-align:left;font-variant-numeric:tabular-nums;
+  background:linear-gradient(105deg,#142941,#102139);box-shadow:inset 0 1px #d0f7ff08
+}
+.choice-trigger span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.choice-trigger .ico{width:16px;height:16px;color:#93b5d6;transition:transform .16s}
+.choice-trigger:hover{border-color:#749ab9;background:#1a334f}
+.choice-trigger[aria-expanded=true]{
+  background:#133441;border-color:#63dace;color:#b2fff1;box-shadow:0 0 0 3px #4cebd617
+}
+.choice-trigger[aria-expanded=true] .ico{color:#75ecdc;transform:rotate(180deg)}
+.choice-menu{
+  position:fixed;inset:auto;z-index:30;margin:0;padding:5px;width:max-content;max-width:calc(100vw - 16px);
+  background:#152941;color:#eef6ff;border:1px solid #466883;border-radius:13px;overflow:auto;
+  box-shadow:0 12px 28px #030a18a8,0 2px 6px #060f1f55,inset 0 1px #b9e6ff12;
+  overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#587697 transparent;
+  text-align:left;font:500 15px/1.4 -apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif
+}
+.choice-menu [role=option]{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:41px;
+  padding:8px 11px;border-radius:8px;cursor:pointer;touch-action:manipulation;user-select:none
+}
+.choice-menu [role=option]+[role=option]{margin-top:2px}
+.choice-menu [role=option] span{overflow-wrap:anywhere}
+.choice-menu .ico{width:17px;height:17px;stroke-width:2.7;visibility:hidden}
+.choice-menu [aria-selected=true]{color:#8ff6e5;background:#174855;box-shadow:inset 0 0 0 1px #3a887f}
+.choice-menu [aria-selected=true] .ico{visibility:visible}
+.choice-menu [aria-disabled=true]{color:#7089a5;cursor:default}
+.choice-menu .cursor:not([aria-selected=true]),.choice-menu [aria-disabled=false]:hover:not([aria-selected=true]){background:#264767;color:white}
+.choice-menu .cursor{outline:1px solid #7ee9da80;outline-offset:-1px}
+.choice-menu [aria-selected=true].cursor{outline:0}
+#settings .gate-clear input{
+  appearance:none;padding:0;border:1px solid #647e9d;border-radius:5px;background:#0f2138;cursor:pointer
+}
+#settings .gate-clear input:checked{background:#ffb481;border-color:#ffb481}
+#settings .gate-clear input:checked:after{
+  content:'';display:block;width:5px;height:9px;border:solid #241e22;border-width:0 2px 2px 0;
+  margin:1px auto;transform:rotate(45deg)
+}
+@media(pointer:coarse){.choice-menu [role=option]{min-height:47px;font-size:16px}}
+@media(max-width:410px){.choice-trigger{padding-inline:9px;gap:4px}}
+@media(prefers-reduced-motion:reduce){.choice-trigger .ico{transition:none}}

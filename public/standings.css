@@ -41,6 +41,15 @@ header.desk-tools{width:min(95vw,1830px);min-height:clamp(56px,7.5svh,84px);flex
   background:linear-gradient(100deg,#213857,#192c46 46%,#1c304a);min-height:0;
   font-size:clamp(16px,1.3vw,24px);color:#eff6ff;line-height:1.25;overflow:hidden
 }
+@media(min-width:951px) and (max-height:770px){
+  .lb-panel .line-items:has(>li:nth-child(10)){gap:3px}
+  .board-view .lb-panel:has(.lb-row:nth-child(10)){gap:4px;padding-block:9px}
+  .board-view .lb-panel:has(.lb-row:nth-child(10)) .playername{font-size:clamp(14px,2.12svh,16px)}
+  .board-view .lb-panel:has(.lb-row:nth-child(10)) .seat-badges{margin-top:1px}
+  .board-view .lb-panel:has(.lb-row:nth-child(10)) .avatar{width:clamp(29px,4.8svh,37px)}
+  .final-board .hl-board:has(>.hl-rank:nth-child(10)){gap:3px var(--pad)}
+  .final-board .hl-board:has(>.hl-rank:nth-child(10)) .hl-rank{padding-block:1px;font-size:15px}
+}
 .lb-panel .line-items:has(>li:last-child:nth-child(-n+7)){grid-auto-rows:minmax(0,clamp(72px,10.4svh,132px))}
 .lb-rank,.lb-order,.lb-hp,.lb-delta{font:750 1.38em/1 var(--num);color:#a8c1df;font-variant-numeric:tabular-nums}
 .lb-row .lb-rank{justify-self:center;font-style:italic;padding-inline:4px}
@@ -128,7 +137,8 @@ header.desk-tools{width:min(95vw,1830px);min-height:clamp(56px,7.5svh,84px);flex
 .final-board .end-left:has(.rc-stage){max-width:min(960px,90vw);height:auto;max-height:100%}
 .final-board .rc-content{min-height:24svh;max-height:56svh;overflow:auto}
 .final-board .hl-board{flex:1;min-height:0;display:grid;grid-auto-rows:minmax(0,1fr);gap:5px}
-.final-board .hl-board:has(.hl-section){grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);column-gap:var(--pad);grid-template-rows:repeat(9,minmax(0,1fr))}
+.final-board .hl-board:has(.hl-section){grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);column-gap:var(--pad);grid-template-rows:repeat(var(--ranking-rows,9),minmax(0,1fr))}
+.final-board .hl-board:has(>.hl-rank:nth-child(10)){--ranking-rows:10}
 .final-board .hl-board:not(:has(.hl-section)){max-width:1000px;width:100%;align-self:center}
 .final-board .hl-rank{grid-column:1;min-height:0;max-height:10svh;font-size:clamp(16px,1.36vw,26px);padding:3px 14px;border-radius:9px;background:#192d47}
 .final-board .hl-board .hl-rank[data-rank="1"]{background:linear-gradient(100deg,#674523,#372934)}

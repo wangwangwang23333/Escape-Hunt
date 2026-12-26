@@ -18,7 +18,7 @@ const destinations = ['B301','101','B505','B501','202','B601','B503','B107','B20
 const count = (items,item) => items.filter(x=>x===item).length;
 const pos = ({phase,round,current}) => ({phase,round,current});
 const range = n => Array.from({length:n},(_,i)=>i+1);
-const hidden = /"(sheet|private|stock|drawOrder|sheets|plan|bag|job|location|lastDraw|faces|deck|pins|recoveryCode)"\s*:/;
+const hidden = /"(sheet|private|stock|drawOrder|sheets|plan|bag|job|location|lastDraw|faces|deck|pins|recoveryCode|botVisits|botGoals|botStyles)"\s*:/;
 
 // Count physical cards, not their UI mirrors (bundle, lastDraw, use and queue).
 function audit(room, state, size) {
@@ -56,7 +56,7 @@ function audit(room, state, size) {
 // cards at this boundary rather than trusting the original selection.
 function auditHealing(before,after,summary){
   const from=before.phase==='dice'?before.current:0;
-  const to=after.phase==='dice'?after.current:9;
+  const to=after.phase==='dice'?after.current:Infinity;
   const consumed=after.game.spent.slice(before.game.spent.length);
   let pills=0,boosts=0;
   for(const [id,p] of before.sheets){
@@ -139,7 +139,9 @@ async function play(createRooms,size,seed,summary,rounds){
     for(const seat of humans)await act(seat,'initiative',{round,back:size-seat,expectedVersion:version});
     assert.equal(state.initiative.pending,false);
     assert.equal(state.initiative.revealed.length,size);
-    for(const {rank,seat} of state.initiative.revealed)assert.equal(state.order[rank-1],seat);
+    const drawn = state.initiative.revealed.slice().sort((a,b)=>a.rank-b.rank).map(card=>card.seat);
+    const leader = [...committed.sheets.values()].find(p=>p.job==='意见领袖'&&!p.shadow&&!humans.includes(p.seat));
+    assert.deepEqual(state.order,leader ? [leader.seat,...drawn.filter(n=>n!==leader.seat)] : drawn);
     for(const seat of humans){
       let p=await phone(seat);
       if(p.points)p=await sheet(seat,'bonus',{power:0,speed:0,load:p.points});
@@ -172,7 +174,9 @@ async function play(createRooms,size,seed,summary,rounds){
       [...candidates,...spawn].map(id=>pathTo(p.location,id,{basic:true})).find(path=>path?.length&&path.length<=p.maxSteps);
     assert.ok(route,'找不到可行的移动路线');
     if(!p.shadow){
-      if(p.job==='私家侦探'&&target&&!p.forced&&(p.used.track||0)<3)p=await skill({to:target});
+      // The simulated phone cannot know whether a tracking target is still
+      // at the revival site. Walk a legal path on the compulsory exit turn.
+      if(p.job==='私家侦探'&&target&&!p.revived&&!p.forced&&(p.used.track||0)<3)p=await skill({to:target});
       if(p.job==='催眠师'&&!p.hypnotized&&route.length<=5)p=await skill({to:seat,room:route.at(-1)});
       if(p.job==='预言家'&&others.length)p=await skill({targets:others});
       if(p.job==='化学家')p=await skill({room:'plus'});
@@ -234,14 +238,20 @@ async function play(createRooms,size,seed,summary,rounds){
       assert.equal(state.phase,'items');
       for(const [id,p] of before.sheets){
         const after=committed.sheets.get(id);
-        let loss=0;
-        for(const item of ['水','粮食']){
+        const owes=required.includes(p.seat);
+        const supplies=['水','粮食'];
+        const floorHP=p.boost?1:0;
+        const missing=supplies.filter(item=>!p.bag.includes(item)).length;
+        const afterPayment=Math.max(floorHP,p.hp-missing);
+        const keep=!humans.includes(p.seat) && before.round<before.rounds &&
+          afterPayment===Math.max(floorHP,p.hp-2);
+        for(const item of supplies){
           const amount=count(p.bag,item);
-          const pay=required.includes(p.seat);
-          assert.equal(count(after.bag,item),pay?Math.max(0,amount-1):amount);
-          if(pay&&!amount)loss++;
+          const pay=owes && amount>0 && !keep;
+          if(owes) assert.equal(p.plan.ration[item==='水'?'water':'food'],pay);
+          assert.equal(count(after.bag,item),amount-Number(pay));
         }
-        assert.equal(after.hp,Math.max(p.boost?1:0,p.hp-loss),'水粮扣血错误');
+        assert.equal(after.hp,owes?afterPayment:p.hp,'水粮扣血错误');
       }
       summary.rations++;
     }else{
@@ -285,7 +295,8 @@ async function play(createRooms,size,seed,summary,rounds){
       state=joined.state;
     }
     if(size>humans.length)await host('fillBots');
-    await host('start',{guided:true,openingBattle:true,initiative:true,interactive:true,itemStage:true,jobs:pool,rounds});
+    const botStyle=['mixed','balanced','cautious','aggressive'][(seed+size)%4];
+    await host('start',{guided:true,openingBattle:true,initiative:true,interactive:true,itemStage:true,jobs:pool,rounds,botStyle});
     assert.deepEqual(new Set([...committed.sheets.values()].map(p=>p.job)),new Set(pool));
     for(const name of pool)summary.jobs.add(name);
     for(const seat of humans){
@@ -297,7 +308,35 @@ async function play(createRooms,size,seed,summary,rounds){
       switch(state.phase){
         case 'talk':await talk();break;
         case 'turn':
-          if(state.finished.length===size)await next();
+          if(state.finished.length===size){
+            // Each bot must reason from its own seat. Even a mixed group
+            // needn't agree, but a safe alternative beats poisoning oneself.
+            const votes=[];
+            const free=Object.keys(byFloor).filter(f=>!committed.hazards.includes(f));
+            for(const bot of committed.examples) {
+              const p=committed.sheets.get(bot.id);
+              if (!p || p.shadow || !free.length) continue;
+              const level=p.plan.vote;
+              assert.ok(free.includes(level),'人机不能把票投给已中毒的楼层');
+              const safe=free.filter(f=>f!==floor(p.location) && !(p.location==='B501' && f==='B4'));
+              if (safe.length) assert.ok(safe.includes(level),'存在安全选项时不投自己所在层');
+              votes.push(level);
+            }
+            if (votes.length>=5 && free.length>=4) {
+              summary.ballots+=votes.length;
+              summary.ballotRounds++;
+              summary.votedFloors+=new Set(votes).size;
+            }
+            // A bot donor must still wait for the human recipient's choice.
+            for(const seat of humans){
+              const p=await phone(seat);
+              if(p.gift&&!p.gift.stat){
+                const stat=['power','load','speed'].find(key=>p[key]>(key==='speed'?1:0));
+                await sheet(seat,'donate',{stat});
+              }
+            }
+            await next();
+          }
           else{
             const seat=state.current;
             await turn(seat);
@@ -321,7 +360,7 @@ async function play(createRooms,size,seed,summary,rounds){
       }
     }
     assert.equal(state.checks.ranks.length,size);
-    assert.deepEqual(state.checks.ranks.map(x=>x.seat).sort(),range(size));
+    assert.deepEqual(state.checks.ranks.map(x=>x.seat).sort((a,b)=>a-b),range(size));
     for(const row of state.checks.ranks){
       assert.equal(row.hp,state.players.find(p=>p.seat===row.seat).score);
       assert.equal(row.score,10-row.rank);
@@ -333,7 +372,7 @@ async function play(createRooms,size,seed,summary,rounds){
   }finally{rooms.close()}
 }
 
-test('固定种子全流程模拟，覆盖 14 个职业、1 到 9 人、开局战斗、顺位、人机与交互结算',async t=>{
+test('固定种子全流程模拟，覆盖 14 个职业、1 到 10 人、开局战斗、顺位、人机与交互结算',async t=>{
   const seed=Number(process.env.SIM_SEED??73);
   const sets=Number(process.env.SIM_SETS??1);
   assert.ok(Number.isSafeInteger(seed)&&seed>=0&&Number.isSafeInteger(sets)&&sets>0);
@@ -347,17 +386,17 @@ test('固定种子全流程模拟，覆盖 14 个职业、1 到 9 人、开局�
     return min+Math.floor(random/2**32*(max-min));
   };
   const {createRooms}=require('../server/rooms.cjs');
-  const summary={jobs:new Set(),actions:0,botTurns:0,draws:0,rations:0,items:0,pills:0,boosts:0,rolls:0,rounds:0,full:0};
+  const summary={jobs:new Set(),actions:0,botTurns:0,ballotRounds:0,ballots:0,votedFloors:0,draws:0,rations:0,items:0,pills:0,boosts:0,rolls:0,rounds:0,full:0};
   for(let pass=seed;pass<seed+sets;pass++){
-    for(const size of range(9)){
+    for(const size of range(10)){
       random=(Math.imul(pass,1031)+size)>>>0;
       // Normal CI mixes short and full games. Explicit sweeps always use
       // the six-round setting, including automatic early endings.
-      const rounds=process.env.SIM_SETS||[1,2,5,9].includes(size)?6:3;
+      const rounds=process.env.SIM_SETS||[1,2,5,9,10].includes(size)?6:3;
       await play(createRooms,size,pass,summary,rounds);
     }
   }
   assert.equal(summary.jobs.size,14);
   for(const n of [summary.botTurns,summary.draws,summary.rations,summary.items,summary.rolls,summary.full])assert.ok(n>0);
-  t.diagnostic(JSON.stringify({games:9*sets,...summary,jobs:summary.jobs.size}));
+  t.diagnostic(JSON.stringify({games:10*sets,...summary,jobs:summary.jobs.size}));
 });

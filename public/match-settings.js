@@ -1,15 +1,33 @@
+import {bindChoices} from './choice-menu.js';
+import {passwordField} from './access.js';
 import {btn,esc,icon,num,time} from './shared.js';
 import {skills} from './skill-card.js';
+import {MAX_SEATS,DEMO_SEATS,recommendedJobs,extraJob,isProgram,jobsFor} from './seats.js';
+export {recommendedJobs,jobsFor};
 
-// Use the nine show slots in reveal order. Game state always uses handbook names.
-export const programNames=Object.freeze({饮品师:'调酒师',雇佣兵:'武器专家',富豪:'霸道总裁',暗影使者:'暗影猎人'});
-export const recommendedJobs=Object.freeze(['驯兽师','饮品师','化学家','雇佣兵','富豪','慈善家','入殓师','私家侦探','暗影使者']);
-export const defaults={guided:true,rounds:6,opening:600,talk:300,turn:60,review:90,jobs:recommendedJobs,showJobs:true,showJobSeats:true};
+export const defaults={guided:true,rounds:6,opening:600,talk:300,turn:60,review:90,jobs:recommendedJobs,showJobs:true,showJobSeats:true,botStyle:'mixed',botOffers:true};
 
 // Older host tabs saved partial settings. Missing visibility fields must not
 // upgrade an existing hidden or list-only deal to a seat-by-seat reveal.
 export function restorePrefs(saved){
   return saved?{...defaults,jobs:[],showJobs:false,showJobSeats:false,...saved}:defaults;
+}
+const botStyles=[
+  ['mixed','混合','每三个人机各用一种风格，整局不变。'],
+  ['cautious','稳健','优先找补给，少走危险路线。'],
+  ['balanced','均衡','根据血量和装备权衡风险。'],
+  ['aggressive','进取','优先拿武器，争夺热门房间。']
+];
+const currentStyle=p=>botStyles.find(([id])=>id===p.botStyle)??botStyles[0];
+function botSettings(p){
+  const current=currentStyle(p);
+  return '<section class="match-bots" aria-labelledby="bot-heading"'+(p.guided?'':' hidden')+'>'+
+    '<div class="bot-heading"><h3 id="bot-heading">人机风格</h3>'+
+    '<label>主动交易<input type="checkbox" role="switch" name="botOffers"'+(p.botOffers===false?'':' checked')+'></label></div>'+
+    '<div class="bot-options" role="radiogroup" aria-labelledby="bot-heading" aria-describedby="bot-hint">'+
+    botStyles.map(([key,title])=>'<label><input type="radio" name="botStyle" value="'+key+'"'+
+      (key===current[0]?' checked':'')+'><span>'+title+'</span></label>').join('')+
+    '</div><small id="bot-hint" aria-live="polite">'+current[2]+'</small></section>';
 }
 const visibility=[
   ['hidden','不公开','每人只看到自己的职业。'],
@@ -24,10 +42,9 @@ export const visibilityTitle=p=>({hidden:'职业保密',list:'仅公开职业名
 const timers={opening:'开局准备',talk:'每轮讨论',turn:'每人行动',review:'抽卡与结算'};
 const presets=[15,30,45,60,90,120,180,240,300,360,480,600,900,1200,1800];
 const jobs=[...recommendedJobs,...Object.keys(skills).filter(job=>!recommendedJobs.includes(job))];
-const isProgram=pool=>pool?.length===recommendedJobs.length&&recommendedJobs.every(job=>pool.includes(job));
-export function poolTitle(p){
+export function poolTitle(p,seated){
   if(!p.guided)return p.jobs?.length?'自定职业':'玩家自填';
-  if(isProgram(p.jobs))return '节目阵容';
+  if(isProgram(p.jobs))return seated===MAX_SEATS?'推荐配置 + '+extraJob:'推荐配置';
   return p.jobs?.length&&p.jobs.length<jobs.length?'自选 '+p.jobs.length+' 职业':'全部 '+jobs.length+' 职业';
 }
 
@@ -43,13 +60,15 @@ function duration(key,seconds){
 }
 
 export function settings(p,s){
-  const cap=s.capacity||9, min=s.players.length;
-  const pool=!p.guided?recommendedJobs:p.jobs.length&&p.jobs.every(job=>jobs.includes(job))?p.jobs:jobs;
+  const cap=s.capacity||MAX_SEATS, min=s.players.length;
+  const preset=!p.guided||isProgram(p.jobs);
+  const pool=preset?jobsFor(defaults,min):p.jobs.length&&p.jobs.every(job=>jobs.includes(job))?p.jobs:jobs;
   const counts=(max,current,unit,min=1)=>Array.from({length:max},(_,i)=>option(i+1,(i+1)+' '+unit,current,i+1<min)).join('');
-  return '<form id="settings" data-seated="'+min+'"><div class="match-layout"><div class="match-general"><div class="match-basics">'+
+  return '<form id="settings" data-seated="'+min+'" data-preset="'+preset+'"><div class="match-layout"><div class="match-general"><div class="match-basics">'+
     '<label>主持模式<select name="guided">'+option('1','职业版 · 自动结算',p.guided?'1':'0')+option('0','手动计时与公示',p.guided?'1':'0')+'</select></label>'+
-    '<label>人数上限<select name="capacity">'+counts(9,cap,'人',min)+'</select></label>'+
+    '<label>人数上限<select name="capacity">'+counts(MAX_SEATS,cap,'人',min)+'</select></label>'+
     '<label>总轮数<select name="rounds">'+counts(12,p.rounds,'轮')+'</select></label></div>'+
+    passwordField('settings',s.passwordRequired)+
     '<div class="match-times">'+Object.keys(timers).map(k=>duration(k,p[k])).join('')+'</div>'+
     '<fieldset class="match-visibility" aria-describedby="visibility-hint"><legend>职业公开范围</legend><div>'+
     visibility.map(([key,name])=>'<label><input type="radio" name="visibility" value="'+key+'"'+
@@ -57,10 +76,10 @@ export function settings(p,s){
     '</div><small id="visibility-hint" aria-live="polite"></small></fieldset></div>'+
     '<section class="match-pool" aria-labelledby="pool-heading"><h3 id="pool-heading">候选职业 <span data-pool-count></span></h3>'+
     '<div data-guided-pool><div class="pool-actions">'+
-    '<button type="button" data-pool-recommended>节目阵容</button><button type="button" data-pool-all>全选</button></div><div class="pool-options">'+
-    jobs.map(job=>'<label'+(programNames[job]?' title="节目称呼 · '+programNames[job]+'"':'')+'><input type="checkbox" name="candidate" value="'+esc(job)+'"'+
+    '<button type="button" data-pool-recommended>推荐配置</button><button type="button" data-pool-all>全选</button></div><div class="pool-options">'+
+    jobs.map(job=>'<label><input type="checkbox" name="candidate" value="'+esc(job)+'"'+
       (pool.includes(job)?' checked':'')+'><span>'+icon('check')+esc(job)+'</span></label>').join('')+'</div></div>'+
-    '<label data-manual-pool>每行一个职业，留空由玩家自填<textarea name="jobs" rows="6" maxlength="1600">'+esc(p.guided?'':p.jobs.join('\n'))+'</textarea></label></section></div>'+
+    '<label data-manual-pool>每行一个职业，留空由玩家自填<textarea name="jobs" rows="6" maxlength="1600">'+esc(p.guided?'':p.jobs.join('\n'))+'</textarea></label>'+botSettings(p)+'</section></div>'+
     '<div class="match-save"><small data-pool-hint role="status"></small><button class="primary">保存设置</button></div></form>';
 }
 
@@ -69,13 +88,15 @@ function jobList(form){
   return [...new Set(form.elements.jobs.value.split(/[\n,，、]/).map(x=>x.trim()).filter(Boolean))];
 }
 export function bindSettings(form){
-  const el=form.elements;
+  const el=form.elements,refreshChoices=bindChoices(form);
   let visibilityBeforeManual;
   function update(){
     const guided=el.guided.value==='1', pool=jobList(form),count=pool.length;
-    const recommended=guided&&isProgram(pool);
+    const recommended=guided&&form.dataset.preset==='true';
     form.querySelector('[data-guided-pool]').hidden=!guided;
     form.querySelector('[data-manual-pool]').hidden=guided;
+    form.querySelector('.match-bots').hidden=!guided;
+    form.querySelector('#bot-hint').textContent=currentStyle({botStyle:el.botStyle.value})[2];
     form.querySelector('[data-timer=opening]').hidden=!guided;
     form.querySelector('[data-pool-count]').textContent=guided?'已选 '+count+' / '+jobs.length:count?count+' 种':'玩家自填';
     form.querySelector('[data-pool-recommended]').setAttribute('aria-pressed',String(recommended));
@@ -83,7 +104,8 @@ export function bindSettings(form){
     const canDeal=guided||count>0;
     const minimum=Math.max(1,Number(form.dataset.seated)),short=canDeal&&count<minimum;
     const hint=form.querySelector('[data-pool-hint]');
-    hint.textContent=short?'还需选 '+(minimum-count)+' 个职业':!canDeal?'玩家自行填写职业':'每人随机发 1 张，不重复';
+    hint.textContent=short?'还需选 '+(minimum-count)+' 个职业':!canDeal?'玩家自行填写职业':
+      recommended&&+el.capacity.value===MAX_SEATS?'10 人时自动加入'+extraJob:'每人随机发 1 张，不重复';
     hint.classList.toggle('pool-warning',short);
     form.querySelector('.match-save button').disabled=short;
     if(!canDeal){
@@ -101,21 +123,28 @@ export function bindSettings(form){
       input.disabled=el[key].value!=='custom'||key==='opening'&&!guided;
       input.parentElement.hidden=input.disabled;
     }
+    refreshChoices();
   }
-  function selectPool(pool){
+  function selectPool(preset){
+    form.dataset.preset=String(preset);
+    const pool=preset?jobsFor(defaults,+form.dataset.seated):jobs;
     for(const box of form.querySelectorAll('[name=candidate]'))box.checked=pool.includes(box.value);
     update();
   }
-  form.querySelector('[data-pool-all]').onclick=()=>selectPool(jobs);
-  form.querySelector('[data-pool-recommended]').onclick=()=>selectPool(recommendedJobs);
-  form.addEventListener('input',update);
+  form.querySelector('[data-pool-all]').onclick=()=>selectPool(false);
+  form.querySelector('[data-pool-recommended]').onclick=()=>selectPool(true);
+  form.addEventListener('input',e=>{
+    if(e.target.name==='candidate')form.dataset.preset=String(isProgram(jobList(form))&&+form.dataset.seated<=DEMO_SEATS);
+    update();
+  });
   form.addEventListener('change',update);
   update();
   return count=>{
     form.dataset.seated=count;
     for(const o of el.capacity.options)o.disabled=+o.value<count;
     if(+el.capacity.value<count)el.capacity.value=String(count);
-    update();
+    if(form.dataset.preset==='true')selectPool(true);
+    else update();
   };
 }
 export function readSettings(form,players){
@@ -126,32 +155,36 @@ export function readSettings(form,players){
     throw Error('请至少选择 '+minimum+' 个不同职业。');
   }
   const mode=el.visibility.value;
-  const prefs={guided,rounds:+el.rounds.value,showJobs:mode==='list'||mode==='seats',showJobSeats:mode==='seats',
-    jobs:guided&&pool.length===jobs.length?[]:pool};
+  const prefs={guided,botStyle:el.botStyle.value,botOffers:el.botOffers.checked,rounds:+el.rounds.value,showJobs:mode==='list'||mode==='seats',showJobSeats:mode==='seats',
+    jobs:guided&&form.dataset.preset==='true'?recommendedJobs:guided&&pool.length===jobs.length?[]:pool};
   for(const key of Object.keys(timers)){
     const n=+(el[key].value==='custom'?el[key+'Seconds'].value:el[key].value);
     prefs[key]=key==='opening'&&!guided&&(!Number.isInteger(n)||n<15||n>1800)?defaults.opening:n;
   }
-  return {capacity:+el.capacity.value,prefs};
+  const changed=el.removePassword?.checked?{password:''}:el.password?.value?{password:el.password.value}:{};
+  return {capacity:+el.capacity.value,prefs,...changed};
 }
-export function startOptions(prefs,demo){
-  const {rounds,guided,jobs,talk,turn,review,opening}=prefs;
+export function startOptions(prefs,demo,seated){
+  const {rounds,guided,talk,turn,review,opening}=prefs;
+  const jobs=jobsFor(prefs,demo?DEMO_SEATS:seated);
   const mode=visibilityMode(prefs);
   const interactive=guided&&!demo;
   return {rounds,guided,showJobs:mode!=='hidden',showJobSeats:mode==='seats',durations:{talk,turn,review,...(guided?{opening}:{})},
-    interactive,openingBattle:interactive,itemStage:interactive,initiative:interactive,...(!demo||guided&&jobs.length>=9?{jobs}:{})};
+    ...(interactive?{botStyle:currentStyle(prefs)[0],botOffers:prefs.botOffers!==false}:{}),
+    interactive,openingBattle:interactive,itemStage:interactive,initiative:interactive,...(!demo||guided&&jobs.length>=DEMO_SEATS?{jobs}:{})};
 }
 
 export function startSummary(p,players,demo){
-  const n=demo?9:players.length,bots=players.filter(x=>x.bot).length;
-  const mode=demo?'演示':p.guided?(n===9&&p.rounds===6?'职业版':'练习局'):'手动模式';
+  const n=demo?DEMO_SEATS:players.length,bots=players.filter(x=>x.bot).length;
+  const mode=demo?'演示':!p.guided?'手动模式':p.rounds!==6||n<DEMO_SEATS?'练习局':n===MAX_SEATS?'10 人扩展局':'职业版';
   const missing=players.filter(x=>!x.ready).map(x=>num(x.seat));
   const row=(key,value)=>'<div><dt>'+key+'</dt><dd>'+value+'</dd></div>';
   // A nine-seat demo cannot deal from a smaller pool.
-  const fallback=demo&&p.guided&&p.jobs.length&&p.jobs.length<9;
+  const fallback=demo&&p.guided&&p.jobs.length&&p.jobs.length<DEMO_SEATS;
   const pool=fallback?{...p,jobs:[]}:p;
   return '<dl class="start-summary">'+row(mode+' · '+p.rounds+' 轮',bots?n-bots+' 名玩家 + '+bots+' 个人机':n+' 人')+
-    (p.guided||!demo&&p.jobs.length?row(poolTitle(pool),visibilityTitle(p)):'')+
+    (p.guided||!demo&&p.jobs.length?row(poolTitle(pool,n),visibilityTitle(p)):'')+
+    (bots?row('人机风格',currentStyle(p)[1]+' · '+(p.botOffers===false?'仅回应交易':'可主动交易')):'')+
     row('计时',(p.guided&&!demo?'开局 '+time(p.opening)+' · ':'')+'讨论 '+time(p.talk))+'</dl>'+
     (missing.length?'<p class="start-warning">'+missing.join('、')+' 号未准备。开局后不能再加入新玩家。</p>':
       fallback?'<p>候选职业不足 9 个，演示从全部职业中抽取。</p>':'')+

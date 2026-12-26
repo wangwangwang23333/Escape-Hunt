@@ -5,7 +5,7 @@ import {demoBoard,phoneFirst,hostPrompts} from './tutorial-board.js';
 import {demoPhone,initPhone,practiceAction,nextAction,commitPhone} from './tutorial-phone.js';
 import {readManual,chapters} from './handbook.js';
 import {atlas} from './atlas.js';
-import {indexRooms} from './room-info.js';
+import {indexRooms,showItemRule} from './room-info.js';
 import {byFloor} from './routes.mjs';
 
 // The host never opens a real room here. Rules, examples and phone tasks
@@ -310,21 +310,25 @@ function refresh(which){
 // A self-contained teaching example. The final screen uses the very same
 // controls for its own committed rounds, never this sample.
 function practiceJourney(){
-  const example=(seat,route,hp,...actions)=>({seat,route,actions,hp,shadow:hp===0});
+  const build=(power,speed,load)=>({power,speed,load});
+  const first=build(3,4,3),second=build(2,5,3),third=build(2,4,4),fourth=build(3,3,4);
+  const example=(seat,route,hp,startGenes,endGenes,bag,...actions)=>({
+    seat,route,actions,hp,shadow:hp===0,startGenes,endGenes,inventory:bag.map(item=>({item,qty:1}))
+  });
   openJourney({phase:'ended',guided:true,round:2,
     players:['青空','可可','北辰','松子'].map((name,i)=>({seat:i+1,name})),
     journeys:[
       {round:1,gas:['B6'],turns:[
-        example(2,['B103','B102','101'],10,'抽取水','向 B6 投 1 票'),
-        example(3,['B303','B302','B301'],10,'抽取药片','向 B3 投 1 票'),
-        example(1,['103','B106','B107'],10,'抽取手枪、刀','向 B6 投 1 票'),
-        example(4,['B402','B401','B304'],10,'重新分配基因','向 B6 投 1 票')
+        example(2,['B103','B102','101'],10,second,second,['水'],'抽取水','向 B6 投 1 票'),
+        example(3,['B303','B302','B301'],10,third,third,['药片'],'抽取药片','向 B3 投 1 票'),
+        example(1,['103','B106','B107'],10,first,first,['手枪','刀'],'抽取手枪、刀','向 B6 投 1 票'),
+        example(4,['B402','B401','B304'],10,fourth,first,[],'重新分配基因','向 B6 投 1 票')
       ]},
       {round:2,gas:['B6','B3'],turns:[
-        example(1,['B107','B106','B105','B205','B204'],10,'餐厅免交水粮','向 B3 投 1 票'),
-        example(4,['B304','B303','B302'],6,'参与战斗','向 B3 投 1 票','未交水粮'),
-        example(3,['B301','B302'],5,'参与战斗','向 B1 投 1 票','未交水粮'),
-        example(2,['101','B102','B103','B104','102','201'],8,'经过激光室','三项基因各 +1','向 B3 投 1 票','上交水')
+        example(1,['B107','B106','B105','B205','B204'],10,first,first,['手枪','刀'],'餐厅免交水粮','向 B3 投 1 票'),
+        example(4,['B304','B303','B302'],6,first,first,[],'参与战斗','向 B3 投 1 票','未交水粮'),
+        example(3,['B301','B302'],5,third,third,['药片'],'参与战斗','向 B1 投 1 票','未交水粮'),
+        example(2,['101','B102','B103','B104','102','201'],8,second,build(3,6,4),[],'经过激光室','三项基因各 +1','向 B3 投 1 票','上交水')
       ]}
     ]});
 }
@@ -369,6 +373,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.example&&!page.step)return handleExample(b.dataset.example);
   if(b.dataset.tour)return navigate(b.dataset.tour,b);
   if(b.dataset.book){$('#find-rule').value='';return showRules(b.dataset.book)}
+  if(b.dataset.act==='itemRule')return showItemRule(b.dataset.id);
   if(b.dataset.act==='map')return navigate('map');
   if(b.dataset.act==='floor'&&byFloor[b.dataset.id])return map(b.dataset.id);
   if(!page.step)return;

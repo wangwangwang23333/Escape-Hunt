@@ -20,7 +20,7 @@ p{line-height:1.65;color:#c0cfe3;overflow-wrap:anywhere}
 img{display:block}
 .ico{width:1.24em;height:1.24em;flex:none}
 #root{position:relative;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;--w:min(93vw,1660px)}
-header,nav,.nav,.brand,.row,.text,.primary,.secondary,.actions,.identity,.online,.settings-line,.settings-line span,.ext,.person,.clockactions,.line-item,.roundbar,.tag,.row h2,.address,.dialog-head{display:flex;align-items:center;gap:9px}
+header,nav,.nav,.brand,.row,.text,.primary,.secondary,.actions,.identity,.online,.settings-line,.settings-line span,.person,.clockactions,.line-item,.roundbar,.tag,.row h2,.address,.dialog-head{display:flex;align-items:center;gap:9px}
 header{width:var(--w);min-height:clamp(70px,9svh,100px);margin:0 auto;justify-content:space-between;border-bottom:1px solid #7ba7df30}
 .brand{font-size:clamp(20px,1.58vw,27px);font-weight:850;letter-spacing:.05em;white-space:nowrap}
 .brand img{width:1.65em;height:auto;margin-right:2px;transform:skew(-7deg)}
@@ -28,7 +28,7 @@ header{width:var(--w);min-height:clamp(70px,9svh,100px);margin:0 auto;justify-co
 nav{gap:clamp(10px,1.2vw,24px);font-size:clamp(14px,1vw,19px)}
 .nav,.text,.square,.address{justify-content:center;min-height:42px;color:#dce8fc;gap:7px;font-weight:550}
 .square{display:grid;place-items:center;width:38px;flex:none}
-.nav.edged,.secondary,.ext{border:1px solid #445b7e;background:#1b2d49;border-radius:9px}
+.nav.edged,.secondary{border:1px solid #445b7e;background:#1b2d49;border-radius:9px}
 .nav.edged{padding:0 15px}
 .nav:is(:hover,:focus-visible),a:hover,.text:hover,.address:hover{color:#ffad82}
 .online{margin-right:10px;color:#afc2da;font-size:.93em}
@@ -36,7 +36,7 @@ nav{gap:clamp(10px,1.2vw,24px);font-size:clamp(14px,1vw,19px)}
 .offline #root:after{content:"连接中断，正在重试";position:fixed;bottom:0;width:100%;padding:10px;text-align:center;background:#9a4021;color:#fff;z-index:12}
 .primary,.secondary{justify-content:center;width:100%;border-radius:10px;min-height:48px;font-size:16px;font-weight:680;line-height:1.35;padding:11px 14px}
 .primary{background:linear-gradient(105deg,#ff7640,#ff975d);color:#231912;box-shadow:0 6px 18px #ff70221b,inset 0 1px #ffc384}
-.primary:enabled:hover,.secondary:enabled:hover,.ext:hover{filter:brightness(1.13)}
+.primary:enabled:hover,.secondary:enabled:hover{filter:brightness(1.13)}
 .secondary{color:#e0ecff}
 .jumbo{font-size:clamp(18px,1.45vw,26px);min-height:clamp(52px,6.9svh,77px)}
 .primary .ico:last-child:not(:first-child){margin-left:6px}
@@ -72,7 +72,7 @@ nav{gap:clamp(10px,1.2vw,24px);font-size:clamp(14px,1vw,19px)}
 .row h2 .ico{color:#99bce4;width:1.13em}
 .row h2 em{margin-left:6px;font-family:var(--num);font-variant-numeric:tabular-nums;color:#86a4c9}
 .pill,.tag{display:inline-flex;align-items:center;gap:7px;font-weight:550;font-size:14px;line-height:1.4;padding:6px 11px;border-radius:7px;background:#5ce8d211;color:#84e1d0;border:1px solid #4dd4c526}
-.slots{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:clamp(7px,.85vw,18px);margin:clamp(17px,2.4svh,30px) 0}
+.slots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(7px,.85vw,18px);margin:clamp(17px,2.4svh,30px) 0}
 .person{position:relative;flex-direction:column;min-width:0;font-size:14px;color:#b5c6dc;text-align:center;gap:7px}
 .person>span:last-of-type{max-width:100%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 .avatar{display:block;flex:none;width:44px;aspect-ratio:1;border:1px solid #8296b970;border-radius:9px;background-color:#334665;background-image:url('/faces.png');background-size:302% 302%;background-position:var(--x) var(--y)}
@@ -206,8 +206,6 @@ dialog .err{margin:0 16px 16px;padding:10px 15px;border-radius:7px;background:#7
 .tabs{display:flex;gap:5px}
 .tabs button{flex:1;color:var(--dim);min-height:44px;font-size:14px;background:#0d172a;border-radius:8px}
 .tabs button.on{color:white;background:#2a4b76}
-.ext{font-size:15px;gap:12px;padding:11px 14px;min-height:50px}
-.ext .ico:last-child{margin-left:auto;color:#85accc;width:16px}
 .guide-step{display:flex;gap:13px}
 .guide-step>b{color:var(--hot);font:700 21px var(--num)}
 .guide-step section{gap:5px}

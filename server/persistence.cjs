@@ -5,8 +5,10 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { serialize, deserialize } = require('node:v8');
+const { MAX_SEATS, DEMO_SEATS } = require('../public/seats.js');
 const { createHash, randomUUID } = require('node:crypto');
 
+const access = require('./access.cjs');
 const MAIN = 'rooms.sqlite', BACKUP = 'rooms.backup.sqlite';
 const APP = 0x46444b31;
 const SCHEMA = 1;
@@ -14,7 +16,7 @@ const SAVE_ERROR = '本次更改未能保存，请检查存档目录权限和磁
 const OPEN_ERROR = '存档无法打开或校验未通过。请检查目录权限及主备存档，原文件已保留。';
 const RUNNING = '这个存档目录正在使用，请先关闭另一个主持台。';
 const fields = [
-  'code', 'version', 'lastUsed', 'capacity', 'prefs', 'players', 'personal', 'keys', 'pins', 'retiredPins',
+  'code', 'version', 'lastUsed', 'capacity', 'prefs', 'access', 'players', 'personal', 'keys', 'pins', 'retiredPins',
   'phase', 'round', 'rounds', 'order', 'current', 'finished', 'deadline', 'remaining',
   'durations', 'flags', 'notice', 'history', 'examples', 'undo', 'redo',
   'guided', 'step', 'sheets', 'report', 'hazards', 'game'
@@ -83,6 +85,7 @@ function digest(bytes) {
 
 function validate(room, code) {
   requireValid(room && room.code === code && /^[1-9]\d{3}$/.test(code));
+  requireValid(access.valid(room.access));
   requireValid(Number.isSafeInteger(room.savedAt) && Number.isSafeInteger(room.version));
   requireValid(['lobby','talk','turn','playback','rations','items','dice','review','ended'].includes(room.phase));
   requireValid(Number.isInteger(room.round) && Number.isInteger(room.rounds) &&
@@ -107,12 +110,12 @@ function validate(room, code) {
   }
   requireValid(['deadline','remaining'].every(k => room[k] === null ||
     (Number.isSafeInteger(room[k]) && room[k] >= 0)));
-  requireValid(Number.isInteger(room.capacity) && room.capacity >= 1 && room.capacity <= 9);
+  requireValid(Number.isInteger(room.capacity) && room.capacity >= 1 && room.capacity <= MAX_SEATS);
   const demo = !room.players.size && room.phase !== 'lobby' && room.examples.every(p => !p.bot);
-  requireValid(room.players.size + room.examples.length <= (demo ? 9 : room.capacity));
+  requireValid(room.players.size + room.examples.length <= (demo ? DEMO_SEATS : room.capacity));
   const seats = new Set();
   for (const p of [...room.players.values(), ...room.examples]) {
-    requireValid(Number.isInteger(p.seat) && p.seat >= 1 && p.seat <= 9 && !seats.has(p.seat));
+    requireValid(Number.isInteger(p.seat) && p.seat >= 1 && p.seat <= MAX_SEATS && !seats.has(p.seat));
     seats.add(p.seat);
   }
   for (const [id,p] of room.players) requireValid(id === p.id && typeof p.name === 'string');

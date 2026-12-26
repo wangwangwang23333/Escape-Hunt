@@ -197,7 +197,7 @@ test('实际职业含人机与演示的随机发牌，手动模式只公开开�
   await api.run('fillBots');
   const automatic = await api.run('start', {guided:true, rounds:6, showJobs:true});
   const names = automatic.publicJobs;
-  assert.equal(new Set(names).size, 9);
+  assert.equal(new Set(names).size, 10);
   assert.deepEqual(names, [...names].sort());
   assert.ok(names.includes((await api.state(a.token)).sheet.job));
   assert.ok(automatic.players.every(p => !('job' in p)));
@@ -237,7 +237,7 @@ test('逐人公开只展示开局发牌，手动修改和私人笔记不外发�
   }
 });
 
-test('逐人公开覆盖九人演示和混合房，按玩家身份匹配实际发牌', async t => {
+test('逐人公开覆盖九人演示和十人混合房，按玩家身份匹配实际发牌', async t => {
   const api = await setup(t);
   const {defaults,startOptions}=require('../public/match-settings.js');
   const demo = await api.run('demo', startOptions(defaults,true));
@@ -247,8 +247,8 @@ test('逐人公开覆盖九人演示和混合房，按玩家身份匹配实际�
   const a = await api.joinSeat(7);
   await api.run('fillBots');
   const game = await api.run('start', startOptions(defaults,false));
-  assert.deepEqual(game.publicJobs,[...defaults.jobs].sort());
-  assert.equal(game.players.filter(p => p.bot).length, 8);
+  assert.deepEqual(game.publicJobs,[...defaults.jobs,'催眠师'].sort());
+  assert.equal(game.players.filter(p => p.bot).length, 9);
   assert.deepEqual(game.players.map(p => p.job).sort(), game.publicJobs);
   assert.equal(game.players.find(p => p.seat === 7).job, (await api.state(a.token)).sheet.job);
   assert.deepEqual((await api.state()).players, game.players);
@@ -675,8 +675,8 @@ test('混合房人机不能占用真人身份，不能领取回座码，未完�
   await api.run('start',settings,409);
   await api.run('remove',{id:bot.id});
   let s=await api.run('fillBots');
-  assert.equal(s.players.filter(p=>p.bot).length,8);
-  assert.deepEqual(s.players.map(p=>p.seat),[1,2,3,4,5,6,7,8,9]);
+  assert.equal(s.players.filter(p=>p.bot).length,9);
+  assert.deepEqual(s.players.map(p=>p.seat),[1,2,3,4,5,6,7,8,9,10]);
   await api.run('fillBots',{},409);
   api.restart();
   assert.deepEqual((await api.state()).players,s.players);

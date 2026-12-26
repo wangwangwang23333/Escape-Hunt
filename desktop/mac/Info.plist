@@ -13,5 +13,5 @@
   <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
   <key>LSMinimumSystemVersion</key><string>13.5</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSLocalNetworkUsageDescription</key><string>让同一 Wi-Fi 下的手机扫码加入房间，同步对局并连接公共大屏。</string>
+  <key>NSLocalNetworkUsageDescription</key><string>允许手机扫码加入房间，同步对局并连接公共大屏。</string>
 </dict></plist>

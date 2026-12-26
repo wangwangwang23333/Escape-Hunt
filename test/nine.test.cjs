@@ -22,9 +22,30 @@ const paths = {
 };
 const jobs = Object.keys(paths);
 const seats = jobs.map((_, i) => i + 1);
-const secret = new RegExp(jobs.join('|') + '|测试私笺|"(private|job|notes|sheet|sheets|location|power|load|bag|plan|log|game|stock|safe|blocked|recoveryCode)"');
+const secret = new RegExp(jobs.join('|') + '|测试私笺|"(private|job|notes|sheet|sheets|location|power|speed|load|bag|plan|log|game|stock|safe|blocked|recoveryCode|startGenes|endGenes|inventory)"');
 const position = ({round, phase, current}) => ({round, phase, current});
 const note = seat => '测试私笺-' + seat;
+
+function checkPublicFrame(view) {
+  const copy=structuredClone(view);
+  if(copy.guided && copy.phase==='ended') {
+    for(const row of copy.journeys) for(const turn of row.turns) {
+      for(const key of ['startGenes','endGenes']) {
+        assert.deepEqual(Object.keys(turn[key]).sort(),['load','power','speed']);
+        assert.ok(Object.values(turn[key]).every(n=>Number.isSafeInteger(n)&&n>=0));
+        delete turn[key];
+      }
+      assert.ok(Array.isArray(turn.inventory));
+      for(const stack of turn.inventory) {
+        assert.deepEqual(Object.keys(stack).sort(),['item','qty']);
+        assert.ok(Number.isSafeInteger(stack.qty)&&stack.qty>0);
+        assert.doesNotMatch(JSON.stringify(stack),secret);
+      }
+      delete turn.inventory;
+    }
+  } else assert.equal(copy.journeys,undefined);
+  assert.doesNotMatch(JSON.stringify(copy),secret);
+}
 
 // Run the same handlers as real HTTP and SSE clients without listening on a
 // port. Each subscriber retains only its latest frame, never the room itself.
@@ -44,7 +65,7 @@ async function table(t, early) {
         if (!frame.startsWith('data: ')) return;
         const view = JSON.parse(frame.slice(6));
         if (!Number.isInteger(who)) {
-          assert.doesNotMatch(frame,secret);
+          checkPublicFrame(view);
         } else if (view.guided) {
           assert.equal(view.sheet.seat,who);
           assert.equal(view.private.notes,note(who));

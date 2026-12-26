@@ -193,19 +193,38 @@ function setOrder(r,order){
   return false;
  });
 }
+const supplySwap=(item,want)=>item==='水'&&want==='粮食'||item==='粮食'&&want==='水';
+const tradeLabel=t=>t.want?t.item+'换'+t.want:t.item;
+
+// Only the sender reserves a card. Release that one offer in the preview;
+// a pending donation or the recipient's own outgoing offer remains locked.
+function swappedBag(r,s,item,want,release,remote=false){
+ const context=release?{...r,game:{...r.game,trades:r.game.trades.filter(x=>x!==release)}}:r;
+ const expired='对方的交易条件已变化，请重新发起。';
+ check(stock.give(context,s,item)>0,remote?expired:'没有可交换的'+item+'，请检查背包和预留。');
+ const copy={job:s.job,load:s.load,bag:[...s.bag],bundle:structuredClone(s.bundle||[])};
+ // Spending part of an airdrop can leave the remaining package at its
+ // original weight. The incoming single card always needs its own slot.
+ stock.remove(copy,item);
+ copy.bag.push(want);
+ check(!stock.over(copy),remote?expired:'交换后会超重，请先整理背包。');
+ return {bag:copy.bag,bundle:copy.bundle};
+}
 function changeTrade(r,s,d){
  const t=bySeat(r,d.to),a=r.game.trades;
  if(d.op==='offer'){
   check(t&&t!==s&&!t.shadow&&!s.shadow&&t.ready&&s.ready,'请选择已就绪的存活玩家');
+  if(d.want!==undefined)check(supplySwap(d.item,d.want),'只能用水换粮食或用粮食换水。',400);
   check(d.item==='顺位卡'||s.bag.includes(d.item),'未持有这张牌');
   const gift=r.game.makeup;
   if(gift?.from===s.seat&&gift.item===d.item)
    check(s.bag.filter(item=>item===d.item).length>1,'这张牌已用于补送，请先撤回补送');
   const replaced=a.find(x=>x.from===s.seat);
-  if(replaced&&replaced.to!==t.seat)reply(bySeat(r,replaced.to),s.seat+' 号已撤回'+replaced.item+'交易。');
+  if(d.want!==undefined)swappedBag(r,s,d.item,d.want,replaced);
+  if(replaced&&replaced.to!==t.seat)reply(bySeat(r,replaced.to),s.seat+' 号已撤回'+tradeLabel(replaced)+'交易。');
   delete s.plan.tradeReply;
   r.game.trades=a.filter(x=>x.from!==s.seat);
-  r.game.trades.push({id:randomUUID(),from:s.seat,to:t.seat,item:d.item});
+  r.game.trades.push({id:randomUUID(),from:s.seat,to:t.seat,item:d.item,...(d.want!==undefined?{want:d.want}:{})});
   return;
  }
  const tr=a.find(x=>x.from===d.from&&(x.from===s.seat||x.to===s.seat));
@@ -213,6 +232,23 @@ function changeTrade(r,s,d){
  const owner=bySeat(r,tr.from),receiver=bySeat(r,tr.to);
  if(d.op==='accept'){
   check(s.seat===tr.to,'只能由对方接受');
+  if(tr.want!==undefined||d.want!==undefined){
+   // Legacy clients that only know "accept gift" must never pay a card.
+   check(tr.id&&d.tradeId===tr.id&&supplySwap(tr.item,tr.want)&&d.want===tr.want,'交换条件已变化，请重新确认。');
+   check(owner&&receiver&&owner!==receiver&&owner.ready&&receiver.ready&&!owner.shadow&&!receiver.shadow,'请求已过期');
+   const outgoing=swappedBag(r,owner,tr.item,tr.want,tr,true);
+   const incoming=swappedBag(r,receiver,tr.want,tr.item);
+   // Neither hand nor the reservation changes until both previews pass.
+   Object.assign(owner,outgoing);
+   Object.assign(receiver,incoming);
+   r.game.trades=a.filter(x=>x!==tr);
+   for(const [p,peer,given,received] of [[owner,receiver,tr.item,tr.want],[receiver,owner,tr.want,tr.item]]){
+    journey.note(r,p,'send',peer.seat,given);
+    journey.note(r,p,'receive',peer.seat,received);
+    reply(p,'与 '+peer.seat+' 号交换成功，交出'+given+'，获得'+received+'。');
+   }
+   return;
+  }
   if(tr.item!=='顺位卡')check(owner.bag.includes(tr.item),'对方已没有这张牌');
  }
  r.game.trades=a.filter(x=>x!==tr);
@@ -225,13 +261,13 @@ function changeTrade(r,s,d){
   reply(owner,s.seat+' 号接受了'+tr.item+'交易'+rank(owner)+'。');
   reply(receiver,'已接受 '+owner.seat+' 号的'+tr.item+'交易'+rank(receiver)+'。');
  }else if(s===owner){
-  reply(owner,'已撤回给 '+tr.to+' 号的'+tr.item+'交易。');
-  reply(receiver,tr.from+' 号已撤回'+tr.item+'交易。');
+  reply(owner,'已撤回给 '+tr.to+' 号的'+tradeLabel(tr)+'交易。');
+  reply(receiver,tr.from+' 号已撤回'+tradeLabel(tr)+'交易。');
  }else{
   const bot=r.examples.some(p=>p.bot&&p.seat===tr.to);
   const why=bot&&tr.item==='顺位卡'?'，人机只换更靠前的顺位':'';
-  reply(owner,tr.to+' 号拒绝了'+tr.item+'交易'+why+'。');
-  reply(receiver,'已拒绝 '+tr.from+' 号的'+tr.item+'交易。');
+  reply(owner,tr.to+' 号拒绝了'+tradeLabel(tr)+'交易'+why+'。');
+  reply(receiver,'已拒绝 '+tr.from+' 号的'+tradeLabel(tr)+'交易。');
  }
 }
 function skill(r,s,d){
@@ -251,6 +287,7 @@ function skill(r,s,d){
   if(t.revived&&d.room===t.location){
    skillResult(s,'hypnosis','复活当轮不能留在原房间，催眠失败');
   }else if(distance(t.location,d.room)<=5){
+   p.hypnosisTarget={to:t.seat,room:d.room};
    t.hypnotized=true;s.targeted.push(t.seat);t.forced=d.room;t.plan.hypno=true;
    if(t!==s)log(t,'被催眠，本轮终点为 '+d.room);
    skillResult(s,'hypnosis',seatNo(t.seat)+' 号催眠成功，终点 '+d.room);
@@ -265,7 +302,7 @@ function skill(r,s,d){
   spend('track',3);s.targeted.push(t.seat);move(r,s,[t.location],t.seat);
   journey.note(r,s,'track',t.seat);
  }else if(k==='预言家'){
-  check(Array.isArray(d.targets)&&d.targets.length&&d.targets.length<=8&&d.targets.every(n=>n!==s.seat&&bySeat(r,n)?.shadow===false),'请选择其他存活玩家');
+  check(Array.isArray(d.targets)&&d.targets.length&&d.targets.length<r.sheets.size&&d.targets.every(n=>n!==s.seat&&bySeat(r,n)?.shadow===false),'请选择其他存活玩家');
   spend('predict',6);p.forecast=[...new Set(d.targets)];
   skillResult(s,'predict','已预告 '+p.forecast.map(seatNo).join('、')+' 号');
   journey.note(r,s,'predict',p.forecast);
@@ -372,7 +409,7 @@ function modify(r,id,d){
   check(false,'请等出生战斗结束后再交易或调整顺位');
  if(d.op==='order'){
   check(talk&&leader(s)&&!s.shadow&&Array.isArray(d.order)&&d.order.length===r.order.length&&r.order.every(n=>d.order.includes(n)),'当前不能调整顺位');
-  setOrder(r,d.order);return;
+  setOrder(r,d.order);p.orderSet=true;return;
  }
  if(talk&&['offer','accept','reject'].includes(d.op))return changeTrade(r,s,d);
  if(d.op==='donate'){
@@ -423,7 +460,7 @@ function modify(r,id,d){
  return stock.action(r,s,d)
 }
 function prepare(r){
- for(const t of r.game.trades)for(const n of [t.from,t.to])reply(bySeat(r,n),'讨论结束，未确认的'+t.item+'交易已失效。');
+ for(const t of r.game.trades)for(const n of [t.from,t.to])reply(bySeat(r,n),'讨论结束，未确认的'+tradeLabel(t)+'交易已失效。');
  r.game.trades=[];for(const s of players(r)){if(!s.ready){s.ready=true;s.location=spawn[0];if(s.job==='驯兽师'){s.power++;s.load++}}}}
 function validateDone(r,id){
  const s=r.sheets.get(id);

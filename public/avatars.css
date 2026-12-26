@@ -1,5 +1,5 @@
 /* Keep the portrait's box unchanged, including compact turn and ranking rows. */
-.avatar:is([data-face^="toon-"],[data-face^="meme-"]){background-image:none}
+.avatar:is([data-face^="toon-"],[data-face^="meme-"],:has(>.seat-ten)){background-image:none}
 .avatar[data-face]>svg:not(.sh-ghost){
   display:block;width:100%;height:100%;border-radius:inherit;pointer-events:none
 }
@@ -29,6 +29,7 @@
   display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
   gap:clamp(7px,2.3vw,14px);padding-inline:1px
 }
+.face-grid:has(>.face-option:nth-child(10):last-child){grid-template-columns:repeat(5,minmax(0,1fr))}
 .face-option{padding:3px;border-radius:20%;position:relative;aspect-ratio:1;min-width:0}
 .face-option .avatar{width:100%;border:none;border-radius:19%;box-shadow:0 4px 8px #02091666}
 .face-option[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--cyan)}

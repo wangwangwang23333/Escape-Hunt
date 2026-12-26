@@ -1,5 +1,5 @@
 import {avatar} from './avatars.js';
-import {recommendedJobs,programNames} from './match-settings.js';
+import {recommendedJobs} from './seats.js';
 import {thumbnail} from './cards.js';
 
 const btn=(key,body,on=false,lock=false,label='')=>'<button type="button" data-example="'+key+
@@ -60,7 +60,7 @@ function chooseCard(c,tips){
     const html='<div class="'+(turn?'how-trio':'how-jobs')+'">'+c.cards.map(([title,copy],i)=>{
       const header=turn?'<strong class="how-num">0'+(i+1)+'</strong>':'';
       const body=turn?'<p>'+copy+'</p>':'<span>'+copy+'</span>';
-      const note=turn?'':programNames[title]?'节目名 · '+programNames[title]:recommendedJobs.includes(title)?'':'可选职业';
+      const note=turn||recommendedJobs.includes(title)?'':'可选职业';
       const meta=note?'<small>'+note+'</small>':'';
       return btn('pick-'+i,header+'<b>'+title+meta+'</b>'+body,s.chosen===i);
     }).join('')+'</div>';

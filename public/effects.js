@@ -1,3 +1,4 @@
+import {MAX_SEATS} from './seats.js';
 import {byFloor,ids,name,spawn} from './routes.mjs';
 
 // The report is the sole input. Validate every destination before rendering
@@ -9,7 +10,7 @@ function targets(index,text){
   if(!text.startsWith(prefix))return [];
   const list=text.slice(prefix.length).split('、');
   const known=index===3?rooms:floors;
-  return list.length<=9&&list.every(id=>known.has(id))?list:[];
+  return list.length<=(index===3?MAX_SEATS:floors.size)&&list.every(id=>known.has(id))?list:[];
 }
 
 // A roof, parapet and two lit faces of a cutaway building. The orange

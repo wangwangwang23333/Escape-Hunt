@@ -1,11 +1,11 @@
-import {esc} from './shared.js';
+import {btn,esc,icon} from './shared.js';
+import {itemEntries,itemLabel} from './handbook.js';
 import {ids,spawn,name} from './routes.mjs';
 import {thumbnail} from './cards.js';
 
 // Only index the reference tables. No seat, live stock, or closed rooms enter this module.
 const rooms=new Map();
-let air=[];
-const itemLabel=word=>({酒:'果汁',粮:'粮食'})[word]||word;
+let air=[],entries=new Map();
 function parseItems(line){
   return line.split(/、|\s*\+\s*/).flatMap(part=>{
     const m=part.match(/^(\d+)\s+(.+)$/);
@@ -13,7 +13,7 @@ function parseItems(line){
   });
 }
 export function indexRooms(manual){
-  rooms.clear();air=[];
+  rooms.clear();air=[];entries=itemEntries(manual);
   for(const sec of manual.flatMap(ch=>ch.sections)){
     if(!['14.1','14.2'].includes(sec.key))continue;
     for(const block of sec.body)for(const row of block.rows||[]){
@@ -33,7 +33,23 @@ export function hasSupply(id,term){
   return rooms.get(id).items.some(match)||(id==='202'&&air.some(pack=>pack.items.some(match)));
 }
 function chip([item,qty]){
-  return '<span class="rf-chip">'+thumbnail(item)+'<span>'+esc(item)+'</span><b>×'+qty+'</b></span>';
+  const label=esc(item),content=thumbnail(item)+'<span>'+label+'</span><b>×'+qty+'</b>';
+  if(!entries.has(item))return '<span class="rf-chip">'+content+'</span>';
+  return btn('itemRule',content+icon('next'),'rf-chip','',
+    'data-id="'+label+'" aria-haspopup="dialog" aria-label="查看'+label+'说明，数量 '+qty+'"');
+}
+// Keep the underlying dialog intact, including map zoom, pending moves and search history.
+export function showItemRule(item){
+  const content=entries.get(item);
+  if(!content)return;
+  const panel=document.getElementById('item-rule');
+  panel.innerHTML='<div class="dialog-head"><h2 id="item-title">说明书 · 15.1 道具表</h2>'+
+    '<button type="button" class="square" aria-label="关闭" autofocus>'+icon('close')+'</button></div>'+
+    '<div class="dialog-body">'+content+'</div>';
+  panel.querySelector('button').onclick=()=>panel.close();
+  panel.onclick=e=>{if(e.target===panel)panel.close()};
+  panel.showModal();
+  panel.scrollTop=0;
 }
 function airdrops(){
   return '<details class="rf-air"><summary>查看每轮空投清单</summary>'+air.map(a=>

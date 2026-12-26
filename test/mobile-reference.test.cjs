@@ -122,3 +122,29 @@ test('暗影图标使用正式名单，临时为零血与复活后都不显示',
   s.phase='talk';s.checks.shadows=[];
   assert.equal(isShadow(s,1),false);
 });
+
+test('全楼物资和空投标签精确打开 §15.1 对应道具，在选路中不会提交表单',()=>{
+  const {readManual,itemEntries}=require('../public/handbook.js');
+  const raw=readManual(manual),entries=itemEntries(raw);
+  const rows=raw.flatMap(c=>c.sections).find(s=>s.key==='15.1').body[0].rows;
+  const seen=new Set();
+  for(const id of ids){
+    const html=roomFacts(id,true);
+    const buttons=[...html.matchAll(/<button type="button" data-act="itemRule" class="rf-chip" data-id="([^"]+)"[^>]*>(.*?)<\/button>/g)];
+    assert.equal(buttons.length,(html.match(/class="rf-chip"/g)||[]).length,id);
+    if(id==='202')assert.equal(buttons.length,7);
+    for(const [,name,body] of buttons){
+      seen.add(name);
+      assert.ok(body.includes('<span>'+name+'</span><b>×'));
+      const entry=entries.get(name);
+      const source=rows.find(([item])=>item===(name==='果汁'?'酒':name));
+      assert.ok(source&&entry,name);
+      assert.equal((entry.split('</table>')[0].match(/scope="row"/g)||[]).length,1,name);
+      for(const cell of source.slice(1))assert.ok(entry.includes('>'+cell+'</td>'),name);
+    }
+  }
+  assert.equal(seen.size,15);
+  assert.match(entries.get('果汁'),/果汁（酒）.*15\.2 果汁点数.*丢弃所有道具卡.*生命值/);
+  assert.doesNotMatch(entries.get('水'),/霰弹枪|<th scope="row">粮食/);
+  assert.equal(itemEntries([]).size,0);
+});

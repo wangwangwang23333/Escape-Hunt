@@ -1,6 +1,53 @@
+import {skillOptions} from './play.js';
 import {btn,esc,done} from './shared.js';
 import {name} from './routes.mjs';
 
+// Only the player's own screen can offer a skill. Reuse the form's exact
+// eligibility so hidden rooms, other inventories and hidden roles stay hidden.
+export function opportunity(s,step,selection){
+  const x=s.sheet;
+  if(!s.guided||!s.me||s.me==='host'||s.me==='screen'||!x||x.shadow)return;
+  const p=x.plan,j=x.job;
+  const prompt=(label,tip,act='skill')=>({label,tip,act});
+  if(step==='items'){
+    if(s.phase==='items'&&j==='饮品师'&&!selection?.juice&&!selection?.choices?.length&&
+        skillOptions(s).action==='stageDrinks')
+      return prompt('安排果汁','还有果汁未安排，确认留在背包里吗？','stageDrinks');
+    return;
+  }
+  if(s.phase!=='turn'||s.current!==x.seat||done(s)||x.over||x.loot?.choose?.length||x.loot?.gold)return;
+  if(step==='move'){
+    if(p.moved)return;
+    if(j==='私家侦探'&&skillOptions(s).action)return prompt('改用跟踪','确认移动后，本轮不能再跟踪。');
+    if(j==='催眠师'){
+      const {people}=skillOptions(s);
+      if(people?.length===1&&people[0]===x.seat)return prompt('催眠自己','只剩自己可选，移动后本轮无法催眠。');
+    }
+    return;
+  }
+  if(!p.moved)return;
+  const {action}=skillOptions(s);
+  if(!action)return;
+  switch(j){
+    case '慈善家':return prompt('去赠送','可送 1 张道具，也可等全员行动后、结算前再送。');
+    case '化学家':return prompt('调节毒气','本轮还没调节毒气。');
+    case '催眠师':return prompt('去催眠','仍有玩家可以催眠。');
+    case '预言家':return prompt('死亡预告','本轮还没提交死亡预告。');
+    case '驯兽师':return prompt('派猎犬','本轮还没派出猎犬。');
+    case '黑客':
+      if(p.block||p.remote)return;
+      return prompt(x.used?.block?'远程执行':x.used?.remote?'关闭房间':'使用技能',
+        x.used?.block?'还可以远程执行。':x.used?.remote?'还可以关闭房间。':'还可以封房或远程执行。');
+    case '饮品师':
+      if(!p.juice?.length&&(step==='bar'||!s.checks.itemStage))
+        return prompt('安排果汁','还没安排果汁。','juice');
+  }
+}
+export function skillCheck(s,choice,skip,label){
+  return '<div class="turn-skill-check"><b>'+esc(s.sheet.job)+'</b><span>'+esc(choice.tip)+'</span></div>'+
+    btn(choice.act,choice.label,'primary','skill')+
+    '<div class="actions">'+btn('close','返回','secondary')+btn(skip,label,'secondary')+'</div>';
+}
 // One required action at a time. Loot, abilities and room effects stay optional.
 export function actionBar(s){
   const x=s.sheet;
@@ -15,17 +62,24 @@ export function actionBar(s){
     if(!x.shadow&&!c.openingPending&&x.makeup?.stage==='receive'&&!x.makeup.stat)
       return bar(key('makeupStat','收到补送 · 选择转移基因','people'));
   }
+  // The host ends discussion. The leader needs a private prompt before that.
+  if(s.phase==='talk'&&x.job==='意见领袖'&&!p.orderSet&&skillOptions(s).action==='order')
+    return bar(key('order','决定本轮顺位','skill'));
   if(s.phase!=='turn')return '';
+  if(x.job==='慈善家'&&done(s)&&skillOptions(s).action)
+    return bar(key('skill','结算前赠送道具','skill'));
   if(x.gift&&!x.gift.stat&&(s.current!==x.seat||done(s)))return bar(key('donate','收到赠礼 · 选择转移基因','people'));
   if(s.current!==x.seat||done(s))return '';
   if(l?.choose?.length||l?.gold)return bar(key('bag',l.gold?'金条兑换 · 选 1 张':'选留道具 · 最多 2 张','list'));
   if(x.over)return bar(key('bag','整理背包 · 超重 '+(x.weight-x.load)+' 点','list'));
   if(!p.moved){
-    const spy=x.job==='私家侦探'&&!x.shadow&&!x.forced&&!p.track&&!(x.used?.track>=3)&&s.players.some(q=>q.seat!==x.seat&&!x.targeted?.includes(q.seat));
-    return spy?key('skill','改用跟踪','skill','secondary spy-action'):'';
+    const choice=opportunity(s,'move');
+    return choice?key('skill',choice.label,'skill','secondary spy-action'):'';
   }
-  if(!x.shadow&&!p.vote&&c.hazards.length<9)return bar(key('vote','选择毒气楼层 · '+p.weight+' 票','notice'));
-  return bar(key('done','我已完成','check'));
+  const choice=opportunity(s,'bar');
+  const skill=choice?key(choice.act,choice.label,'skill','secondary turn-skill'):'';
+  if(!x.shadow&&!p.vote&&c.hazards.length<9)return bar(skill+key('vote',(choice?'毒气票 · ':'选择毒气楼层 · ')+p.weight+' 票','notice'));
+  return bar(skill+key('done','我已完成','check'));
 }
 export function endChoices(s){
   const x=s.sheet, p=x.plan, l=x.loot;
@@ -47,8 +101,13 @@ export function endChoices(s){
       return n>1?item+' × '+n:item;
     }).join('、')]);
   }
+  const choice=opportunity(s,'done');
   const missed=l?.canDraw&&!x.shadow;
+  const skip=missed&&choice?'跳过两项并提交':missed?'跳过抽卡并提交':choice?'跳过技能并提交':'确认提交';
   return '<div class="turn-check">'+values.map(([k,v])=>'<div><span>'+k+'</span><b>'+esc(v)+'</b></div>').join('')+
-    '</div>'+(missed?'<p class="caution">还可抽 '+l.limit+' 张，提交即放弃。</p>'+btn('bag','去抽卡','primary','list'):'')+
-    '<div class="actions">'+btn('close','返回','secondary')+btn('doneOK',missed?'跳过抽卡并提交':'确认提交',missed?'secondary':'primary')+'</div>';
+    '</div>'+(choice?'<div class="turn-skill-check"><b>'+esc(x.job)+'</b><span>'+esc(choice.tip)+'</span></div>':'')+
+    (missed?'<p class="caution">还可抽 '+l.limit+' 张，提交即放弃。</p>':'')+
+    (choice||missed?'<div class="turn-optional">'+(missed?btn('bag','去抽卡','primary','list'):'')+
+      (choice?btn(choice.act,choice.label,'primary','skill'):'')+'</div>':'')+
+    '<div class="actions">'+btn('close','返回','secondary')+btn('doneOK',skip,missed||choice?'secondary':'primary')+'</div>';
 }

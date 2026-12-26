@@ -27,7 +27,8 @@ test('推测按座位和轮次分开记，零值、未知、补记与清空互�
   assert.equal(validStats([[2,1,11,0,0,0]]),false);
   assert.equal(validStats([[2,1,null,null,null,null]]),false);
   for(const raw of ['-1','11','1.5','A','1e1'])assert.equal(writeStat(stats,2,2,'hp',raw),null);
-  assert.equal(writeStat(stats,10,1,'hp','9'),null);
+  assert.deepEqual(readStats(writeStat(stats,10,1,'hp','9'),10,1),[9,null,null,null]);
+  assert.equal(writeStat(stats,11,1,'hp','9'),null);
   assert.equal(writeStat(stats,1,13,'hp','9'),null);
   assert.equal(writeStat(stats,1,2,'secret','9'),null);
   stats=writeStat(stats,2,2,'hp','');
@@ -70,9 +71,9 @@ test('旧笔记原样显示，纯数值笔记可重新打开，损坏的格式�
   assert.doesNotMatch(notebook({...state,me:'host',private:{notes:record}}),/12/);
 });
 
-test('九座十二轮连同开局全部录满，仍可保存文字笔记',()=>{
+test('十座十二轮连同开局全部录满，仍可保存文字笔记',()=>{
   const rows=[];
-  for(let n=1;n<=9;n++)for(let r=0;r<=12;r++)rows.push([n,r,10,11,12,13]);
+  for(let n=1;n<=10;n++)for(let r=0;r<=12;r++)rows.push([n,r,10,11,12,13]);
   assert.ok(validStats(rows));
   const full=JSON.stringify({floorNotes:1,entries:[['线索'.repeat(3000),0,[],0]],stats:rows});
   assert.ok(full.length<10000);

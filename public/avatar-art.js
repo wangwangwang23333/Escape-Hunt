@@ -207,3 +207,32 @@ export const avatarNames=Object.freeze(names);
 export function avatarArt(id) {
   return typeof id==='string' ? art[id] || '' : '';
 }
+
+// The original portrait sheet is a 3 × 3 grid. Slot ten has its own local
+// portrait so older avatar IDs, positions and per-player choices stay valid.
+export const tenthPortrait=`<svg class="seat-ten" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">
+  <path fill="#a65c48" d="M0 0H160V160H0Z"/>
+  <path fill="#e3996d" d="M0 0H78L0 120Z"/>
+  <path fill="#172535" d="M2 127C33 103-5 41 30 8Q63-26 109-4Q144 0 141 59Q132 100 152 118L131 112L145 137H22L31 114Z"/>
+  <path fill="#ebba96" stroke="#22202a" d="M55 71L45 123L85 147L98 103L64 69Z"/>
+  <path fill="#895e52" d="M57 77L94 115L85 132L54 97Z"/>
+  <path fill="#f2c8ac" stroke="#201e29" d="M59 7Q104-13 124 28L124 49L130 59L128 69L120 94Q111 119 104 116L87 110Q52 96 50 78Q34 72 39 57Q43 51 51 56Z"/>
+  <path fill="#bf8469" d="M42 61Q48 56 52 72L46 70L48 67ZM105 72L115 66L110 49L113 65ZM101 95L111 92L105 96Z"/>
+  <path fill="#59382e" d="M102 73L109 71L106 73ZM89 86L106 84L114 86L99 86Z"/>
+  <path fill="#281e29" d="M68 45Q79 39 97 46L94 49L79 45ZM115 42L125 39L125 42Z"/>
+  <path fill="#f8e7d6" d="M68 55Q78 47 95 56Q84 65 68 55ZM116 54Q119 48 126 49Q125 58 116 54Z"/>
+  <path fill="#27404a" d="M79 52Q77 62 88 59L90 53ZM119 49Q117 57 123 55L124 48Z"/>
+  <path fill="#171625" d="M65 51L74 52Q83 47 96 57Q83 50 71 57ZM116 54Q120 45 128 47L125 51Q119 49 116 54Z"/>
+  <path fill="#fff8df" d="M81 54h3v2h-3ZM120 51h2v1h-2Z"/>
+  <path fill="#233744" stroke="#121f2e" d="M9 126Q24 84 17 64Q3-8 75-12Q142-19 143 45L136 100L147 117L123 107L129 85L127 53L115 23L117 40Q100 23 102 8Q92 37 62 61L73 38L60 56Q64 79 75 95L63 87L69 109L51 92L34 121L34 94Z"/>
+  <path fill="#386269" d="M17 50Q9-9 86-5L68 9L81 7L41 38L50 16L27 49L29 25ZM29 91L31 58L42 44L36 67L42 62ZM57 49L93 1L86 24ZM110 1Q136 9 136 45Z"/>
+  <path fill="#142633" d="M65 43L53 56L60 90L50 77L42 96L54 48L100 2ZM122 19L140 47L135 86Z"/>
+  <path stroke="#eebb76" fill="none" stroke-width="3" d="M29 44L52 33M31 49L54 38"/>
+  <path fill="none" stroke="#ffb064" stroke-width="3" d="M12 115Q23 84 15 46Q13 16 42 0"/>
+  <path fill="#273649" stroke="#182031" stroke-width="2" d="M-7 159L18 131L19 103L48 92L90 134L99 114L120 104L128 122L170 149V169H-7Z"/>
+  <path fill="#cc633b" d="M18 107L48 99L90 139L113 110L121 122L104 160H66Z"/>
+  <path fill="#f29050" d="M20 106L46 99L81 130L40 110L73 140Z"/>
+  <path fill="#506275" d="M-3 157L22 130L56 154L29 124L68 160ZM155 160L136 138L112 159L128 125L162 149Z"/>
+  <path fill="none" stroke="#151f32" stroke-width="3" d="M51 127L59 160M113 131L103 158M87 137L84 160"/>
+  <path fill="none" stroke="#ffb36d" stroke-width="3" d="M1 151L19 130L19 106L43 95"/>
+</svg>`;

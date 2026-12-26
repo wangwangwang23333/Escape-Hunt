@@ -1,7 +1,6 @@
-import {btn,esc,ext,icon} from './shared.js';
+import {btn,esc,icon} from './shared.js';
 import {skillCard} from './skill-card.js';
 import {advice} from './role-advice.js';
-import {programNames} from './match-settings.js';
 
 // Both the on-screen guide and the uploaded rulebook use the same table markup.
 // The full value of each cell stays in the DOM at every screen width.
@@ -13,6 +12,23 @@ function grid(label,columns,rows,render=esc){
     '<td data-key="'+esc(columns[i])+'">'+render(value)+'</td>').join('')+'</tr>').join('');
   return '<table'+attrs+'><thead><tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table>';
 }
+// Room inventories use short display names. Only the first column of §15.1
+// identifies an item; a full-text search for 水 or 刀 would find unrelated rows.
+export const itemLabel=word=>word==='酒'?'果汁':word==='粮'?'粮食':word;
+export function itemEntries(book){
+  const sections=book.flatMap(ch=>ch.sections);
+  const table=key=>sections.find(s=>s.key===key)?.body.find(b=>b.columns);
+  const items=table('15.1'),dice=table('15.2'),entries=new Map();
+  for(const row of items?.rows||[]){
+    const label=itemLabel(row[0]);
+    const title=label===row[0]?label:label+'（'+row[0]+'）';
+    let html=grid('15.1 道具表',items.columns,[[title,...row.slice(1)]]);
+    if(label==='果汁'&&dice)html+='<h3>15.2 果汁点数</h3>'+grid('15.2 果汁点数',dice.columns,dice.rows);
+    entries.set(label,html);
+  }
+  return entries;
+}
+
 const common=[['3.2','职业技能'],['14.1','房间功能'],['15.1','道具用法'],['15.2','果汁点数'],
   ['9','战斗规则'],['11','毒气伤害'],['12','水粮扣血'],['16','伤害恢复'],
   ['8','八步结算'],['10','背包负重'],['13','暗影复活'],['17','终局排名']];
@@ -68,16 +84,13 @@ export function guide(tab=0,phone=false,s=null){
       ['慈善家','自己行动时或全员完成后，在背包点「赠送」。对方选 1 点基因，结算开始时交付。'],
       ['漏送补偿','存活时漏送过，可在之后的自由讨论申请补送。暗影期间不计。对方选好基因后，由房主确认。整局限一次，不占本轮次数。'],
       ['排名','存活者优先，先比血量，再比武力。暗影比生前武力。全员暗影时只比上一轮血量。']
-    ])+
-    section('节目阵容用名',['节目职业','本版手册职业'],Object.entries(programNames).map(([job,name])=>[name,job]),false)+
-    (phone?'':'<details class="rule-sources"><summary>在线参考资料</summary>'+ext('manual','仓库手册','book')+
-    ext('questions','待确认清单','list')+ext('video','节目规则讲解','play')+'</details>');
+    ]);
   const settling=['playback','rations','items','dice','review','ended'].includes(s?.phase);
   return tabs+(phone?roleCard(s):'')+links()+all+section('开局与行动',['阶段','操作'],[
-    ['本局职业','默认使用节目阵容，发牌后按座位公开。手机「公示」点职业看技能，点昵称记笔记。房主可调整公开范围。'],
+    ['本局职业','默认使用「推荐配置」，发牌后按座位公开。手机「公示」点职业看技能，点昵称记笔记。房主可调整公开范围。'],
     ['开局准备','默认 10 分钟。看技能、选红色出生房、分配 10 点基因。速度至少留 1 点，随后结算出生战斗。'],
     ['抽取顺位','每轮点一张牌背，翻开后锁定。人机最后抽，房主可替离线玩家代抽。'],
-    ['自由讨论','默认 5 分钟。可交易道具或顺位，双方同意才生效。超重须在行动前处理。'],
+    ['自由讨论','默认 5 分钟。可送道具、互换水粮或顺位，双方同意才生效。超重须在行动前处理。'],
     ['依次行动','默认每人 60 秒。点终点规划路线，也可先逐步选路，再点终点补全。私家侦探想跟踪时须在移动前发动。'],
     ['结束行动','确认路线后，用房间功能、抽卡、投毒气票，再点「我已完成」。暗影不用投票。']
   ],!settling)+section('八步结算',['步骤','处理方式'],[
@@ -86,8 +99,8 @@ export function guide(tab=0,phone=false,s=null){
     ['3 · 暗影','每个暗影从同房每名可吸血的玩家身上吸 1 血。累计吸满 2 血且对局继续，下轮复活。'],
     ['4 · 轰炸','火箭筒命中房间内的存活玩家各扣 4 血，发射者也可能受伤。'],
     ['5 · 毒气','新旧毒区都按当前轮次扣血。六轮基础伤害依次为 1、2、2、3、3、4。点地图可放大。'],
-    ['6 · 水粮','第 2 轮起默认勾选已有的 1 水和 1 粮。可取消勾选留牌，每缺一项扣 1 血。'],
-    ['7 · 道具','药片每张回 2 血，降到 0 仍能用。果汁逐瓶投骰。肾上腺素下轮生效。不用道具也要确认。'],
+    ['6 · 水粮','第 2 轮起默认勾选已有的 1 水和 1 粮，每缺一项扣 1 血。餐厅开放时停在 B204 免交。逐人公示，含免交。'],
+    ['7 · 道具','药片每张回 2 血，降到 0 仍能用。果汁逐瓶投骰，人机自动投。肾上腺素下轮生效。不用道具也要确认。'],
     ['8 · 生死','仍为 0 血才成为暗影。存活的入殓师每轮先随机取至多 1 张遗物，其余进入 B701 停尸间，每次最多抽 3 张。'],
     ['末轮排名','判死后，存活者每根金条补 1 血，上限 10。按血量排名，同血比武力。金魔方积分按名次发放。'],
     ['回放','每步显示全员当时的血量和变化。「公示」显示最新血量，展开回合记录可复查。回看不会重复扣血。']
@@ -97,10 +110,10 @@ export function guide(tab=0,phone=false,s=null){
     ['操作室','先减后加，分完现有永久基因点，速度至少留 1 点。武器、肾上腺素和次元口袋不增加可分点数。'],
     ['装备','绳索选路时自动生效。回收装置移动后可用一次，抽到的牌若装不下仍消耗本轮机会。']
   ],false)+section('手机与大屏',['入口','功能'],[
-    ['入座','连同一 Wi-Fi 扫码。电脑可点「在本机打开玩家页」。有真人入座后，房主可添加人机。'],
+    ['入座','扫码或输入房间号，按提示输入密码。大屏模式只展示公示，不占座位。'],
     ['头像','入座前点昵称旁的头像，进房后点左上角头像。选「跟随座位」恢复默认。'],
     ['状态','「感染」标注层数。「肾上腺素」表示本轮速度 10、生命保底 1。标有「下轮」则从下轮开始。'],
-    ['地图','绿点标出当前位置。点房间查功能、物资和通路。可搜道具名，也可放大拖动。'],
+    ['地图','绿点标出当前位置。点房间查功能和通路，点物资标签看道具说明。可搜道具名，也可放大拖动。'],
     ['技能','点头像选人，按楼层或房号选房。点「完整技能」查原文。用过的技能可核对本轮结果。'],
     ['轮到我','支持振动的手机在页面打开时短振一次。地图和笔记上方可直接返回行动。'],
     ['公示','大屏按血量排列，暗影排在存活者之后。行动先后看「顺位」。'],
@@ -162,9 +175,10 @@ function matcher(query){
     render:v=>!query?esc(v):v.split(split).map((part,i)=>i%2?'<mark>'+esc(part)+'</mark>':esc(part)).join('')
   };
 }
+// Keep earlier search terms working while showing only the names in the handbook.
+const aliases=new Map([['调酒师','饮品师'],['武器专家','雇佣兵'],['霸道总裁','富豪'],['暗影猎人','暗影使者']]);
 export function chapters(book,key='',query=''){
-  const alias=Object.entries(programNames).find(([,name])=>name===query)?.[0];
-  const {hit,render}=matcher(alias||query);
+  const {hit,render}=matcher(aliases.get(query)||query);
   const inline=v=>v.split('`').map((part,i)=>i%2?'<strong>'+render(part)+'</strong>':render(part)).join('');
   const open=key||query?' open':'';
   let count=0;
@@ -191,8 +205,7 @@ export function chapters(book,key='',query=''){
     return '<details class="rule" data-chapter="'+esc(ch.key)+'"'+open+'><summary>'+render(ch.title)+'</summary>'+inner+'</details>';
   }).join('');
   const line=query?'<p class="rule-status" role="status">'+(count?'找到 '+count+' 个相关章节':'没有找到相关规则，试试房号、职业名或道具名。')+'</p>':'';
-  const mapping=alias&&count?'<p class="rule-alias">「'+esc(query)+'」在本版按「'+esc(alias)+'」查阅。</p>':'';
-  return mapping+line+html;
+  return line+html;
 }
 export function handbook(book,key=''){
   const bar='<div class="rule-bar">'+btn('guide','说明','rule-back','','data-id="0"')+

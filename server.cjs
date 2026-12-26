@@ -48,7 +48,7 @@ function dataDirectory() {
 }
 
 async function serveFile(res, pathname, send) {
-  if (/^\/(?:join(?:\/\d{4})?|(?:screen|host)\/\d{4})?\/?$/.test(pathname)) pathname = '/index.html';
+  if (/^\/(?:(?:join|screen)(?:\/\d{4})?|host\/\d{4})?\/?$/.test(pathname)) pathname = '/index.html';
   const name = decodeURIComponent(pathname).slice(1);
   const mime = types[path.extname(name).toLowerCase()];
   if (!mime || !name.split('/').every(part => /^[\p{L}\p{N}_-][\p{L}\p{N}_. -]*$/u.test(part))) {
@@ -103,7 +103,7 @@ function createServer(env = {}) {
         const local = origins.slice(0, 2).includes(current);
         const base = override || (local && ips.length ? origins[2] : current);
         return send(200, {
-          app:'floor-desk', rules:2, build:'home-8', persistent: !!storage,
+          app:'floor-desk', rules:2, build:'home-12', persistent: !!storage,
           base, lan: !origins.slice(0, 2).includes(base), serverTime: Date.now()
         });
       }
@@ -169,7 +169,8 @@ function main() {
   process.once('SIGTERM', stop);
   server.listen(Number(port), host, () => {
     const port = server.address().port;
-    console.log('\n  禁闭逃杀   ·   客厅主持台\n\n  大屏    http://127.0.0.1:' + port + '/');
+    console.log('\n  禁闭逃杀   ·   客厅主持台\n\n  首页    http://127.0.0.1:' + port + '/');
+    console.log('  大屏    http://127.0.0.1:' + port + '/screen');
     if (host !== '127.0.0.1') {
       for (const ip of addresses()) console.log('  手机    http://' + ip + ':' + port + '/join');
     }

@@ -484,3 +484,15 @@ test('黑客远程重分导致赠礼基因无效时，保留道具，清除旧�
  assert.deepEqual(person(1).bag,['垃圾']);
  assert.deepEqual(person(2).bag,['垃圾']);
 });
+
+test('十人时预言家可一次预告其余九位，座号 10 可作为目标，意见领袖共 19 票',()=>{
+  const {turn,skill,view}=table('预言家','意见领袖','化学家','暗影使者','黑客','雇佣兵','入殓师','富豪','驯兽师','慈善家');
+  assert.equal(view(2).plan.weight,19);
+  turn(1);
+  const targets=[2,3,4,5,6,7,8,9,10];
+  assert.throws(()=>skill(1,{targets:[...targets,11]}),/请选择其他存活玩家/);
+  skill(1,{targets});
+  assert.deepEqual(view(1).plan.forecast,targets);
+  assert.equal(view(1).used.predict,1);
+  assert.match(view(1).plan.skillResults.predict,/09、10 号/);
+});

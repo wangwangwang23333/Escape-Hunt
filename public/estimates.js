@@ -1,14 +1,15 @@
+import {MAX_SEATS} from './seats.js';
 // Sparse rows in the seat's private notebook. Public HP is read from the
 // current timeline, so undo/redo never leaves a stale copy in a player's notes.
 export const metrics=[['hp','血量',10],['combat','战斗力',99],['speed','速度',99],['load','负重',99]];
 const whole=(value,max)=>Number.isInteger(value)&&value>=0&&value<=max;
 export function validStats(rows){
-  if(!Array.isArray(rows)||rows.length>9*13)return false;
+  if(!Array.isArray(rows)||rows.length>MAX_SEATS*13)return false;
   const seen=new Set();
   return rows.every(row=>{
     if(!Array.isArray(row)||row.length!==6)return false;
     const [seat,round,...data]=row, key=seat*13+round;
-    if(!whole(seat,9)||!seat||!whole(round,12)||seen.has(key))return false;
+    if(!whole(seat,MAX_SEATS)||!seat||!whole(round,12)||seen.has(key))return false;
     seen.add(key);
     return data.some(n=>n!==null)&&data.every((n,i)=>n===null||whole(n,metrics[i][2]));
   });
@@ -17,7 +18,7 @@ export const currentRound=s=>s.checks?.openingPending?0:s.round||0;
 export const readStats=(stats,seat,round)=>stats.find(r=>r[0]===seat&&r[1]===round)?.slice(2)??[null,null,null,null];
 export function writeStat(stats,seat,round,key,raw){
   const i=metrics.findIndex(m=>m[0]===key);
-  if(i<0||!whole(seat,9)||!seat||!whole(round,12))return null;
+  if(i<0||!whole(seat,MAX_SEATS)||!seat||!whole(round,12))return null;
   const field=raw.normalize('NFKC').trim();
   if(field&&(!/^\d{1,2}$/.test(field)||!whole(+field,metrics[i][2])))return null;
   const row=readStats(stats,seat,round);

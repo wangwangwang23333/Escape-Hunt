@@ -1,5 +1,6 @@
 import {W,H,box,diagram} from './schematic.js';
 import {ids,name,floor,neighbors} from './routes.mjs';
+import {MAX_SEATS} from './seats.js';
 
 const word=(x,y,s,k)=>'<text class="'+k+'" x="'+x+'" y="'+y+'" text-anchor="middle">'+s+'</text>';
 const point=(x,y)=>x+' '+y;
@@ -90,9 +91,10 @@ function room(id,players,seat,gas,visited){
     const row=Math.floor(i/cols),n=Math.min(cols,count-row*cols);
     const px=cx+(i%cols-(n-1)/2)*step,py=top+(rows===1?54:45)+row*31;
     const size=rows===1?36:26;
+    const width=p.seat>=10?' textLength="'+Math.min(size,bw-2)+'" lengthAdjust="spacingAndGlyphs"':'';
     labels+='<g class="jm-badge'+(p.shadow?' is-shadow':'')+(p.seat===seat?' is-picked':'')+'" transform="translate('+point(px,py)+')">'+
       '<rect x="'+(-bw/2)+'" y="'+(-bh/2)+'" width="'+bw+'" height="'+bh+'" rx="'+Math.min(bw/2,bh/2)+'"/>'+
-      word(0,size*.36,p.seat,'jm-digit'+(rows===2?' compact':''))+'</g>';
+      '<text class="jm-digit'+(rows===2?' compact':'')+'" x="0" y="'+size*.36+'" text-anchor="middle"'+width+'>'+p.seat+'</text></g>';
   });
   const style='left:'+percent(x-8,W)+';top:'+percent(t-10,H)+';width:'+percent(w+16,W)+';height:'+percent(h+20,H);
   const label=(id+' '+name(id)).trim()+'，'+players.map(p=>p.seat+' 号'+(p.shadow?'暗影':'')).join('、');
@@ -104,7 +106,7 @@ export function journeyMap(turns,selectedSeat=0,gas=[]){
   const rooms=new Map(),seats=new Set();
   let route=[],cards='',labels='',buttons='';
   for(const p of turns||[]){
-    if(!Number.isInteger(p?.seat)||p.seat<1||p.seat>9||seats.has(p.seat)||
+    if(!Number.isInteger(p?.seat)||p.seat<1||p.seat>MAX_SEATS||seats.has(p.seat)||
        !Array.isArray(p.route)||!p.route.length||!p.route.every(id=>ids.includes(id)))continue;
     seats.add(p.seat);
     const end=p.route.at(-1);

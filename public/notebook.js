@@ -1,3 +1,4 @@
+import {MAX_SEATS} from './seats.js';
 import {esc, icon, num, stages} from './shared.js';
 import {geneSnapshot} from './gene-panel.js';
 import {name as roomName} from './routes.mjs';
@@ -19,8 +20,8 @@ function decode(text) {
       if (Array.isArray(entries) && (entries.length || stats?.length) && (stats===undefined||validStats(stats)) &&
           JSON.stringify({floorNotes:1,entries,stats})===text && entries.every(row=>
           Array.isArray(row) && row.length===4 && typeof row[0]==='string' &&
-          bounded(row[1],0,12) && Array.isArray(row[2]) && row[2].length<=9 &&
-          row[2].every(n=>bounded(n,1,9)) && bounded(row[3],0,1))) {
+          bounded(row[1],0,12) && Array.isArray(row[2]) && row[2].length<=MAX_SEATS &&
+          row[2].every(n=>bounded(n,1,MAX_SEATS)) && bounded(row[3],0,1))) {
         return {rows:entries.map(([text,round,seats,pin])=>({text,round,seats,pin:!!pin})),stats:stats||[]};
       }
     } catch { /* A malformed or unfamiliar envelope is still a readable note. */ }
@@ -174,7 +175,7 @@ function revealEditor(f) {
 
 export function focusPlayer(seat) {
   const f=currentForm(), n=Number(seat);
-  if(!f||!bounded(n,0,9)||(n&&!book.s.players.some(p=>p.seat===n)))return false;
+  if(!f||!bounded(n,0,MAX_SEATS)||(n&&!book.s.players.some(p=>p.seat===n)))return false;
   if(n!==subject()) {
     const editing=document.activeElement?.form===f&&document.activeElement.dataset.estimate;
     let index=latest(n);
@@ -309,7 +310,15 @@ export function notebook(s) {
     '<div class="nb-search">'+search+'<input type="search" data-nb-find placeholder="搜笔记、玩家、轮次" aria-label="搜索笔记" enterkeyhint="search"></div>'+
     '<div class="nb-filters">'+filters()+'</div><div class="nb-filter-drawer"></div>'+
     '<div class="nb-list">'+list()+'</div></div></details>'+
-    '<button type="submit" class="primary" aria-label="保存并关闭笔记">保存并收起</button></div></form>';
+    '<button type="submit" class="primary" aria-live="polite">保存</button></div></form>';
+}
+
+// The save button stays in view even when the player grid has scrolled away.
+export function noteStatus(f,status){
+  const button=f.querySelector('.nb-save button[type=submit]');
+  const hint=f.querySelector('.draft-hint');
+  button.textContent={dirty:'保存',pending:'保存中…',saved:'已保存',failed:'重新保存'}[status];
+  hint.textContent=status==='failed'?'保存失败，请重试':status==='dirty'?'未保存':'';
 }
 
 function paint(f,area,html) {
@@ -510,7 +519,7 @@ export function initNotebook() {
   if (listening) return;
   listening=true;
   document.addEventListener('mousedown',e=>{
-    const b=e.target.closest?.('#notes button:is([data-nb=player],[data-nb=switch])');
+    const b=e.target.closest?.('#notes button:is([data-nb=player],[data-nb=switch],[type=submit])');
     if(b&&document.activeElement?.form===b.form&&document.activeElement.matches('[data-nb-text],[data-estimate]'))
       e.preventDefault();
   });

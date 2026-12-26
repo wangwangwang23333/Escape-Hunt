@@ -5,6 +5,10 @@
   display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;
   font-variant-numeric:tabular-nums;line-height:1.35;container-type:inline-size
 }
+.step-hp:has(>.hp-seat:nth-child(10)){grid-template-columns:repeat(2,minmax(0,1fr))}
+@container(min-width:450px){
+  .step-hp:has(>.hp-seat:nth-child(10)){grid-template-columns:repeat(5,minmax(0,1fr))}
+}
 .rc-stage>.step-hp{margin:0 10px 10px}
 .rc-reader>.step-hp{margin:0 0 10px}
 .rc-total{display:flex;align-items:center;justify-content:space-between;color:#dcebf9;font-weight:650;font-size:15px;margin-bottom:7px}

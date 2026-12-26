@@ -10,13 +10,6 @@ export function rankRule(ranks){
 export const hpTone=value=>value<=3?'danger':value<=6?'warn':'safe';
 export const floors=['2F','1F','B1','B2','B3','B4','B5','B6','B7'];
 export const stages={lobby:'等待入座',talk:'自由讨论',turn:'依次行动',playback:'结算播放',items:'道具确认',rations:'上交水粮',dice:'果汁投骰',review:'结算确认',ended:'本局结束'};
-export const links={
-  map:'https://github.com/zhb2530545428-hue/Closed-Hunt/blob/main/public/禁闭逃杀_地图.png',
-  manual:'https://github.com/zhb2530545428-hue/Closed-Hunt/blob/main/禁闭逃杀_规则手册.md',
-  questions:'https://github.com/zhb2530545428-hue/Closed-Hunt/blob/main/RULE_QUESTIONS.md',
-  video:'https://www.mgtv.com/b/648886/21007473.html',
-  play:'https://closed-hunt.vercel.app/'
-};
 const paths={
   act:'M4 5h16v16H4zM8 3v4m8-4v4M8 14l3 3 5-6',
   skill:'m14 2-11 12h8l-1 8 11-13h-8z',
@@ -40,7 +33,6 @@ const paths={
 };
 export const icon=id=>'<svg class="ico" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[id]+'"/></svg>';
 export const btn=(act,text,cls='subtle',ic='',attrs='')=>'<button type="button" data-act="'+act+'" class="'+cls+'" '+attrs+'>'+(ic?icon(ic):'')+text+'</button>';
-export const ext=(id,text,ic='open')=>'<a class="ext" href="'+links[id]+'" target="_blank" rel="noopener noreferrer">'+icon(ic)+text+icon('open')+'</a>';
 export const tag=txt=>'<span class="tag">'+txt+'</span>';
 // Only public player data can link a profession to a seat. Never infer one
 // from the position of a name in the separately sorted list.

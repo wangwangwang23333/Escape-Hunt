@@ -9,7 +9,7 @@ const scene=(key,label,cards=[],why='')=>({key,label,cards,why});
 const roles=(...rows)=>rows;
 const goal={
   id:'goal',group:'开局',title:'怎样赢下这局？',chapters:['1','2','5','17'],
-  intro:'9 人在九层楼里秘密移动、搜集物资，最多玩 6 轮。每人从 10 血开始，结算结束时若为 0 血，就变成暗影，之后仍有机会复活。',
+  intro:'在九层楼里秘密移动、搜集物资。支持 1 至 10 人，最多玩 6 轮。每人从 10 血开始，结算结束时若为 0 血，就变成暗影，之后仍有机会复活。',
   cases:[
     {key:'win',label:'胜利条件',hero:
       '<div class="how-hero"><div><h2>只剩你活着，直接获胜</h2><p>每轮结算后检查存活人数。</p>'+
@@ -36,7 +36,7 @@ const round={
 };
 const jobs={
   id:'jobs',group:'职业',title:'职业改变了哪些规则？',chapters:['3','15.2'],
-  intro:'默认按座位公开职业。点职业卡看技能示例。节目阵容有 9 个职业，其余 5 个可在对局设置中加入。',
+  intro:'点职业卡看技能示例。默认按座位公开职业。推荐配置包含 9 个职业，10 人时自动加入催眠师。房主可在「对局设置」中自选职业。',
   cases:[
     scene('items','装备与物资',roles(
       ['雇佣兵','刀、手枪和霰弹枪不占负重。刀按手枪判定，仍然只加 2 战力。'],

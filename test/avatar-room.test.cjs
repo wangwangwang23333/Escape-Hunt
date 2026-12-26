@@ -63,7 +63,7 @@ const command=(s,type,fields={})=>({
 
 test('头像仅接受 33 个内置编号与默认值，旧客户端省略字段；非法请求不占座且不改记录',async t=>{
   const {seat,read,set}=await table(t);
-  const bad=[null,0,[],['toon-1'],{},false,'','default ','original-0','original-10','toon-13',
+  const bad=[null,0,[],['toon-1'],{},false,'','default ','original-0','original-11','toon-13',
     'meme-01','toon-0','meme-1\n','meme-13','data:image/svg+xml,xx','https://example.com/a.png','../toon-1'];
   for(const value of bad) await seat(1,value,400);
   const {token,state}=await seat(1);

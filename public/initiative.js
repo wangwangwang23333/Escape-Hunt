@@ -8,7 +8,7 @@ export function myCard(s){
 export function dealPanel(s){
   if(!s.initiative?.pending||!s.sheet)return '';
   const {revealed}=s.initiative, mine=myCard(s),n=s.players.length;
-  const rows=n===4?2:n<=3?n:3;
+  const columns=n===10?5:n===4?2:Math.min(n,3);
   const cards=s.players.map((_,i)=>{
     const card=revealed.find(c=>c.back===i);
     const attrs='data-id="'+i+'" '+(mine||card?'disabled ':'');
@@ -19,7 +19,7 @@ export function dealPanel(s){
       'ord-face'+(card===mine?' mine':'')+(shadow?' sh-card':''),'',attrs+'aria-label="'+num(card.seat)+' 号，第 '+card.rank+' 位'+(shadow?'，暗影':'')+'"');
   }).join('');
   return '<section class="ord-deck"><div class="row"><h3>'+icon('sort')+(mine?'等待其他人':'选一张，翻开即锁定')+'</h3>'+
-    '<span>'+revealed.length+' / '+n+' 已抽</span></div><div class="ord-grid" style="--cols:'+rows+'">'+cards+'</div></section>';
+    '<span>'+revealed.length+' / '+n+' 已抽</span></div><div class="ord-grid" style="--cols:'+columns+'">'+cards+'</div></section>';
 }
 
 export function turnBadge(s){

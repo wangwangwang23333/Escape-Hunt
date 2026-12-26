@@ -38,7 +38,7 @@ async function fixture(t) {
     });
   }
   const {code,token:host,state} = await request('',null,{});
-  assert.equal(state.capacity,9);
+  assert.equal(state.capacity,10);
   base += '/'+code;
   const get = token => request('',token);
   const act = async (token,body,status) => (await request('/action',token,body,status)).state;
@@ -74,7 +74,7 @@ test('大厅设置只给房主，容量、计时和职业按一次操作保存�
   api.restart();
   assert.deepEqual((await get(host)).prefs, prefs);
   const original = await run('undo');
-  assert.equal(original.capacity, 9);
+  assert.equal(original.capacity, 10);
   assert.equal(original.prefs, null);
   api.restart();
   const restored = await run('redo');
@@ -112,7 +112,7 @@ test('开局设置校验版本和各字段，失败保留旧设置、人数及�
   await act(host, change, 409);
   await act(host, {...change, expectedVersion:before.version-1}, 409);
   await run('settings', {...change, capacity:1}, 409);
-  await run('settings', {...change, capacity:10}, 400);
+  await run('settings', {...change, capacity:11}, 400);
   await run('settings', {...change, prefs:null}, 400);
   for (const invalid of [
     {guided:1}, {showJobs:'false'}, {showJobSeats:'true'}, {rounds:0}, {rounds:13}, {opening:undefined},
@@ -147,7 +147,7 @@ test('大厅只有房主可设置人数。容量和座号独立，回座、换�
   const api = await fixture(t);
   const {get,host,act,run,limit} = api;
   await act(host,{type:'capacity',capacity:2},409);
-  for (const value of [0,10,1.5,'3',false,null]) await limit(value,400);
+  for (const value of [0,11,1.5,'3',false,null]) await limit(value,400);
   const old = (await get()).version;
   await limit(3);
   await act(host,{type:'capacity',capacity:5,expectedVersion:old},409);
@@ -236,4 +236,79 @@ test('缺少容量字段的旧局按九席恢复，保留原有设备令牌及�
   assert.equal(s.players[0].seat,9);
   assert.equal(s.recoveryCode,a.state.recoveryCode);
   assert.equal((await api.run('fillBots')).players.length,9);
+});
+
+test('十名真人共用一房，10 号换座、找回、正式发牌与重启，人数上限仍独立于座号',async t=>{
+  const api=await fixture(t);
+  const {run,get,host,act}=api;
+  const {defaults,startOptions}=require('../public/match-settings.js');
+  await api.join(11,400);
+  const first=await api.join(10);
+  const a=await act(first.token,{type:'seat',seat:1});
+  assert.equal(a.players[0].seat,1);
+  await act(first.token,{type:'seat',seat:10});
+  for(let seat=1;seat<10;seat++)await api.join(seat);
+  await api.join(null,409);
+  await api.limit(9,409);
+  await run('fillBots',{},409);
+  const saved=await run('settings',{capacity:10,prefs:defaults});
+  assert.deepEqual(saved.prefs.jobs,defaults.jobs);
+  assert.equal(saved.players.length,10);
+  api.restart();
+  const restored=await api.recover(10,first.state.recoveryCode);
+  assert.equal(restored.state.players.find(p=>p.id===restored.state.me).seat,10);
+  await run('start',startOptions({...defaults,jobs:['黑客',...defaults.jobs.slice(1)]},false,10),400);
+  await run('start',startOptions({...defaults,guided:false},false,10),400);
+  const started=await run('start',startOptions(defaults,false,10));
+  const jobs=[...defaults.jobs,'催眠师'].sort();
+  assert.deepEqual(started.publicJobs,jobs);
+  assert.deepEqual(started.players.map(p=>p.job).sort(),jobs);
+  const tenth=started.players.find(p=>p.seat===10);
+  assert.equal((await get(restored.token)).sheet.job,tenth.job);
+  api.restart();
+  assert.deepEqual((await get(host)).publicJobs,jobs);
+  assert.equal((await get(restored.token)).sheet.seat,10);
+  const lobby=await run('undo');
+  assert.equal(lobby.players.length,10);
+  assert.deepEqual(lobby.prefs.jobs,defaults.jobs);
+  assert.deepEqual((await run('redo')).players,started.players);
+  await run('reset');
+  await act(restored.token,{type:'leave'});
+  const nine=await run('start',startOptions(defaults,false,9));
+  assert.deepEqual(nine.publicJobs,[...defaults.jobs].sort());
+});
+
+test('容量 2 仍可使用 10 号座位，10 号人机有姓名并正确保存',async t=>{
+  const api=await fixture(t);
+  await api.limit(2);
+  await api.join(3);
+  const s=await api.run('addBot',{seat:10});
+  assert.equal(s.players.length,2);
+  assert.equal(s.players[1].seat,10);
+  assert.match(s.players[1].name,/^人机·星河$/);
+  api.restart();
+  assert.deepEqual((await api.get()).players,s.players);
+});
+
+test('人机设置仅由房主保存，可撤回并跨重启保留，拒绝无效值',async t=>{
+  const api=await fixture(t);
+  const {run,get,host}=api;
+  const player=await api.join(7);
+  const selected={...prefs,botStyle:'aggressive',botOffers:false};
+  const save=(fields,status)=>run('settings',{capacity:3,prefs:{...selected,...fields}},status);
+  assert.deepEqual((await save()).prefs,selected);
+  assert.equal((await get(player.token)).prefs,undefined);
+  assert.equal((await get()).prefs,undefined);
+  await save({botStyle:'???'},400);
+  await save({botOffers:'false'},400);
+  await save({botStyle:'mixed',botOffers:true});
+  assert.deepEqual((await run('undo')).prefs,selected);
+  api.restart();
+  assert.deepEqual((await get(host)).prefs,selected);
+  await run('fillBots');
+  for(const bad of [{botStyle:'???'},{botOffers:0}])await run('start',{guided:true,rounds:6,...bad},400);
+  const s=await run('start',{guided:true,rounds:6});
+  assert.equal(s.players.filter(p=>p.bot).length,2);
+  assert.doesNotMatch(JSON.stringify(s),/botStyles?|botOffers/);
+  assert.doesNotMatch(JSON.stringify(await get(player.token)),/botStyles?|botOffers/);
 });

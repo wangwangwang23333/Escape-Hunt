@@ -29,12 +29,27 @@
 .jr-right{min-width:0;min-height:0;display:flex;flex-direction:column;gap:var(--jr-gap)}
 .jr-label{font-size:var(--jr-label);color:#bfd3e7}
 .jr-label b{font-size:1.1em;color:#f2f9ff}
-.jr-focus{flex:none;max-height:43%;overflow:auto;scrollbar-width:thin;display:grid;gap:9px;padding:clamp(10px,1.26vw,19px);border-radius:15px;border:1px solid #518990;background:linear-gradient(118deg,#1b4951,#122b47)}
+.jr-focus{flex:none;max-height:58%;overflow:auto;scrollbar-width:thin;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:9px;padding:clamp(10px,1.26vw,19px);border-radius:15px;border:1px solid #518990;background:linear-gradient(118deg,#1b4951,#122b47)}
 .jr-name{font-size:clamp(18px,1.7vw,31px)}
 .jr-name b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .jr-name strong{margin-left:auto;font-size:.85em;color:var(--jr-accent);white-space:nowrap}
 .jr-route{font:700 clamp(18px,1.58vw,29px)/1.24 var(--num);color:#ffe1bb;flex-wrap:wrap;gap:6px}
 .jr-route .ico{width:.94em;height:.94em;color:#ff995d}
+.jr-genes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;font-variant-numeric:tabular-nums}
+.jr-genes>div{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:1px 6px;padding:5px 3px;border-radius:9px;background:#0e2238;font-size:clamp(15px,1.3vw,21px)}
+.jr-genes span{color:#abccdf;font-size:.86em;font-weight:550;flex-basis:100%;text-align:center}
+.jr-genes b{color:#f6fcff;white-space:nowrap}
+.jr-genes small{font-size:.9em;color:#aecae0;font-weight:500}
+.jr-genes em{font-style:normal;font-size:.89em;font-weight:700}
+.jr-genes .gain{color:#80e8c7}
+.jr-genes .loss{color:#ffae93}
+.jr-bag,.jr-bag>span{display:flex;align-items:center;gap:5px}
+.jr-bag{flex-wrap:wrap;font-size:var(--jr-label);line-height:1.5}
+.jr-bag b{font-weight:620;margin-right:2px;color:#b8ebee}
+.jr-bag>span{background:#142840;padding:2px 7px 2px 3px;border:1px solid #405c72;border-radius:7px}
+.jr-bag .fd-thumb{width:23px;border-radius:5px}
+.jr-bag strong{color:#ffcf97}
+.jr-missing{color:#bfd2e6;font-size:13px}
 .jr-tags{flex-wrap:wrap;font-size:var(--jr-label)}
 .jr-tags span{border-radius:7px;background:#0d2639;color:#e4f8ff;padding:4px 9px;overflow-wrap:anywhere}
 .jr-list{display:grid;grid-auto-rows:minmax(49px,1fr);flex:1;min-height:0;align-content:start;gap:clamp(4px,.7vh,9px);overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
@@ -79,8 +94,8 @@
  #journey .jr-tools [data-jr=auto]{min-width:5em}
  .jr-caption span{font-size:12px}
 }
-@media(max-height:535px) and (min-width:630px){
- .jr-content,.jr-content:has(.jr-focus){grid-template-columns:1.4fr 1fr;grid-template-rows:minmax(0,1fr)}
+@media(max-height:535px) and (orientation:landscape){
+ .jr-content,.jr-content:has(.jr-focus){grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
  .jr-board .jr-caption{font-size:11px}
  #journey .jr-label{display:none}
  #journey .jr-bar{padding:0;border:none}
@@ -94,7 +109,8 @@
  .jr-right:has(.jr-focus) .jr-list .jr-stop{grid-column:1/-1;text-align:left;display:flex;justify-content:space-between;align-items:center;font-size:clamp(13px,1vw,17px)}
  .jr-right:has(.jr-focus) .jr-list .avatar{width:clamp(24px,2.2vw,35px)}
 }
-/* Nine direct targets remain available even when the same room is crowded. */
+/* Show everyone in the overview; use a swipeable seat strip while inspecting
+   a player so the route, gene changes and bag stay readable together. */
 @media(max-width:630px) and (orientation:portrait){
  #journey[open]{padding:max(env(safe-area-inset-top),8px) 8px max(env(safe-area-inset-bottom),8px)}
  #journey .jr-tools button,#journey .jr-rounds button,#journey .jr-bar>button{min-height:44px;min-width:44px}
@@ -102,7 +118,9 @@
  #journey .jr-rounds{scrollbar-width:none}
  #journey .jr-legacy{font-size:12px}
  #journey .jr-content,#journey .jr-content:has(.jr-focus){grid-template-rows:minmax(0,min(88vw,48%)) minmax(0,1fr);gap:7px}
- .jr-right .jr-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(48px,1fr);gap:5px}
+}
+@media(max-width:630px) and (orientation:portrait),(max-height:535px) and (orientation:landscape){
+ .jr-right .jr-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(48px,1fr);gap:5px}
  #journey .jr-list button{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;align-content:center;gap:0 6px;padding:3px 6px;min-height:48px;max-height:78px;font-size:14px;line-height:1.3}
  #journey .jr-list button[data-jr-shared]{border-color:#7c7859;background:#293a4a}
  #journey .jr-list .avatar{grid-row:1/3;width:clamp(24px,7.6vw,32px)}
@@ -111,19 +129,33 @@
  #journey .jr-list .jr-stop::before{content:attr(data-place);font:700 14px/1.2 var(--num)}
  #journey .jr-list .jr-person small,#journey .jr-list .jr-stop small{display:none}
  #journey .jr-route{font-size:15px;gap:4px}
- #journey .jr-focus{max-height:calc(100% - 184px)}
+ #journey .jr-focus{max-height:none;min-height:0;flex:1;overscroll-behavior:contain}
+ #journey .jr-right:has(.jr-focus) .jr-label{display:none}
+ #journey .jr-right:has(.jr-focus) .jr-list{display:flex;flex:none;scrollbar-width:none;overflow-y:hidden}
+ #journey .jr-right:has(.jr-focus) .jr-list button{flex:0 0 clamp(102px,30vw,145px)}
+ #journey .jr-genes>div{font-size:15px;padding-block:3px;gap:0 4px}
+ #journey .jr-bag{font-size:13px;gap:4px}
+ #journey .jr-bag .fd-thumb{width:20px}
  #journey .jr-tags span{padding:3px 7px}
  #journey .jr-share{min-width:0;text-align:right;overflow-wrap:anywhere;margin-left:auto}
  #journey .jr-caption b{white-space:nowrap}
 }
+@media(max-height:375px) and (orientation:landscape){
+ #journey[open]{padding:5px 8px;--jr-gap:5px}
+ #journey .jr-focus{padding:5px;gap:3px}
+ #journey .jr-list button{min-height:44px}
+ #journey .jr-bag{font-size:12px}
+ #journey .jr-bag>span{padding:1px 4px}
+ #journey .jr-bag .fd-thumb{width:17px}
+}
 @media(max-width:630px) and (orientation:portrait) and (max-height:710px){
  #journey .jr-content:has(.jr-focus){grid-template-rows:minmax(0,43%) minmax(0,1fr)}
- #journey .jr-focus{max-height:clamp(65px,calc(100% - 146px),47%)}
- #journey .jr-right:has(.jr-focus) .jr-label{display:none}
+ #journey .jr-content:not(:has(.jr-focus)){grid-template-rows:minmax(0,1fr) minmax(0,min(58%,260px))}
+ #journey .jr-focus{gap:4px;padding:6px}
  #journey .jr-list button{gap:0 4px;padding:3px 4px;font-size:13px;min-height:44px}
  .jr-right .jr-list{grid-auto-rows:minmax(44px,1fr);gap:4px}
 }
-@media(max-width:360px){
+@media(max-width:375px){
  #journey h2{font-size:15px;letter-spacing:0}
  #journey .jr-tools [data-jr=auto]{padding-inline:6px}
 }

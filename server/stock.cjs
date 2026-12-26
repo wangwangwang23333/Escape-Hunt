@@ -394,4 +394,4 @@ function action(room, s, data) {
   }
 }
 
-module.exports = {init, onRound, action, view, weight, over, remove, restoreDraws, free, give, planned};
+module.exports = {STOCK, LIMIT, init, onRound, action, view, weight, over, remove, restoreDraws, free, give, planned};

@@ -127,8 +127,8 @@ static NSColor *color(unsigned rgb) {
     self.status.textColor = color(0x72dec1);
     self.home.stringValue = url;
     self.mobile.stringValue = lan.length ? lan : @"尚未连接局域网";
-    self.hint.stringValue = lan.length ? @"手机连同一 Wi-Fi，扫描房间二维码。游戏时请保留此窗口。" :
-        @"可以先在电脑上练习。连上家庭 Wi-Fi 后，重新启动即可联机。";
+    self.hint.stringValue = lan.length ? @"扫码加入或用房间号进入大屏。游戏时请保留此窗口。" :
+        @"当前仅本机可用，联网后重新启动即可联机。";
     self.launch.enabled = self.folder.enabled = YES;
     [self.window makeFirstResponder:self.launch];
     [self openAutomatically];

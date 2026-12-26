@@ -2,6 +2,7 @@ import {btn,icon,esc,num} from './shared.js';
 import {avatar} from './avatars.js';
 import {ids,name} from './routes.mjs';
 import {journeyMap} from './journey-map.js';
+import {thumbnail} from './cards.js';
 
 const rounds=s=>s?.guided&&s.phase==='ended'&&Array.isArray(s.journeys)?
   s.journeys.filter(r=>r.turns?.length):[];
@@ -15,8 +16,35 @@ const actionText=t=>t.actions?.length?t.actions.map(esc).join(' · '):t.route?.l
 const pressed=on=>' aria-pressed="'+String(on)+'"';
 const button=(k,html,attrs='')=>'<button type="button" data-jr="'+k+'" '+attrs+'>'+html+'</button>';
 
-// Positions and events come from the committed end-of-game projection. No
-// live sheet, notebook, inventory or network request is needed for playback.
+const genes=[['power','武力'],['speed','速度'],['load','负重']];
+function stats(t){
+  const reliable=v=>v && genes.every(([key])=>Number.isSafeInteger(v[key])&&v[key]>=0);
+  const start=reliable(t.startGenes),finish=reliable(t.endGenes);
+  if(!finish)return '<div class="jr-missing">基因未记录</div>';
+  const tiles=genes.map(([key,label])=>{
+    const after=t.endGenes[key],before=start?t.startGenes[key]:null;
+    const delta=start?after-before:0;
+    const sign=delta>0?'+':'−';
+    return '<div><span>'+label+'</span><b>'+(start?'<small>'+before+' → </small>':'')+after+'</b>'+
+      (delta?'<em class="'+(delta>0?'gain':'loss')+'">'+sign+Math.abs(delta)+'</em>':'')+'</div>';
+  });
+  return '<div class="jr-genes" aria-label="永久基因，轮初到轮末">'+tiles.join('')+'</div>'+
+    (start?'':'<small class="jr-missing">仅有轮末基因</small>');
+}
+function contents(t){
+  const items=t.inventory;
+  if(!Array.isArray(items)||!items.every(c=>typeof c?.item==='string'&&Number.isSafeInteger(c.qty)&&c.qty>0))
+    return '<div class="jr-missing">背包未记录</div>';
+  const total=items.reduce((sum,c)=>sum+c.qty,0);
+  const converted=t.actions?.some(text=>/^兑换 \d+ 根金条$/.test(text));
+  const died=t.actions?.some(text=>text==='成为暗影'||text==='出生战斗后成为暗影');
+  const when=died?'阵亡掉落后':converted?'金条兑换后':'轮末';
+  return '<div class="jr-bag"><b>'+when+'背包 · '+(total?total+' 张':'空')+'</b>'+
+    items.map(({item,qty})=>'<span>'+thumbnail(item)+esc(item)+'<strong>×'+esc(qty)+'</strong></span>').join('')+'</div>';
+}
+
+// The only source is the committed end-of-game projection, never a live
+// sheet, saved notebook, pending move or the viewer's own current inventory.
 export function journeyView(s,index=0,seat=0,playing=false){
   const data=rounds(s),r=data[index];
   if(!r)return '';
@@ -34,6 +62,7 @@ export function journeyView(s,index=0,seat=0,playing=false){
   const details=active?'<div class="jr-focus" aria-live="polite"><div class="jr-name">'+
     avatar(active.seat,active.shadow,s.players.find(p=>p.seat===active.seat)?.avatar)+'<b>'+num(active.seat)+' '+nick(s,active.seat)+'</b><strong>'+end(active)+'</strong></div>'+
     '<div class="jr-route">'+active.route.map((id,i)=>'<span>'+esc(i===active.route.length-1?room(id):id)+'</span>').join(icon('next'))+'</div>'+
+    stats(active)+contents(active)+
     (actionText(active)?'<div class="jr-tags">'+(active.actions?.length?active.actions.map(t=>'<span>'+esc(t)+'</span>').join(''):actionText(active))+'</div>':'')+'</div>':'';
   const list=r.turns.map(t=>'<button data-jr-seat="'+t.seat+'"'+pressed(t===active)+
     (active&&target(active)===target(t)&&active!==t?' data-jr-shared':'')+' aria-label="'+num(t.seat)+' 号 '+nick(s,t.seat)+'，'+esc(room(target(t)))+'，'+end(t)+'">'+
@@ -80,18 +109,22 @@ export function openJourney(s){
   function paint(){
     if(reader!==session)return;
     clearTimeout(session.timer);
-    const scroll=seat?panel.querySelector('.jr-list')?.scrollTop||0:0;
+    const lastList=seat&&panel.querySelector('.jr-list');
+    const scroll=lastList?.scrollTop||0,across=lastList?.scrollLeft||0;
     const focus=panel.contains(document.activeElement)?document.activeElement.dataset:null;
     const key=focus&&['jr','jrRound','jrSeat','jmRoom'].find(k=>focus[k]);
     panel.innerHTML=journeyView(s,index,seat,playing);
     if(!panel.open)panel.showModal();
     const list=panel.querySelector('.jr-list');
     list.scrollTop=scroll;
+    list.scrollLeft=across;
     const cur=list.querySelector('[aria-pressed=true]');
     if(cur){
       const item=cur.getBoundingClientRect(),windowBox=list.getBoundingClientRect();
       if(item.top<windowBox.top||item.bottom>windowBox.bottom)
         list.scrollTop+=item.top-windowBox.top-(list.clientHeight-item.height)/2;
+      if(item.left<windowBox.left||item.right>windowBox.right)
+        list.scrollLeft+=item.left-windowBox.left-(list.clientWidth-item.width)/2;
     }
     const tabs=panel.querySelector('.jr-rounds'),tab=tabs.querySelector('[aria-pressed=true]');
     tabs.scrollLeft=tab.offsetLeft-(tabs.clientWidth-tab.offsetWidth)/2;

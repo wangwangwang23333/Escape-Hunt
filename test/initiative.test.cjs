@@ -131,19 +131,19 @@ test('代抽、离线恢复、撤销和重做都保留已翻顺位及牌背映�
  const again=await act(1,'initiative',{round:1,back:1});
  assert.deepEqual(again.initiative,first.initiative);
 });
-test('单人练习也能从 9 张中选择，人机补抽余牌，下一轮重新抽',async t=>{
+test('单人练习也能从 10 张中选择，人机补抽余牌，下一轮重新抽',async t=>{
  const {read,host,act,advance,build,start}=await setup(t,1);
  await host('fillBots');await start([],{initiative:true,interactive:false});
  await build(1,'103',3);
  const first=await advance();
  assert.deepEqual(first.initiative.revealed,[]);
- const after=await act(1,'initiative',{round:1,back:7});
- assert.equal(after.initiative.revealed.length,9);
+ const after=await act(1,'initiative',{round:1,back:9});
+ assert.equal(after.initiative.revealed.length,10);
  assert.equal(after.initiative.pending,false);
  assert.equal(after.initiative.revealed[0].seat,1);
- assert.deepEqual(after.order.slice().sort(),natural(9));
+ assert.deepEqual(after.order.slice().sort((a,b)=>a-b),natural(10));
  let s=await advance();
- for(let i=0;i<10&&s.phase==='turn';i++){
+ for(let i=0;i<11&&s.phase==='turn';i++){
    if(s.players.find(p=>p.seat===s.current).bot&&!s.finished.includes(s.current))s=await host('botAct');
    else s=await advance(true);
  }
@@ -152,7 +152,7 @@ test('单人练习也能从 9 张中选择，人机补抽余牌，下一轮重�
  assert.equal(s.round,2);
  assert.deepEqual(s.initiative,{pending:true,revealed:[]});
  await act(1,'initiative',{round:1,back:0},409);
- assert.equal((await act(1,'initiative',{round:2,back:0})).initiative.revealed.length,9);
+ assert.equal((await act(1,'initiative',{round:2,back:0})).initiative.revealed.length,10);
  assert.equal((await read()).initiative.pending,false);
 });
 

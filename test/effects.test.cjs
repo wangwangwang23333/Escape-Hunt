@@ -49,13 +49,13 @@ test('从实际结算读取袭击与并列毒区，在对应的回放步骤才�
   assert.doesNotMatch(html(5),/fx-scene/);
 });
 
-test('所有房号、全部九层并列及九个目标都有完整标签',()=>{
+test('所有房号、全部九层并列及十个目标都有完整标签',()=>{
   for(const id of ids)assert.deepEqual(locations(effectHTML(3,'火箭筒袭击 · '+id)),[id]);
   const floors=Object.keys(byFloor);
   assert.equal(floors.length,9);
   assert.deepEqual(locations(effectHTML(4,'新增毒气楼层 · '+floors.join('、'))),floors);
-  const nine=ids.slice(-9);
-  assert.deepEqual(locations(effectHTML(3,'火箭筒袭击 · '+nine.join('、'))),nine);
+  const targets=ids.slice(-10);
+  assert.deepEqual(locations(effectHTML(3,'火箭筒袭击 · '+targets.join('、'))),targets);
 });
 
 test('未袭击、无新增毒气、混入无效房号或不可信文本时不播放',()=>{

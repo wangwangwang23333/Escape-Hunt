@@ -25,13 +25,21 @@
   color:var(--tr);background:#07132763;padding:4px 7px;border-radius:7px;
   white-space:nowrap;font-size:12px;font-weight:650;
 }
-.tr-item,.tr-order{
+.tr-item,.tr-order,.tr-swap{
   background:#08172b8c;padding:9px 12px;border-radius:10px;border:1px solid #a4d6f017;
 }
 .tr-item{display:flex;align-items:center;gap:10px}
 .tr-item .fd-thumb{width:43px}
 .tr-item small,.tr-controls small{font-size:13px;color:#bed4ea;line-height:1.45}
 .tr-item strong{display:block;line-height:1.4;font-size:16px}
+.tr-swap{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center;padding-inline:7px}
+.tr-swap>div{display:flex;align-items:center;justify-content:center;gap:7px}
+.tr-swap .fd-thumb{width:34px;flex:none}
+.tr-swap small,.tr-swap strong{display:block;line-height:1.5}
+.tr-swap small{font-size:12px;color:#ffbc91}
+.tr-swap>div:last-child small{color:#8af1d6}
+.tr-swap strong{font-size:15px;white-space:nowrap}
+.tr-swap>span{color:#b7cce6;font-size:18px}
 .tr-order{display:grid;gap:4px}
 .tr-order>strong{display:flex;align-items:center;gap:5px;color:var(--tr);font-size:13px;margin-bottom:1px}
 .tr-order>div{
@@ -45,7 +53,9 @@
 .tr-controls{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 37%;gap:8px}
 .tr-in .tr-controls{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}
 .tr-controls button{min-width:0;min-height:44px;font-size:15px;padding:8px 6px}
+.tr-controls button:only-child{grid-column:1/-1}
 .tr-controls .secondary{border-color:#718da66e;background:#142943}
+.tr-controls .primary:disabled{opacity:1;color:#b9cde6;background:#304861}
 .tr-more{
   display:flex;align-items:center;justify-content:center;gap:4px;min-height:44px;
   border-radius:10px;font-size:14px;color:var(--cyan);background:#294e704f;
@@ -58,13 +68,15 @@
 .tr-reply b{flex:none;font-size:12px;color:#a9d8ff}
 .tr-reply span{min-width:0;white-space:pre-line}
 .tr-help,.tr-replace{font-size:13px;line-height:1.55;color:#bdcfe5}
-.tr-help p{margin:0}
-.tr-help p+p{margin-top:5px}
 .tr-replace{color:#ffcd95}
 @media(max-width:360px){
   .trade.tr-request,.tr-order,.tr-item{padding:9px}
   .tr-party{gap:6px;grid-template-columns:28px minmax(0,1fr) auto}
   .tr-party .avatar{width:28px}
   .tr-party strong{font-size:14px}
+  .tr-swap{gap:3px;padding:7px 4px}
+  .tr-swap>div{gap:4px}
+  .tr-swap .fd-thumb{width:28px}
+  .tr-swap strong{font-size:14px}
   .tr-panel .select-key{padding:9px 10px}
 }

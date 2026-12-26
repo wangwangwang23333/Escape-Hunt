@@ -1,7 +1,9 @@
+import {MAX_SEATS} from './seats.js';
 import {btn,icon,num,esc,stages,done,seat,publicJobs,publicJobTag,seatJob,hpTone} from './shared.js';
 import {jobButton,jobTarget} from './skill-card.js';
 import {floor,name} from './routes.mjs';
 import {avatar,isShadow,statusBadges} from './avatars.js';
+import {offerCaption} from './trade.js';
 
 export function dock(s,active='home') {
   const actions=[
@@ -77,7 +79,7 @@ export function publicNow(s) {
   const tags=[s.guided&&gas.length?'<span class="pi-gas">毒气 <b>'+esc(gas.join(' · '))+'</b></span>':'',
     s.flags.length?'<span>标记 <b>'+esc(s.flags.join(' · '))+'</b></span>':''].join('');
   const check=['items','rations'].includes(s.phase)&&c?.[s.phase];
-  const progress=l?s.players.length+' / '+(s.capacity||9)+' 已入座':draw?s.initiative.revealed.length+' / '+s.players.length+' 已抽':
+  const progress=l?s.players.length+' / '+(s.capacity||MAX_SEATS)+' 已入座':draw?s.initiative.revealed.length+' / '+s.players.length+' 已抽':
     s.phase==='turn'?s.finished.length+' / '+s.players.length+' 完成':opening?c.ready.length+' / '+s.players.length+' 就绪':
     check?check.confirmed.length+' / '+check.required.length+' 已确认':'';
   return '<div class="public-now"><div class="row pi-top"><h3>'+(s.round&&!opening?'第 '+s.round+' 轮 · ':'')+stage(s)+'</h3>'+
@@ -93,7 +95,7 @@ export function touchFields(panel,picker,s) {
     const title=el.parentElement.firstChild.textContent.trim(),form=el.form;
     const options=[...el.options],target=el.name==='to',room=el.name==='room';
     const intent=['skill','makeupGift','donate','makeupStat','effect'].includes(form.id)||
-      form.id==='rocket'&&!s.sheet.plan.rocket||form.id==='offer'&&target||form.id==='juice'&&target&&options.length>1;
+      form.id==='rocket'&&!s.sheet.plan.rocket||form.id==='offer'&&(target||options.length>1)||form.id==='juice'&&target&&options.length>1;
     const field=el.parentElement;
     const alternative=room&&options.find(o=>['votes','plus','cancel'].includes(o.value));
     const roomPrompt=alternative?.value==='votes'?'加票或选房解毒':
@@ -102,7 +104,7 @@ export function touchFields(panel,picker,s) {
     const picked=(el.name==='item'&&['skill','makeupGift'].includes(form.id)||
       el.name==='stat'&&['donate','makeupStat'].includes(form.id))&&options.some(o=>o.defaultSelected);
     if(intent&&!picked||!options.length){
-      const promptText={room:roomPrompt,to:'选择玩家',item:'选择道具',stat:'选择基因'}[el.name]||'请选择';
+      const promptText={room:roomPrompt,to:'选择玩家',item:form.id==='offer'?'选择交易内容':'选择道具',stat:'选择基因'}[el.name]||'请选择';
       const prompt=new Option(options.length?promptText:'暂无可选目标','',true,true);
       prompt.disabled=true;
       el.prepend(prompt);el.selectedIndex=0;
@@ -174,7 +176,8 @@ export function touchFields(panel,picker,s) {
       }).filter(Boolean);
       if(multi.length&&selected.length)label.push(selected.length<=3?selected.map(el=>num(el.value)).join('、')+' 号':selected.length+' 人');
       const to=form.elements.namedItem('to')?.value,item=form.elements.namedItem('item')?.value;
-      if(to&&item&&form.id==='makeupGift')submit.textContent='申请补送给 '+num(to)+' 号 · '+item;
+      if(form.id==='offer')submit.textContent=offerCaption(to,item);
+      else if(to&&item&&form.id==='makeupGift')submit.textContent='申请补送给 '+num(to)+' 号 · '+item;
       else if(to&&item&&form.id==='skill')submit.textContent='送给 '+num(to)+' 号 · '+item;
       else if(form.id==='rocket'&&fields[0].value==='cancel')submit.textContent='取消袭击';
       else submit.textContent=label.length?caption+' · '+label.join(' → '):caption;

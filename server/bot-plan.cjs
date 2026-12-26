@@ -1,0 +1,173 @@
+'use strict';
+
+// The planner can read this player's sheet, the public board and its own
+// previous intention. Never use the other sheets, stock, votes or secret detox.
+const {byFloor, floor, neighbors} = require('../public/routes.mjs');
+const {styleFor} = require('./bot-style.cjs');
+const {depleted} = require('./bot-memory.cjs');
+const levels = Object.keys(byFloor);
+
+function pressure(room,s) {
+  const first = room.round === 1, final = room.round >= room.rounds;
+  const opponents = [...room.players.values(), ...room.examples]
+    .filter(p=>p.seat!==s.seat && (!s.eligible || s.eligible.includes(p.seat)));
+  const hurt = opponents.filter(p=>p.score>0 && p.score<=6).length;
+  const jobs = room.game.publicJobSeats
+    ? opponents.map(p=>room.game.publicJobSeats.get(p.id))
+    : (room.game.publicJobs || []).filter(job=>job!==s.job);
+  const sites = {
+    '101':first ? 5 : 9, '201':first ? 17 : final ? 3 : 9, '202':[0,10,7,17,15,6,13][room.round] || 8,
+    B101:room.hazards.length ? 6 : 3, B107:first ? 15 : final ? 6 : 10,
+    B202:Math.min(7,hurt*2), B204:first ? 2 : 16, B206:final ? 11 : 4,
+    B301:(room.round>=3 ? 10 : 5)+Math.min(12,4*hurt), B501:11, B503:5, B505:first ? 5 : 8, B601:3
+  };
+  if (jobs.includes('雇佣兵')) sites.B107+=6;
+  if (jobs.includes('富豪')) sites.B107+=3;
+  if (jobs.includes('饮品师')) sites.B601+=6;
+  // A fight confirms multiple visitors, not their identities. Anyone still
+  // nearby must move, so adjacent supply sites matter on the following turn.
+  const last = room.history?.at(-1);
+  if (last?.round===room.round-1) {
+    for (const [,id] of (last.report?.[1]||'').matchAll(/\b(B?\d{3}) (?:战斗|乱斗)/g)) {
+      if (sites[id]) sites[id]=Math.max(1,sites[id]-4);
+      const nearby = new Set(neighbors(id,{basic:true}));
+      for (const at of [...nearby]) for (const next of neighbors(at,{basic:true})) nearby.add(next);
+      nearby.delete(id);
+      for (const target of nearby) if (sites[target]) sites[target]+=4;
+    }
+    // Public ration reports reveal shortfalls, not inventories. Exempt
+    // players could also have revived. Never infer an exact seat position.
+    const others = new Set(opponents.map(p=>p.seat));
+    let missingWater=0, missingFood=0;
+    for (const [,seat,paid] of (last.report?.[5]||'').matchAll(/(\d+) 号(未交|交水和粮食|交水|交粮食)/g)) {
+      if (!others.has(+seat)) continue;
+      if (!paid.includes('水')) missingWater++;
+      if (!paid.includes('粮食')) missingFood++;
+    }
+    sites['101']+=Math.min(9,missingWater*3);
+    sites.B505+=Math.min(9,missingFood*3);
+    sites.B204+=Math.min(5,missingFood+missingWater);
+  }
+  for (const id in sites) if (depleted(room,s.seat,id)) sites[id]*=.35;
+  return sites;
+}
+
+// Rocket and blackout use the same forecasts, but only a blackout needs
+// a valuable room effect. Do not waste both on a closed, empty target.
+function chooseSite(room,s,kind='rocket') {
+  const sites=pressure(room,s);
+  const value = id => sites[id] - (s.gas.includes(id)&&id!=='202'?10:0)
+    + (kind==='block' && ['202','B204','201'].includes(id)?3:0);
+  return Object.keys(sites).filter(id=>id!==s.location && id!==s.plan.blockedRoom &&
+    !(kind==='block' && id===s.plan.rocket)).sort((a,b)=>value(b)-value(a))[0];
+}
+
+function destinationValues(room,s,next=false) {
+  const round=room.round+Number(next), final=round>=room.rounds;
+  // Cards about to be consumed are not a reserve for the next round.
+  const due=next && room.round>1 && !s.revived && (s.location!=='B204'||s.loot?.blocked);
+  const missing=item=>s.bag.filter(x=>x===item).length<=Number(due)+Number(s.plan.gift?.item===item);
+  const water=missing('水'), food=missing('粮食'), hungry=water||food;
+  const armed=s.combat?.gun, rich=s.bag.includes('金条');
+  const needsMeal=round>1 && hungry && (next || !s.revived);
+  const values={
+    '101':water?16:2,B505:food?16:2,B501:hungry?16:7,
+    '202':round===3 && hungry?22:round===4 && !armed?19:15,
+    B204:needsMeal?(water && food?23:13):1,
+    B301:s.hp<=6?30:s.hp<=8?21:10,
+    B107:armed?7:s.job==='雇佣兵'?23:rich&&!final?20:16,
+    B503:s.bag.includes('防毒面具')?4:10,
+    B206:final?19:9, B601:s.job==='饮品师'?18:6,
+    B701:round>2?8:1,'201':final?5:17,B101:s.job==='化学家'?14:6,
+    B202:s.hp<7?11:2,B304:final && s.speed>2?13:3
+  };
+  // A recently emptied deck is still a legal transit room. No other
+  // player's visit reveals whether the pile has since been replenished.
+  for (const id in values) if (depleted(room,s.seat,id)) values[id]=0;
+  return values;
+}
+
+// Forecast one turn using only exits the player knows. Temporary speed and
+// hypnosis expire at the end of this turn. No skill or draw is assumed.
+function nextGoal(room,s,allowGas=false) {
+  if (room.round>=room.rounds || s.shadow) return;
+  const speed=s.speed, dist=new Map([[s.location,0]]);
+  for (const [at,d] of dist) {
+    if (d>=speed) continue;
+    const options={rope:s.bag.includes('绳索'), helicopter:!d && at==='202'};
+    for(const id of neighbors(at,options)) {
+      if (dist.has(id) || (id==='102' && s.hp<=3)) continue;
+      dist.set(id,d+1);
+    }
+  }
+  const values=destinationValues(room,s,true), style=styleFor(room,s.seat);
+  const priority = id => values[id] - dist.get(id) - (id==='201'?6:0)
+    + (style==='aggressive' && id==='B107' && !s.combat?.gun && s.hp>4?10:0)
+    + (style==='cautious' && id==='B301' && s.hp<=8?7:0)
+    + (id==='B204' && values[id]>1 && style==='cautious'?8:0);
+  const choices=Object.keys(values).filter(id=>id!==s.location && dist.has(id) && values[id]>0
+    && (allowGas||id==='202'||s.bag.includes('防毒面具')||!s.gas.includes(id)));
+  const target=choices.sort((a,b)=>priority(b)-priority(a))[0];
+  return target && priority(target)>=10 ? target : undefined;
+}
+
+function atRisk(room,id,level) {
+  if (id==='202') return false;
+  if (id==='B501') return level==='B4' && room.hazards.includes('B5') ||
+    level==='B5' && room.hazards.includes('B4');
+  return floor(id)===level;
+}
+
+// A risk estimate, not the ballots. Use the same public attraction a
+// voter would see. Less certainty when many levels are still available.
+function forecastGas(room,s,sites) {
+  if (s.revived || s.bag.includes('防毒面具') || s.job==='意见领袖') return {};
+  const free=levels.filter(level=>!room.hazards.includes(level));
+  const forecast={};
+  let total=0;
+  for (const level of free) {
+    const traffic=Object.keys(sites).filter(id=>atRisk(room,id,level)).map(id=>sites[id]);
+    const score=Math.max(0,...traffic)*.65+traffic.reduce((a,b)=>a+b,0)*.35;
+    total+=(forecast[level]=Math.exp(score/5));
+  }
+  for (const level of free) forecast[level]/=total;
+  return forecast;
+}
+
+function vote(room,s,goal) {
+  const free=levels.filter(level=>!room.hazards.includes(level));
+  if (!free.length) return;
+  const safe=free.filter(level=>level!==floor(s.location) && !(s.location==='B501' && level==='B4'));
+  if (!safe.length) return free.find(x=>!atRisk(room,s.location,x))||free[0];
+  const sites=pressure(room,s);
+  const style=styleFor(room,s.seat), future=room.round<room.rounds;
+  const mask=s.bag.includes('防毒面具');
+  const need=destinationValues(room,s,true);
+  const immune=id=>mask||s.clearedGas?.includes(id);
+  // The same public evidence makes overlapping votes likely without sharing
+  // private ballots. Target the most attractive room, not the largest floor.
+  const score = level => {
+    let best=0, extra=0, cost=future && goal && !immune(goal) && atRisk(room,goal,level)?40:0;
+    for (const [id,value] of Object.entries(sites)) {
+      if (!atRisk(room,id,level)) continue;
+      const demand=id===s.plan.blockedRoom ? 0 : value;
+      best=Math.max(best,demand);
+      extra+=demand;
+      if (future && !immune(id)) {
+        // Leave a backup source open if the planned draw falls through.
+        if (goal && ['101','B505','B204','B501'].includes(id) && need[id]>10) cost+=15;
+        if (id==='B301' && s.hp<=6 && style!=='aggressive') cost+=17;
+        if (id==='B107' && s.job==='雇佣兵' && !s.combat?.gun) cost+=13;
+        if (id==='B601' && s.job==='饮品师' && !s.bag.includes('果汁')) cost+=10;
+        if (style==='cautious' && need[id]>=13) cost+=14;
+      }
+    }
+    // Only actions the voter took itself can add targeting evidence.
+    if (atRisk(room,s.plan.rocket,level)) best+=6;
+    if (s.plan.hypnosisTarget && s.plan.hypnosisTarget.to!==s.seat && atRisk(room,s.plan.hypnosisTarget.room,level)) best+=20;
+    return best+(extra-best)*0.35-cost;
+  };
+  return safe.map(level=>({level,points:score(level)})).sort((a,b)=>b.points-a.points)[0].level;
+}
+
+module.exports={pressure,chooseSite,destinationValues,nextGoal,vote,forecastGas};

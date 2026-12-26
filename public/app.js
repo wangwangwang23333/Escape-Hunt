@@ -1,15 +1,19 @@
 import {restorePrefs,settings,bindSettings,readSettings,startOptions,startSummary} from './match-settings.js';
 import {skills,skillReceipt} from './skill-card.js';
-import {endChoices} from './player-turn.js';
+import {bindChoices} from './choice-menu.js';
+import {endChoices,opportunity,skillCheck} from './player-turn.js';
 import {paneMemory} from './pane-memory.js';
-import {openJourney,syncJourney} from './journey.js';
+import {openJourney,syncJourney,closeJourney} from './journey.js';
+import {createForm,screenForm,togglePassword} from './access.js';
 import {turnAlert} from './turn-alert.js';
+import {tradeResponse} from './trade.js';
 import {myCard} from './initiative.js';
 import {syncRecap} from './recap.js';
 import {faceId,facePicker,joinFace} from './avatars.js';
 import * as items from './items.js';
-import {initNotebook,syncNotebook,restoreNotebook,focusPlayer,recordScan} from './notebook.js';
+import {initNotebook,syncNotebook,restoreNotebook,focusPlayer,recordScan,noteStatus} from './notebook.js';
 import {spawnChoice} from './atlas.js';
+import {showItemRule} from './room-info.js';
 import {spawn} from './routes.mjs';
 import * as ui from './handset.js';
 import {reveal,initCards} from './cards.js';
@@ -20,15 +24,19 @@ import {$,esc,num,time,stages,advanceText,locationFields,who,done,btn,icon,floor
 import {guide,openingTips} from './handbook.js';
 import * as view from './views.js';
 import {recoveryUI} from './recovery.js';
-const [path='',code='']=location.pathname.split('/').slice(1);
+let [path='',code='']=location.pathname.split('/').slice(1);
 const host=path==='host', phone=path==='join', root=$('#root'), modal=$('#modal');
 const pathKey=(device,id)=>'floor:'+device+':'+id;
-const key=pathKey(path,code), api='/api/rooms/'+code;
+let key=pathKey(path,code), api='/api/rooms/'+code;
 let music;
-let token=host||phone?localStorage.getItem(key)||'':'';
+const watching=path==='screen';
+let token=host||phone?localStorage.getItem(key)||'':watching&&code?sessionStorage.getItem(key)||'':'';
+let guest=null,awaitingScreen=false;
+let pendingMove;
 let state,cfg,skew=0,busy=false,toastId,sequence=0,stream,retry,order,confirmPos;
 let editVersion, noteTimer, noteQueue=Promise.resolve(), lastCommand=0;
 const reference=$('#reference'),picker=$('#touch-picker'),jobInfo=$('#job-info');
+const itemRule=$('#item-rule');
 const drafts=paneMemory(modal);
 const topPanel=()=>reference.open?reference:modal;
 let robotTimer,likeAfter=0,showFinalMap=location.hash==='#journey';
@@ -64,7 +72,10 @@ function dialog(title,body,kind='',hub=''){
   el.innerHTML='<div class="dialog-head"><h2 id="'+(tools?'reference':'dialog')+'-title" tabindex="-1"'+(phone?' autofocus':'')+'>'+esc(title)+'</h2>'+clock+
     (shortcuts?ui.shortcuts(kind):'')+exit+'</div><div class="dialog-body">'+body+'</div>';
   if(active)el.insertAdjacentHTML('beforeend',ui.dock(state,active));
-  if(phone&&!tools)ui.touchFields(el,picker,state);
+  if(phone&&!tools){
+    ui.touchFields(el,picker,state);
+    if(matchMedia('(pointer:fine)').matches)bindChoices(el);
+  }
   if(!el.open)el.showModal();
   el.scrollTop=0;
   if(tools||timed)tick();
@@ -81,7 +92,7 @@ function showOpeningAdvice(){
 function closePrivate(){
   pendingAdvice=null;
   drafts.clear();
-  clearTimeout(noteTimer);jobInfo.close();picker.close();reference.close();modal.close();
+  clearTimeout(noteTimer);itemRule.close();jobInfo.close();picker.close();reference.close();modal.close();
 }
 function updateReference(s,old){
   if(!reference.open)return;
@@ -121,7 +132,8 @@ function confirm(title,msg,act,label,id=''){
 }
 function erase(){
   closePrivate();forgetDraft(state);
-  if(localStorage.getItem(key)===token)localStorage.removeItem(key);
+  if(watching)sessionStorage.removeItem(key);
+  else if(localStorage.getItem(key)===token)localStorage.removeItem(key);
   if(host&&localStorage.floorLast===code)localStorage.removeItem('floorLast');
   token='';
 }
@@ -135,7 +147,7 @@ async function request(url,data,credential){
     const result=await r.json();
     if(!r.ok)throw Object.assign(new Error(result.error||'请求未完成'),{status:r.status});
     return result;
-  }catch(e){if(e.status)throw e;throw Error('连接失败，请检查局域网和电脑服务。')}
+  }catch(e){if(e.status)throw e;throw Error('连接失败，请检查网络或重试。')}
   finally{clearTimeout(t)}
 }
 function accept(room,result){
@@ -164,7 +176,41 @@ async function perform(type,data={}){
   if(modal.open)modal.close();
   paint(r.state);
 }
-const rec=recoveryUI({query:$,esc,number:num,dialog,modal,request,notify,perform,room:()=>state,clock:now,accept});
+// A temporary seat-picker grant cannot read a private hand or play a turn.
+async function guestRequest(url,data){
+  const room=url.split('/')[3];
+  try{return await request(url,data,guest?.room===room?guest.token:null)}
+  catch(e){
+    if(e.status===401){
+      guest=null;
+      if(!$('#join')){modal.close();entry()}
+      const input=$('#join [name=password]');
+      if(input){
+        input.closest('.gate-pass').hidden=false;
+        input.required=true;
+        input.placeholder='请输入房间密码';
+      }
+    }
+    throw e;
+  }
+}
+async function authorizeSeat(room,password){
+  try{
+    const result=await request('/api/rooms/'+room+'/access',{purpose:'seat',password});
+    guest={room,token:result.token};
+  }catch(e){
+    const input=$('#join [name=password]');
+    if(e.status===403&&input){
+      guest=null;
+      input.closest('.gate-pass').hidden=false;
+      input.required=true;
+      input.placeholder='请输入房间密码';
+      input.focus();
+    }
+    throw e;
+  }
+}
+const rec=recoveryUI({query:$,esc,number:num,dialog,modal,request:guestRequest,notify,perform,room:()=>state,clock:now,accept});
 function render(html){
   // A note autosave or an unrelated seat update must not discard a route.
   // Changed player, turn, travel permissions, position or hazards invalidate it.
@@ -197,10 +243,18 @@ function entry(){
   alertTurn(null);
   state=null;
   render(view.entry(code,localStorage.floorName||'',localStorage.floorAvatar));
-  if(code)rec.inspect(code,$('.launch')).catch(e=>notify(e.message));
+  if(code)rec.inspect(code,$('.launch')).catch(e=>{if(e.status!==401)notify(e.message)});
+}
+function screenEntry(){
+  awaitingScreen=true;
+  sequence++;stream?.abort();clearTimeout(retry);
+  closeJourney();sound.detach();erase();status('');state=null;
+  music?.dispose();music=null;
+  document.title='大屏模式 · 禁闭逃杀';
+  render(screenForm(code));
 }
 function fail(msg){
-  music?.close();
+  sound.detach();music?.dispose();music=null;
   state=null;closePrivate();
   render('<main class="phone"><section class="box launch"><h2>'+esc(msg)+'</h2><p>检查房间号和网络，或重新开房。</p>'+btn('reload','重新连接','primary')+(phone?btn('changeRoom','换个房间','text'):'<a class="text" href="/">回到首页</a>')+'</section></main>');
 }
@@ -208,10 +262,10 @@ const alertTurn=turnAlert();
 const incoming=s=>s?.sheet?.trades?.filter(t=>t.to===s.sheet.seat)||[];
 function refreshTrade(s,old){
   const next=s.sheet?.plan?.tradeReply;
-  const added=incoming(s).find(t=>!incoming(old).some(q=>q.id===t.id&&q.from===t.from&&q.item===t.item));
+  const added=incoming(s).find(t=>!incoming(old).some(q=>q.id===t.id&&q.from===t.from&&q.item===t.item&&q.want===t.want));
   if(modal.open&&modal.querySelector('.tr-panel')&&old?.sheet&&(
-      JSON.stringify([s.sheet?.trades,next,s.order,s.sheet?.bag])!==
-      JSON.stringify([old.sheet.trades,old.sheet.plan.tradeReply,old.order,old.sheet.bag]))){
+      JSON.stringify([s.sheet?.trades,next,s.order,s.sheet?.bag,s.sheet?.loot?.give])!==
+      JSON.stringify([old.sheet.trades,old.sheet.plan.tradeReply,old.order,old.sheet.bag,old.sheet.loot?.give]))){
     const form=modal.querySelector('#offer');
     const draft=form?new FormData(form):null;
     picker.close();
@@ -227,7 +281,7 @@ function refreshTrade(s,old){
       }
     }
   }
-  if(added)notify(num(added.from)+' 号请求交易'+added.item+'，请确认');
+  if(added)notify(num(added.from)+' 号'+(added.want?'想用'+added.item+'换你的'+added.want:'请求交易'+added.item+'，请确认'));
   else if(next&&next.id!==old?.sheet?.plan?.tradeReply?.id)notify(next.text);
 }
 function paint(s){
@@ -261,7 +315,7 @@ function paint(s){
   if(host&&s.phase==='lobby'){
     prefs=s.prefs||legacyPrefs;
     if(modal.open&&modal.dataset.kind==='settings'&&old){
-      if(s.capacity!==old.capacity||JSON.stringify(s.prefs)!==JSON.stringify(old.prefs)){
+      if(s.capacity!==old.capacity||s.passwordRequired!==old.passwordRequired||JSON.stringify(s.prefs)!==JSON.stringify(old.prefs)){
         modal.close();notify('对局设置已更新，请重新打开核对。');
       }else{
         // New arrivals may rule out a smaller capacity without changing the host's draft.
@@ -289,7 +343,7 @@ function paint(s){
   if(modal.open&&modal.dataset.kind==='confirm'&&['items','rations'].includes(s.phase)&&s.version!==editVersion)modal.close();
   if(phone)refreshTrade(s,old);
   if(phone&&alertTurn(s,navigator,!document.hidden)){
-    jobInfo.close();
+    itemRule.close();jobInfo.close();
     if(modal.open && !['personal','waiting','pin'].includes(modal.dataset.kind))modal.close();
     if(reference.open?!reference.dataset.hub:modal.open)notify('轮到你行动');
   }
@@ -310,11 +364,12 @@ function paint(s){
   }else if(phone&&changed&&s.phase==='turn'&&s.sheet&&s.order[s.finished.length+1]===s.sheet.seat)notify('下一位是你，请准备');
   if(phone||host||path==='screen')showRoll(s,old);
   if(!phone)ui.showCheers();
-  if(host){sound.cue(s,old);scheduleBot(s)}
+  if(host||watching)sound.cue(s,old);
+  if(host)scheduleBot(s);
   music?.update(s,old);
   if(changed&&phone)window.scrollTo(0,0);
   if(review&&modal.open&&modal.dataset.kind==='review')rec.review();
-  document.title=code+' · '+stages[s.phase]+' · 客厅主持台';
+  document.title=code+' · '+stages[s.phase]+' · 主持台';
   tick();
 }
 function scheduleBot(s){
@@ -341,7 +396,7 @@ function tick(){
     return;
   }
   const left=Math.max(0,Math.ceil((paused?s.remaining:s.deadline-now())/1000));
-  if(host)sound.timeout(s,left);
+  if(host||watching)sound.timeout(s,left);
   music?.timer(s,left);
   const hint=$('[data-hint]');
   const info=paused?'已暂停':!left?'时间到':'';
@@ -390,14 +445,14 @@ function tick(){
       if(!call)reference.querySelector('.dialog-head').append(el);
     }else call?.remove();
   }
-  const caption=(!left&&!paused?'时间到 · ':'')+code+' · '+stages[s.phase]+' · 客厅主持台';if(document.title!==caption)document.title=caption;
+  const caption=(!left&&!paused?'时间到 · ':'')+code+' · '+stages[s.phase]+' · 主持台';if(document.title!==caption)document.title=caption;
 }
 function status(text){
   const online=$('.online');if(online)online.textContent=text||'已连接';
   document.body.classList.toggle('offline',!!text);
 }
 async function connect(){
-  if(!code||((host||phone)&&!token))return;
+  if(!code||awaitingScreen||((host||phone)&&!token))return;
   const gen=++sequence;
   stream?.abort();clearTimeout(retry);stream=new AbortController();
   try{
@@ -413,6 +468,10 @@ async function connect(){
       const lines=buffer.split('\n');buffer=lines.pop();
       for(const line of lines){
         if(gen!==sequence)return;
+        if(line===':locked'){
+          if(watching)return screenEntry();
+          if(phone){sequence++;erase();entry();notify('请重新验证身份');return}
+        }
         if(line.startsWith(':cheer ')&&!phone){ui.fly(JSON.parse(line.slice(7)));continue}
         if(!line.startsWith('data:'))continue;
         const s=JSON.parse(line.slice(5));
@@ -423,6 +482,10 @@ async function connect(){
     throw Error('连接中断');
   }catch(e){
     if(gen!==sequence)return;
+    if(watching&&e.status===401){
+      if(token){sessionStorage.removeItem(key);token='';return connect()}
+      return screenEntry();
+    }
     if(e.status===401||e.status===404){
       erase();modal.close();
       if(phone&&e.status===401){entry();return}
@@ -494,19 +557,20 @@ function saveNotes(f,quiet=false){
   if(!f||!token||!me())return;
   const data=Object.fromEntries(new FormData(f));
   const id=me().id, used=token;
-  const msg=f.querySelector('.draft-hint');
-  if((!('job' in data)||data.job===state.private?.job)&&data.notes===state.private?.notes&&!f.dataset.dirty)return;
-  if(msg)msg.textContent='保存中…';
+  const sameDraft=()=>used===token&&me()?.id===id&&f.elements.job?.value===data.job&&f.elements.notes?.value===data.notes;
+  if((!('job' in data)||data.job===state.private?.job)&&data.notes===state.private?.notes&&!f.dataset.dirty)
+    return noteStatus(f,'saved');
+  noteStatus(f,'pending');
   noteQueue=noteQueue.catch(()=>{}).then(async()=>{
     if(!token||used!==token||me()?.id!==id)return;
     const result=await request(api+'/action',{type:'save',...data},used);
     if(used===token&&me()?.id===id&&result.state.version>=state.version)paint(result.state);
-    if(used===token&&me()?.id===id&&f.elements.job?.value===data.job&&f.elements.notes?.value===data.notes){
+    if(sameDraft()){
       try{if(JSON.parse(sessionStorage.getItem(draftKey(state))||'null')?.notes===data.notes)forgetDraft(state)}catch{}
-      delete f.dataset.dirty;if(msg)msg.textContent='已保存';
+      delete f.dataset.dirty;noteStatus(f,'saved');
     }
   }).catch(e=>{
-    if(msg)msg.textContent='保存失败。请检查连接，保留窗口后重试。';
+    if(sameDraft())noteStatus(f,'failed');
     if(!quiet)throw e;
     if(!f.isConnected)notify('笔记未保存，请重新检查网络');
   });
@@ -642,7 +706,19 @@ async function click({act,id,seat,tab,tradeId}){
     }
     case 'fillOrderOK':return perform('initiative',{fill:true,round:s.round,expectedVersion:editVersion});
     case 'stepItem':items.stepItem(s,id);return paint(s);
-    case 'itemsDone':return perform('items',{...items.selection(s),expectedVersion:s.version});
+    case 'itemsDone':{
+      const draft=items.selection(s),choice=opportunity(s,'items',draft);
+      if(choice)return dialog('确认道具',skillCheck(s,choice,'acceptItems','不安排果汁，提交'),'confirm');
+      return perform('items',{...draft,expectedVersion:s.version});
+    }
+    case 'acceptItems':
+      if(s.phase!=='items'||editVersion!==s.version)throw Error('道具已更新，请重新确认');
+      return perform('items',{...items.selection(s),expectedVersion:editVersion});
+    case 'acceptMove':{
+      if(!pendingMove||s.phase!=='turn'||pendingMove.version!==s.version||editVersion!==s.version)
+        throw Error('行动已更新，请重新选择路线');
+      return sheet(pendingMove.data);
+    }
     case 'stageDrinks':{
       if(drafts.restore('stageDrinks')){editVersion=s.version;tick();return}
       dialog('安排果汁',items.stageDrinks(s),'sheet');drafts.mark('stageDrinks');return;
@@ -668,6 +744,7 @@ async function click({act,id,seat,tab,tradeId}){
       return;
     }
     case 'sound':return sound.toggle();
+    case 'itemRule':return showItemRule(id);
     case 'book':
       dialog('职业版规则手册',play.rulebook(id),'book');
       topPanel().dataset.section=id||'';
@@ -693,7 +770,7 @@ async function click({act,id,seat,tab,tradeId}){
       if(s.sheet?.job!=='驯兽师'||modal.dataset.kind!=='confirm'||editVersion!==s.version)
         throw Error('行动已更新，请重新选择猎犬目的地');
       return sheet({op:'skill',room:id});
-    case 'accept':case 'reject':return sheet({op:act,from:+id,tradeId});
+    case 'accept':case 'reject':return sheet(tradeResponse(s,act,id,tradeId));
     case 'air':return sheet({op:act,round:+id});
     case 'ground':return sheet({op:'take',item:id});
     case 'discard':return confirm('确认丢弃','将 1 张'+id+'留在当前房间？','discardOK','确认丢弃',id);
@@ -701,11 +778,9 @@ async function click({act,id,seat,tab,tradeId}){
     case 'gold':return confirm('使用金条','消耗 1 金条，查看库存并挑选 1 张非金条道具。不占普通抽卡次数。','goldOK','确认使用');
     case 'goldOK':return sheet({op:'gold'});
     case 'reload':return location.reload();
-    case 'create':{
-      const room=await request('/api/rooms',{});
-      localStorage.setItem(pathKey('host',room.code),room.token);
-      localStorage.floorLast=room.code;location.href='/host/'+room.code;return;
-    }
+    case 'create':return dialog('创建房间',createForm(),'create');
+    case 'revealPass':return togglePassword((topPanel().open?topPanel():root).querySelector('input[name=password]'));
+    case 'leaveScreen':sessionStorage.removeItem(key);location.replace('/screen');return;
     case 'full':
       if(document.fullscreenElement)return document.exitFullscreen();
       if(document.documentElement.requestFullscreen)return document.documentElement.requestFullscreen();
@@ -752,7 +827,12 @@ async function click({act,id,seat,tab,tradeId}){
       const f=$('#join [name=code]');
       if(f&&!f.reportValidity())return;
       const room=f?.value||code;
-      if(room&&!await saved(room))return rec.inspect(room,$('.launch'),true);
+      if(room&&!await saved(room)){
+        const pass=$('#join [name=password]');
+        if(pass&&!pass.reportValidity())return;
+        if(pass||guest?.room!==room)await authorizeSeat(room,pass?.value);
+        return rec.inspect(room,$('.launch'),true);
+      }
       return;
     }
     case 'pin':return rec.secret();
@@ -806,7 +886,7 @@ async function click({act,id,seat,tab,tradeId}){
     case 'start':case 'demo':{
       return dialog(act==='demo'?'体验主持流程':'确认开局',startSummary(prefs,s.players,act==='demo'),'confirm');
     }
-    case 'begin':return perform(id,startOptions(prefs,id==='demo'));
+    case 'begin':return perform(id,startOptions(prefs,id==='demo',s.players.length));
     case 'publish':return dialog('编辑公示',view.publish(s),'publish');
     case 'order':order=s.order.slice();return dialog('调整本轮顺序',view.editOrder(s,order),'order');
     case 'up':case 'down':{
@@ -883,12 +963,42 @@ document.addEventListener('submit',e=>{
       if(editVersion!==state.version)throw Error('行动已更新，请重新选择猎犬目的地');
       return confirm('负重已满，仍派往 '+d.room+'？','普通物资装不下，空手返回也会消耗 1 次。','dogOK','仍要派出',d.room);
     }
-    if(f.dataset.sheet!==undefined||f.id==='move')return sheet(play.sheetData(f,fd));
+    if(f.id==='move'){
+      const data=play.sheetData(f,fd),choice=opportunity(state,'move');
+      if(!choice)return sheet(data);
+      pendingMove={version:state.version,data};
+      const dest=data.path.at(-1)||state.sheet.location;
+      return dialog('确认移动',skillCheck(state,choice,'acceptMove','按原路线到 '+dest),'confirm');
+    }
+    if(f.dataset.sheet!==undefined)return sheet(play.sheetData(f,fd));
     if(f.id==='claim'||f.classList.contains('approve-seat'))return rec.submit(f,d);
+    if(f.id==='new-room'){
+      const room=await request('/api/rooms',{password:d.password});
+      localStorage.setItem(pathKey('host',room.code),room.token);
+      localStorage.floorLast=room.code;location.href='/host/'+room.code;return;
+    }
+    if(f.id==='watch'){
+      // Unlock audio during the gesture. A full navigation would throw that
+      // permission away before the projector received its first event.
+      sound.prime();
+      const result=await request('/api/rooms/'+d.code+'/access',{purpose:'screen',password:d.password});
+      if(!f.isConnected)return;
+      code=d.code;key=pathKey('screen',code);api='/api/rooms/'+code;token=result.token;
+      if(token)sessionStorage.setItem(key,token);
+      else sessionStorage.removeItem(key);
+      f.reset();
+      window.history.replaceState(null,'','/screen/'+code);
+      await initMusic();
+      awaitingScreen=false;
+      void connect();return;
+    }
     if(f.id==='join'){
-      if(!await saved(d.code))accept(d.code,await request('/api/rooms/'+d.code+'/join',{name:d.name.trim(),avatar:faceId(d.avatar)}));
+      if(await saved(d.code))return;
+      await authorizeSeat(d.code,d.password);
+      if(await rec.inspect(d.code,$('.launch')))return;
+      accept(d.code,await guestRequest('/api/rooms/'+d.code+'/join',{name:d.name.trim(),avatar:faceId(d.avatar)}));
     }else if(f.id==='notes'){
-      clearTimeout(noteTimer);await saveNotes(f);reference.close();notify('已保存');
+      clearTimeout(noteTimer);await saveNotes(f,true);
     }else if(f.id==='settings'){
       const data=readSettings(f,state.players);
       if(data.capacity<state.players.length)throw Error('已有 '+state.players.length+' 人入座，请提高人数上限。');
@@ -902,11 +1012,25 @@ document.addEventListener('submit',e=>{
 });
 document.addEventListener('input',e=>{
   if(e.target.closest('.gene-set'))play.tally();
+  if(e.target.name==='code'&&['watch','join'].includes(e.target.form?.id)){
+    const input=e.target.form.elements.password;
+    if(input){
+      input.required=false;
+      input.placeholder='未设置可留空';
+      input.value='';
+    }
+    guest=null;
+  }
+  if(e.target.name==='removePassword'){
+    const input=e.target.form.elements.password;
+    input.disabled=input.nextElementSibling.disabled=e.target.checked;
+    if(input.disabled)input.value='';
+  }
   if(e.target.id==='find-rule')play.findRule(e.target);
   const form=e.target.form;
   if(form?.id==='notes'&&['notes','job'].includes(e.target.name)){
     try{sessionStorage.setItem(draftKey(state),JSON.stringify({notes:form.elements.notes.value,base:state.private.notes}))}catch{}
-    form.dataset.dirty='1';form.querySelector('.draft-hint').textContent='未保存';
+    form.dataset.dirty='1';noteStatus(form,'dirty');
     clearTimeout(noteTimer);noteTimer=setTimeout(()=>saveNotes(form,true),650);
   }
 });
@@ -935,7 +1059,7 @@ function shield(){
   if(reference.open&&reference.dataset.kind==='personal'&&$('#notes')?.dataset.dirty){
     clearTimeout(noteTimer);void saveNotes($('#notes'),true);
   }
-  jobInfo.close();picker.close();reference.close();
+  itemRule.close();jobInfo.close();picker.close();reference.close();
   if(phone)drafts.hold();
   if(['draw','sheet','order','confirm'].includes(modal.dataset.kind)&&phone){modal.replaceChildren();modal.close()}
 }
@@ -943,15 +1067,16 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)shield();el
 window.addEventListener('pagehide',shield);
 window.addEventListener('pageshow',e=>{if(e.persisted)connect()});
 window.addEventListener('online',connect);
+async function initMusic(){
+  try { music=(await import('./screen-music.js')).screenMusic(notify,cfg.build,code); }
+  catch { notify('音乐控件未加载，可刷新页面重试。'); }
+}
 async function boot(){
-  if(host)sound.wireSound();
+  if(host||watching)sound.wireSound(watching,notify);
   if(phone){initCards();initRitual();initNotebook();ui.wireSwipe(swipeBy)}
   await play.loadBook();
   cfg=await request('/api/config');skew=cfg.serverTime-Date.now();
-  if(code&&(path==='screen'||(host&&token))){
-    try { music=(await import('./screen-music.js')).screenMusic(notify,cfg.build,code); }
-    catch { notify('音乐控件未加载，可刷新页面重试。'); }
-  }
+  if(code&&(watching||host&&token))await initMusic();
   if(!path){
     const last=localStorage.floorLast;
     let recent='';
@@ -960,8 +1085,10 @@ async function boot(){
     }
     return render(view.home(recent,cfg.persistent));
   }
+  if(code||watching)setInterval(tick,250);
+  if(watching&&!code)return screenEntry();
   if(host&&!token){location.replace('/screen/'+code);return}
   if(phone&&(!code||!token))return entry();
-  setInterval(tick,250);await connect();
+  await connect();
 }
 boot().catch(e=>fail(e.message));

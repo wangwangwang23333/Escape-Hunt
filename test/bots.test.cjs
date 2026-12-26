@@ -9,6 +9,7 @@ const {neighbors} = require('../public/routes.mjs');
 test('一部手机与八个人机完整六轮，48 次人机行动，水粮和掷骰都不等虚拟手机', async t => {
   // Use a reproducible table that survives all six rounds. Random UUIDs,
   // HTTP tokens and all production modules remain unmodified on disk.
+  t.mock.timers.enable({apis:['setTimeout']});
   let seed = 627;
   t.mock.method(crypto, 'randomInt', (min, max) => {
     if (max === undefined) { max = min; min = 0; }
@@ -47,6 +48,7 @@ test('一部手机与八个人机完整六轮，48 次人机行动，水粮和�
   const sheet = (op, data) => act(human,'sheet',{op,...data});
   const at = () => ({phase:s.phase,round:s.round,current:s.current});
   const next = () => act(host,'advance',at());
+  await act(host,'capacity',{capacity:9});
   await act(host,'fillBots');
   const jobs = ['饮品师','预言家','驯兽师','黑客','雇佣兵','入殓师','意见领袖','富豪','暗影使者'];
   await act(host,'start',{guided:true, interactive:true, jobs, rounds:6});
@@ -85,8 +87,30 @@ test('一部手机与八个人机完整六轮，48 次人机行动，水粮和�
     } else if (s.phase === 'dice') {
       const die = s.checks.dice;
       assert.notEqual(die.seat,1);
-      await act(host,'roll',{id:die.id});
-      assert.ok(s.checks.dice.result > 0);
+      if(!dice){
+        await act(host,'pause');
+        t.mock.timers.tick(3000);
+        assert.equal((await request(host,'')).checks.dice.result,null,'暂停后不代投');
+        await act(host,'resume');
+      }
+      t.mock.timers.tick(1300);
+      s=await request(host,'');
+      assert.equal(s.checks.dice.id,die.id);
+      const rolled=s.checks.dice.result;
+      assert.ok(rolled>=1&&rolled<=6,'人机在服务器自行投骰');
+      if(!dice){
+        const originalVersion=s.version;
+        t.mock.timers.tick(3000);
+        assert.equal((await request(host,'')).version,originalVersion,'同一瓶只结算一次');
+        await act(host,'undo');
+        assert.equal(s.checks.dice.result,null);
+        t.mock.timers.tick(2500);
+        assert.equal((await request(host,'')).checks.dice.result,null,'回溯后等待继续');
+        await act(host,'resume');
+        t.mock.timers.tick(1300);
+        s=await request(host,'');
+        assert.equal(s.checks.dice.result,rolled,'回溯锁定原始点数');
+      }
       dice++;
       await next();
     } else {

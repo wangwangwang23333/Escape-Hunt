@@ -137,8 +137,15 @@ export function screenMusic(notify,build,room) {
     paint();
   }
   button.onclick=e=>{e.stopPropagation();void toggle()};
-  window.addEventListener('pagehide',()=>{close();channel?.close();channel=null});
-  window.addEventListener('pageshow',e=>{if(e.persisted&&!channel)link()});
+  const hide=()=>{close();channel?.close();channel=null};
+  const show=e=>{if(e.persisted&&!channel)link()};
+  window.addEventListener('pagehide',hide);
+  window.addEventListener('pageshow',show);
+  function dispose(){
+    window.removeEventListener('pagehide',hide);
+    window.removeEventListener('pageshow',show);
+    hide();
+  }
   link();paint();
-  return {panel,update,timer,close};
+  return {panel,update,timer,close,dispose};
 }

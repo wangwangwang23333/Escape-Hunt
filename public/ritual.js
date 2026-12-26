@@ -141,6 +141,7 @@ function dice(s, viewer) {
       (!result ? gesture : '')+'</div>'+
     (result ? '<div class="rt-result" role="status" data-face="'+result+'"><b>'+result+' 点</b><strong>'+outcomes[result-1]+'</strong>'+
       (result===6 ? '<span>上限 10 血</span>' : '')+'</div>'+(viewer?'<div class="rt-hint">等待房主继续</div>':'') :
+      owner?.bot ? '<div class="rt-roller">'+roller+'<span>'+(s.remaining===null?'自动投骰中':'继续后自动投骰')+'</span></div>' :
       mine ? btn('roll','投骰','primary jumbo') :
         '<div class="rt-roller"><span>等待</span>'+roller+'<span>投骰</span></div>')+
     '</div>';

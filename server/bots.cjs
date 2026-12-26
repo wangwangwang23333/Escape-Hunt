@@ -1,58 +1,86 @@
 'use strict';
 
 const {randomInt} = require('node:crypto');
-const {ids, spawn, byFloor, floor, pathTo, distance} = require('../public/routes.mjs');
+const {spawn, byFloor, floor, pathTo, distance} = require('../public/routes.mjs');
 const sheets = require('./sheets.cjs');
+const trades = require('./bot-trade.cjs');
+const {styleFor} = require('./bot-style.cjs');
 const stock = require('./stock.cjs');
+const meal=require('./bot-meal.cjs');
+const {selectPath}=require('./bot-route.cjs');
+const {observeDraw,arrive,depleted}=require('./bot-memory.cjs');
+const {chooseSite,nextGoal,vote}=require('./bot-plan.cjs');
 const {owesRations} = require('./settle.cjs');
 
 const levels = Object.keys(byFloor);
 const seats = room => room.examples.filter(p => p.bot);
 const pick = items => items.length ? items[randomInt(items.length)] : undefined;
 const count = (cards, item) => cards.filter(x => x === item).length;
-const action = (room, id) => (op, args = {}) => sheets.modify(room, id, {op, ...args});
-const priorities = {
-  垃圾:-5, 绳索:2, 刀:5, 手枪:9, 霰弹枪:12, 金条:7, 水:8, 粮食:8, 药片:9, 肾上腺素:7,
-  果汁:4, 火箭筒:5, 循环回收装置:9, 防毒面具:16, 次元口袋:30
+const action = (room, id) => (op, args = {}) => {
+  if (['draw','pick','discard','keep'].includes(op)) observeDraw(room,room.sheets.get(id),op,args);
+  return sheets.modify(room,id,{op,...args});
 };
+const {keep,cheapestSlot}=require('./bot-bag.cjs');
 
-function value(s, item) {
-  if (item === '水' || item === '粮食') return s.bag.includes(item) ? 4 : 12;
-  if (item === '药片' && s.hp < 7) return 14;
-  return priorities[item] ?? 1;
-}
-function lighten(s, act) {
+function lighten(room, s, act) {
   while (stock.over(s)) {
-    // Try dropping a single loose card before breaking a shared air package.
-    const cost = item => {
-      const copy = {bag:[...s.bag], bundle:structuredClone(s.bundle), job:s.job};
-      stock.remove(copy, item);
-      return value(s, item) + (stock.weight(copy) < stock.weight(s) ? 0 : 20);
-    };
-    const first = [...new Set(s.bag)].sort((a,b) => cost(a) - cost(b))[0];
-    act('discard', {item:first});
+    const slot = cheapestSlot(room,s);
+    if (!slot) break;
+    for (const item of slot.discard) act('discard',{item});
   }
 }
 
 function prepare(room) {
   for (const {id} of seats(room)) {
     const s = room.sheets.get(id), act = action(room, id);
+    const style = styleFor(room,s.seat);
     if (!s.ready && room.round === 1) {
-      const [power, speed, load] = pick([[3,4,3],[4,3,3],[3,3,4],[2,4,4]]);
-      act('build', {power, speed, load, location:pick(spawn)});
+      // Even the aggressive opening must fit all three starting gold bars.
+      const [power, speed, load] = style==='aggressive' ? (s.job==='富豪' ? [4,3,3] : [5,3,2]) :
+        style==='cautious' ? [2,4,4] : s.job === '富豪' ? [3,3,4] :
+        s.job === '雇佣兵' ? [4,4,2] : pick([[3,4,3],[4,3,3],[3,3,4],[2,4,4]]);
+      // Choose a starting wing from the map, without looking at anyone
+      // else's spawn. The rich can spend gold in the armory or warehouse.
+      const starts = {
+        雇佣兵:speed>=4 ? ['103','B103','B307'] : ['103'],
+        富豪:['103','B402','B603'],
+        驯兽师:['B103','103','B307'],
+        饮品师:['B603','B402'],
+        慈善家:['B103','B307','B603']
+      };
+      act('build', {power, speed, load, location:pick(starts[s.job] || spawn)});
     }
     if (!s.shadow && s.points) {
-      const speed = Math.min(s.points, Math.max(0, 4 - s.speed));
-      const load = Math.min(s.points - speed, Math.max(0, 4 - s.load));
+      const mobility = style==='aggressive' ? 3 : style==='cautious' ? 5 : 4;
+      const speed = Math.min(s.points, Math.max(0, mobility - s.speed));
+      const load = Math.min(s.points - speed, Math.max(0, mobility - s.load));
       act('bonus', {power:s.points - speed - load, speed, load});
     }
-    if (!s.shadow) lighten(s, act);
+    if (!s.shadow) lighten(room,s,act);
+  }
+}
+
+// Once a deal is complete, take first pick of the supplies without
+// disturbing the relative order of any other seat.
+function prioritize(room) {
+  if (room.phase !== 'talk' || room.game.openingPending || room.game.initiative?.pending) return;
+  for (const {id,seat} of seats(room)) {
+    const s=room.sheets.get(id);
+    if (s?.job !== '意见领袖' || s.shadow || s.plan.orderSet || !room.order.includes(seat)) continue;
+    action(room,id)('order',{order:[seat,...room.order.filter(n=>n!==seat)]});
   }
 }
 
 function giftStat(s) {
+  // Spare load costs little; falling below the weight of the bag can
+  // force a discard next round. Preserve mobility and the last speed.
+  const spare = {
+    power:s.power-3,
+    speed:s.speed-3,
+    load:s.bag.includes('次元口袋') ? s.load : s.load-stock.weight(s)-1
+  };
   return ['power','speed','load'].filter(k=>s[k]>(k==='speed'?1:0))
-    .sort((a,b)=>s[b]-s[a])[0];
+    .sort((a,b)=>spare[b]-spare[a])[0];
 }
 function respondMakeup(room) {
   const bot=seats(room).find(p=>p.seat===room.game.makeup?.to);
@@ -62,22 +90,15 @@ function respondMakeup(room) {
 }
 function arrangeBag(room,seat) {
   const bot=seats(room).find(p=>p.seat===seat);
-  if(bot)lighten(room.sheets.get(bot.id),action(room,bot.id));
+  if(bot)lighten(room,room.sheets.get(bot.id),action(room,bot.id));
 }
 
 // Trade replies are separate commits. A delayed callback can act on exactly
 // one offer, even when its sender has already replaced or withdrawn it.
 function respond(room, offerId) {
-  for (const {id,seat} of seats(room)) {
+  if (room.phase==='talk') return trades.respond(room,offerId);
+  for (const {id} of seats(room)) {
     const s = sheets.view(room, id), act = action(room, id);
-    if (room.phase === 'talk') {
-      for (const {from,to,item,id:tradeId} of s.trades) {
-        if (to !== seat || (offerId && tradeId !== offerId) || !room.game.trades.some(t=>t.id===tradeId)) continue;
-        const accept = item === '顺位卡' ? room.order.indexOf(from) < room.order.indexOf(to) :
-          value(s, item) > 0 && !stock.over({...s, bag:[...s.bag,item]});
-        act(accept ? 'accept' : 'reject', {from, tradeId});
-      }
-    }
     if (room.phase === 'turn' && s.gift && !s.gift.stat) {
       const stat = giftStat(s);
       if (stat) act('donate', {stat});
@@ -85,131 +106,219 @@ function respond(room, offerId) {
   }
 }
 
-// Decisions use only public information and the same personal view available
-// to a phone. In particular, no remote inventory or opponent location is read.
-function selectPath(room, s) {
-  if (s.forced) return pathTo(s.location, s.forced, {basic:true});
-  const needWater = !s.bag.includes('水'), needFood = !s.bag.includes('粮食');
-  const hungry = needFood || needWater;
-  const desirability = {
-    '101':needWater ? 21 : 5, B505:needFood ? 21 : 5, B501:hungry ? 18 : 10,
-    '202':room.round === 3 ? 24 : 12, B204:room.round > 1 && hungry ? 22 : 3,
-    B301:s.hp < 8 ? 20 : 10, B107:13, B503:7, B206:8, B601:6, B701:3,
-    '201':15, B101:6, B202:s.hp < 7 ? 6 : 2
-  };
-  const paths = [];
-  for (const target of ids) {
-    if (target === s.location) continue;
-    const path = pathTo(s.location, target, s.travel);
-    if (!path || path.length > s.maxSteps) continue;
-    let score = randomInt(14) - path.length;
-    if (s.shadow) score += ['101','B501','202','B204','B505','B107'].includes(target) ? 14 : 0;
-    else {
-      score += desirability[target] || 0;
-      if (path.includes('102')) score -= 9;
-      if (s.gas.includes(target) && target !== '202' && !s.revived && !s.bag.includes('防毒面具')) score -= 28;
-    }
-    paths.push({path, score});
-  }
-  return paths.sort((a,b) => b.score - a.score)[0].path;
+// Score is the last public HP update. Use the table order to break ties,
+// never the live sheet (movement, combat and equipment can still be secret).
+function leadingSeat(room,candidates) {
+  const hp = new Map([...room.players.values(),...room.examples].map(p=>[p.seat,p.score]));
+  return room.order.filter(n=>candidates.includes(n))
+    .sort((a,b)=>(hp.get(b)??0)-(hp.get(a)??0))[0];
 }
 
 function move(room, id, act) {
   const s = sheets.view(room, id);
   if (s.plan.moved) return;
-  if (!s.shadow && !s.revived && !s.forced && s.job === '私家侦探' && (s.used.track || 0) < 3 && randomInt(3) === 0) {
-    const to = pick(room.finished.filter(n => s.eligible.includes(n) && !s.targeted.includes(n)));
-    if (to) return act('skill', {to});
+  const path = selectPath(room,s);
+  if (s.shadow || s.forced) return act('move',{path});
+  if (s.job === '私家侦探' && !s.revived && (s.used.track || 0) < 3) {
+    const to = leadingSeat(room,room.finished.filter(n=>s.eligible.includes(n) && !s.targeted.includes(n)));
+    const style = styleFor(room,s.seat);
+    const dangerous = s.gas.includes(path.at(-1)) && path.at(-1)!=='202' && !s.bag.includes('防毒面具');
+    const chase = s.combat.gun && s.combat.strength >= (style==='aggressive'?5:7) && s.hp>=5;
+    const stranded = s.speed<=2 && !['B301','B204','202'].includes(path.at(-1));
+    const resupply=meal.sites.has(path.at(-1)) && meal.due(room,s) && meal.missing(s).length;
+    if (to && (dangerous || (!resupply && (chase || (stranded && s.hp>=6 && style!=='cautious')))))
+      return act('skill', {to});
   }
-  const path = selectPath(room, s);
-  if (!s.shadow && s.job === '催眠师' && !s.hypnotized && !s.forced && s.hp < 10 &&
-      distance(s.location, path.at(-1)) <= 5) {
-    act('skill', {to:s.seat, room:path.at(-1)});
-    return act('move', {path:pathTo(s.location, path.at(-1), {basic:true})});
+  const canAmbush = s.job==='催眠师' &&
+    (s.bag.includes('火箭筒') || (s.gas.length && room.round>=3 && s.hp>=6)) &&
+    s.eligible.some(n=>n!==s.seat && !room.finished.includes(n) && !s.targeted.includes(n));
+  if (s.job === '催眠师' && !s.hypnotized && (s.used.hypnosis||0)<4 && s.hp<10 &&
+      (!canAmbush || s.hp<=3)) {
+    const basic = pathTo(s.location, path.at(-1), {basic:true});
+    if (basic?.length<=5 && !basic.includes('102')) {
+      act('skill', {to:s.seat, room:path.at(-1)});
+      return act('move', {path:basic});
+    }
   }
   // A shortcut may have been disabled in secret. Retry along ordinary
   // passages only, with all effects of the failed movement discarded.
   const before = structuredClone(room.sheets.get(id));
   try { act('move', {path}); }
   catch (error) {
-    if (error.status !== 409 || s.forced) throw error;
+    if (error.status !== 409) throw error;
     Object.assign(room.sheets.get(id), before);
     act('move', {path:selectPath(room, {...s, travel:{basic:true}})});
   }
 }
 
+function sendDog(room,s,act) {
+  if (s.job!=='驯兽师' || (s.used.dog||0)>=4 || s.plan.dog) return;
+  // A full pack cannot hold even a single ordinary card; conserve a use.
+  if (!s.bag.includes('次元口袋') && stock.weight(s)>=s.load) return;
+  const covered = s.revived || (s.location==='B204' && !stock.view(room,s).blocked);
+  const final = room.round>=room.rounds;
+  const needGun = !s.bag.some(x=>['霰弹枪','手枪'].includes(x));
+  const preferred = [s.hp<7 && 'B301',
+    !covered && !s.bag.includes('水') && '101',!covered && !s.bag.includes('粮食') && 'B505',
+    final && 'B206',needGun && 'B107','202','B501','B301','B206','B107','B601'];
+  const target = preferred.find(t=>t && t!==s.location && !depleted(room,s.seat,t) && distance(s.location,t)<=5);
+  if (target) act('skill',{room:target});
+}
+
 function gather(room, s, act) {
   const loot = () => stock.view(room, s);
-  const best = items => items.slice().sort((a,b) => value(s,b) - value(s,a));
-  if (s.job === '驯兽师' && (s.used.dog || 0) < 4 && !s.plan.dog) {
-    const target = ['101','B505','B501','202','B301','B107']
-      .find(t => t !== s.location && distance(s.location,t) <= 5 &&
-        !(t === '101' && s.bag.includes('水')) && !(t === 'B505' && s.bag.includes('粮食')));
-    if (target) act('skill', {room:target});
-  }
-  if (loot().canGold && room.round < room.rounds) {
-    act('gold');
-    act('pick', {item:best(loot().gold)[0]});
-    lighten(s, act);
-  }
+  const worth = item => keep(room,s,item,true);
+  const best = items => items.slice().sort((a,b) => worth(b) - worth(a));
+  // Try a complementary room before taking our own draw. A full bag
+  // would prevent a dog from collecting the card in the first place.
+  sendDog(room,s,act);
   const {canDraw, limit, deckSize, drops} = loot();
   if (canDraw) {
-    const count = Math.min(limit, s.location === 'B503' ? 5 : Math.max(1, s.load - stock.weight(s) + 1));
+    // Physical positions are sampled blind, never sorted by the hidden deck.
+    const fullDraw = ['B503','B107','B301','B501'].includes(s.location) || s.bag.includes('次元口袋');
+    const count = fullDraw ? limit : Math.min(limit,Math.max(1,s.load-stock.weight(s)+1));
     const available = Array.from({length:deckSize}, (_,i) => i);
     const indices = Array.from({length:count}, () => available.splice(randomInt(available.length),1)[0]);
     act('draw', {count, indices});
     if (s.choices.length) act('keep', {items:best(s.choices).slice(0,2)});
-    lighten(s, act);
+    lighten(room,s,act);
   }
-  if (drops.length) {
-    const worth = pack => pack.items.reduce((n,x) => n + value(s,x), 0);
-    const pack = drops.sort((a,b) => worth(b) - worth(a))[0];
-    act('air', {round:pack.round});
-    lighten(s, act);
+  // Draw first. Only pay for the extra selection if the free draw did
+  // not already supply the gun or medicine we came for. At the finale
+  // keep the conversion unless survival itself calls for medicine.
+  const needGun = !s.bag.some(x=>x==='手枪' || x==='霰弹枪' || (x==='刀' && s.job==='雇佣兵'));
+  const needPill = s.hp<=7 && !s.bag.includes('药片');
+  const shortage = meal.due(room,s) && s.location==='B501' ? meal.missing(s) : [];
+  const hungry = shortage.length && !(s.boost && s.hp===1);
+  const lethal = hungry && !s.boost && !s.plan.hypno && needPill && s.hp<=shortage.length;
+  const rescue = lethal || s.location==='B301' && needPill && s.hp<=3;
+  const upgrade = (s.location==='B107' && needGun) || (s.location==='B301' && needPill) ||
+    (s.location==='B501' && (needGun || needPill || hungry));
+  if ((rescue || (room.round<room.rounds && upgrade)) && loot().canGold) {
+    act('gold');
+    const visible = loot().gold;
+    const provision = hungry && shortage.find(x=>visible.includes(x));
+    const item = needPill && visible.includes('药片') ? '药片' :
+      provision && (lethal || !needGun || !visible.some(x=>['手枪','霰弹枪'].includes(x))) ? provision : best(visible)[0];
+    act('pick',{item});
+    lighten(room,s,act);
   }
-  for (const item of best(loot().ground)) {
-    if (value(s, item) > 0 && !stock.over({...s,bag:[...s.bag,item]})) act('take', {item});
+  if (loot().canDiscard) {
+    for (const item of [...s.bag]) if (item==='垃圾') act('discard',{item});
   }
+  // On the helipad both packs and loose cards are visible. Compare them
+  // before claiming the one allowed pack or dropping our current equipment.
+  const offers = [...drops,...loot().ground.map(item=>({items:[item]}))];
+  const worthPack = offer => offer.items.reduce((n,x)=>n+worth(x),0);
+  for (const offer of offers.sort((a,b)=>worthPack(b)-worthPack(a))) {
+    const {items,round} = offer;
+    if (round && s.claimed) continue;
+    const gain = worthPack(offer);
+    if (gain<=0) continue;
+    const future = {...s,bag:s.bag.concat(items),bundle:round ? [...s.bundle,items] : s.bundle};
+    if (stock.over(future)) {
+      const slot = cheapestSlot(room,s);
+      if (!slot || slot.cost>=gain) continue;
+      for (const item of slot.discard) act('discard',{item});
+    }
+    if (round) act('air',{round});
+    else act('take',{item:items[0]});
+  }
+  sendDog(room,s,act);
   if (loot().canRecycle) act('recycle');
-  if (s.location === 'B101' && !loot().blocked) act('effect', {room:'votes'});
 }
 
 function useCards(room, s, act) {
-  const use = (item, amount = 1) => {
-    const n = Math.min(count(s.bag, item), amount);
-    if (n > 0) act('use', {item, count:n});
-  };
   if (!room.game.interactive && owesRations(room, s)) {
-    use('水');
-    use('粮食');
+    for (const item of ['水','粮食']) if (s.bag.includes(item)) act('use',{item,count:1});
   }
-  if (s.hp < 10 || room.round === room.rounds) use('药片', Math.max(1, Math.ceil((10-s.hp)/2)));
-  if (room.round < room.rounds) use('肾上腺素');
-  if (s.job === '饮品师' && s.bag.includes('果汁')) {
-    act('juice', {to:s.seat, faces:s.hp < 9 ? [3,4,6] : [3,4,5]});
-  } else if (s.job !== '饮品师') use('果汁');
-  if (s.bag.includes('火箭筒')) {
-    const target = pick(['101','B204','B505','B501','202'].filter(site => site !== s.location));
-    act('rocket', {room:target});
-  }
+  // Pills, juice and adrenaline are chosen with post-ration HP in settle.
+  if (s.bag.includes('火箭筒') && s.eligible.length>1) act('rocket',{room:chooseSite(room,s)});
 }
 
-function skills(room, id, s, act) {
-  const {eligible,gas} = sheets.view(room,id);
-  if (s.job === '黑客' && !s.used.remote) act('skill', {mode:'201'});
-  if (s.job === '预言家' && (s.used.predict || 0) < 6) {
-    const targets = eligible.filter(n => n !== s.seat);
-    if (targets.length) act('skill', {targets});
+function skills(room, s, act) {
+  const {eligible,gas,gift,loot} = s;
+  const opponents = eligible.filter(n=>n!==s.seat);
+  const vulnerable = !s.revived && !s.bag.includes('防毒面具') && !(s.location==='202' && !loot.blocked);
+  const detox = vulnerable && gas.includes(s.location);
+  if (s.location==='B101' && !loot.blocked) {
+    // Trading away the ten-vote option is worth it if a reachable
+    // supply would otherwise be dangerous next turn. Use our own map.
+    const need=nextGoal(room,s,true);
+    const reserve=need && gas.includes(need) && !s.bag.includes('防毒面具') &&
+      ((need==='B301' && s.hp<=6) || (need==='B204' && !s.bag.includes('水') && !s.bag.includes('粮食')) ||
+       (need==='101' && !s.bag.includes('水') && s.hp<=5));
+    act('effect',{room:detox?'B101':reserve?need:'votes'});
   }
-  if (s.job === '化学家' && !gas.includes(s.location) && room.hazards.length < levels.length) {
-    act('skill', {room:'plus'});
+  if (s.location==='B304' && !gift && !loot.blocked) {
+    const final=room.round>=room.rounds;
+    // From B304 it takes one step to reach the restaurant and three
+    // to reach the pharmacy. A weak fighter can trade surplus mobility
+    // for power while keeping room for a meal and every card in hand.
+    const weak=s.power<=3;
+    const speed = final ? 1 : Math.min(weak?3:4,s.speed);
+    const keepSlots=s.bag.includes('次元口袋')?0:stock.weight(s);
+    const load = Math.min(s.load,Math.max(final?0:weak?2:3,keepSlots));
+    if (speed<s.speed || load<s.load) act('effect',{speed,load,power:s.power+(s.speed-speed)+(s.load-load)});
+  }
+  if (s.job === '黑客') {
+    const final = room.round>=room.rounds;
+    const urgent = detox || s.hp<=5 || final;
+    const growth = styleFor(room,s.seat)==='aggressive' || room.round>=2;
+    if (!s.used.remote) {
+      if (detox && !s.plan.control) act('skill',{mode:'B101',room:s.location});
+      else if (final && !gift && !s.plan.effect && s.speed>=3) {
+        // No future movement: spare speed can win this combat or a tie.
+        act('skill',{mode:'B304',power:s.power+s.speed-1,speed:1,load:s.load});
+      } else if (urgent || (growth && styleFor(room,s.seat)!=='cautious')) {
+        act('skill',{mode:'201'});
+      }
+    }
+    const waiting = opponents.filter(n=>!room.finished.includes(n));
+    if (!s.used.block && waiting.length && (urgent || room.round>=2)) {
+      const target = chooseSite(room,s,'block');
+      // The one-use closure has little effect on seats that already drew.
+      if (target && target!==s.location &&
+          (urgent || waiting.length*2>=opponents.length || room.round+1>=room.rounds))
+        act('skill',{mode:'block',room:target});
+    }
+  }
+  if (s.job==='催眠师' && !s.plan.hypnosis && (s.used.hypnosis||0)<4) {
+    const to = leadingSeat(room,opponents.filter(n=>!room.finished.includes(n) && !s.targeted.includes(n)));
+    if (to) {
+      // A failed range check consumes a use. Aim near predicted demand;
+      // only sheets.modify can check the opponent's actual five-step range.
+      const aim = s.plan.rocket || chooseSite(room,s,'block');
+      const trap = gas.filter(r=>r!==s.location &&
+          !['101','201','202','B101','B107','B204','B202','B206','B301','B304','B501','B505'].includes(r))
+        .sort((a,b)=>distance(a,aim)-distance(b,aim))[0];
+      const target = s.plan.rocket || trap;
+      if (target && target!==s.location) act('skill',{to,room:target});
+    }
+  }
+  if (s.job === '预言家' && (s.used.predict || 0) < 6 && opponents.length) {
+    act('skill', {targets:opponents});
+  }
+  if (s.job === '化学家') {
+    if (detox && !s.plan.control) act('skill',{room:s.location});
+    else if (opponents.length && levels.some(level=>!room.hazards.includes(level) && level!==floor(s.location)
+      && !(s.location==='B501' && level==='B4' && room.hazards.includes('B5'))))
+      act('skill',{room:'plus'});
   }
   if (s.job === '慈善家') {
-    // Avoid creating a blocking prompt for a human during a bot turn.
-    const to = pick(seats(room).map(p => p.seat).filter(n => n !== s.seat &&
-      eligible.includes(n) && !s.targeted.includes(n)));
-    const item = s.bag.find(x => value(s,x) <= 4 && stock.give(room,s,x) > 0);
-    if (to && item) {
+    const targets = opponents.filter(n=>!s.targeted.includes(n));
+    const item = s.bag.filter(x=>stock.give(room,s,x)>0 && x!=='垃圾' && (
+      (count(s.bag,x)>1 && !['金条','手枪','霰弹枪','刀','药片'].includes(x)) || x==='绳索' || x==='果汁' ||
+      (['水','粮食'].includes(x) && (room.round===1 || s.revived || s.location==='B204' && !loot.blocked))
+    )).sort((a,b)=>keep(room,s,a)-keep(room,s,b))[0];
+    // A rival can immediately pay with the donated ration or drink the
+    // juice. Prefer a trailing recipient for useful gifts, and avoid giving
+    // the last meal away when both sides are racing for the final point.
+    const useful=['水','粮食','果汁'].includes(item);
+    const publicHP = new Map([...room.players.values(),...room.examples].map(p=>[p.seat,p.score]));
+    const to = useful ? targets.sort((a,b)=>publicHP.get(a)-publicHP.get(b))[0] : leadingSeat(room,targets);
+    const tight=room.round===room.rounds && useful && publicHP.get(to)>=s.hp-1;
+    if (to && item && !tight) {
       act('skill', {to,item});
       respond(room);
     }
@@ -218,15 +327,22 @@ function skills(room, id, s, act) {
 
 function play(room, id) {
   const s = room.sheets.get(id), act = action(room,id);
-  if (!s.shadow) lighten(s, act);
+  if (!s.shadow) lighten(room,s,act);
   move(room, id, act);
   if (s.shadow) return;
+  arrive(room,s);
   gather(room, s, act);
-  useCards(room, s, act);
-  skills(room, id, s, act);
-  const free = levels.filter(level => !room.hazards.includes(level));
-  const level = pick(free.filter(x => x !== floor(s.location))) || free[0];
+  const view = sheets.view(room,id);
+  useCards(room,view,act);
+  skills(room,view,act);
+  // Use the hand after this turn's pickups, gifts and skills. A bot cannot
+  // see where peers went, nor can it consult anyone else's earlier ballot.
+  const own = sheets.view(room,id);
+  const goal = nextGoal(room,own);
+  if (goal) (room.game.botGoals??={})[s.seat]={round:room.round+1,target:goal};
+  else if (room.game.botGoals) delete room.game.botGoals[s.seat];
+  const level = vote(room,own,goal);
   if (level) act('vote', {level});
 }
 
-module.exports = {prepare, respond, play, respondMakeup, arrangeBag};
+module.exports = {prepare, prioritize, respond, play, respondMakeup, arrangeBag};

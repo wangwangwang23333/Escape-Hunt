@@ -25,7 +25,7 @@ export function highlights(s) {
     const report=h.report;
     if(!Array.isArray(report))continue;
     for(const line of String(report[6]||'').split('；')){
-      const match=/^([1-9]) 号使用(药片|肾上腺素|果汁)(?:（([1-6]) 点）)?$/.exec(line.trim());
+      const match=/^([1-9]|10) 号使用(药片|肾上腺素|果汁)(?:（([1-6]) 点）)?$/.exec(line.trim());
       if(!match)continue;
       const [,seat,key,roll]=match;
       add(key,+seat);
@@ -33,7 +33,7 @@ export function highlights(s) {
     }
     const fed=new Set();
     for(const line of String(report[5]||'').split('；')){
-      const hit=/^([1-9]) 号交水和粮食$/.exec(line.trim());
+      const hit=/^([1-9]|10) 号交水和粮食$/.exec(line.trim());
       if(hit)fed.add(+hit[1]);
     }
     for(const seat of fed)add('水粮',seat);

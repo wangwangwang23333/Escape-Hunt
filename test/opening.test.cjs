@@ -276,11 +276,11 @@ test('未准备不能正常结算，强制推进补齐默认加点后同房战�
   assert.equal((await advance()).phase,'turn');
 });
 
-test('混合房九人都参与出生战斗，公示只给战斗事件与生命变化',async t=>{
+test('混合房十人都参与出生战斗，公示只给战斗事件与生命变化',async t=>{
   const {read,host,build,advance,start}=await setup(t,1);
   await host('fillBots');
   const ready=await start();
-  assert.equal(ready.checks.ready.length,8);
+  assert.equal(ready.checks.ready.length,9);
   assert.equal(ready.checks.openingPending,true);
   await build(1,'103',3,3);
   const opened=await advance();

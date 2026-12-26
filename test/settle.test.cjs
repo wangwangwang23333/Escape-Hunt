@@ -474,3 +474,12 @@ test('单席练习不提前结束，单人幸存立即胜出，全员暗影按�
   assert.equal(all.game.ended,true);
   assert.deepEqual(all.game.ranks.map(p=>p.seat),[2,3,1]);
 });
+
+test('十人扩展沿用名次积分，10 号存活且第十名时为零分',()=>{
+  const [room]=make([...sites,'B102'].map((location,index)=>({location,hp:10-index,lastHp:10-index})));
+  room.rounds=1;
+  resolve(room);
+  assert.deepEqual(room.game.ranks.map(r=>r.score),[9,8,7,6,5,4,3,2,1,0]);
+  assert.deepEqual(room.game.ranks.at(-1),{seat:10,hp:1,rank:10,score:0});
+  assert.equal(room.game.hpSteps[7].length,10);
+});

@@ -49,15 +49,21 @@
 .mobile .joined-room .text{margin:0;min-height:44px;font-size:15px}
 .mobile #join input{min-height:50px;font-size:17px}
 .mobile #join .primary,.mobile [data-act=ready]{min-height:50px}
-.mobile .chairs{margin:12px 0 15px;gap:7px}
-.mobile .chairs button{position:relative;gap:5px;min-height:80px;padding:7px 3px;background:#172c47}
+.mobile .chairs{grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0 15px;gap:7px}
+.mobile .chairs button{
+  position:relative;flex-direction:row;justify-content:flex-start;gap:7px;
+  min-height:clamp(54px,7.6svh,76px);padding:6px 8px;background:#172c47;font-weight:600
+}
+.mobile .chairs button>span:last-of-type{min-width:0}
+.mobile .chairs button .vacant{width:32px;flex:none}
+.mobile .chairs button:has(>.ico){padding-right:24px}
 .mobile .chairs button:disabled{opacity:1}
 .mobile .chairs button:enabled{background:#152841;color:#cbddf2;border:1px dashed #567694}
 .mobile .chairs button:enabled:active{border-color:var(--cyan);background:#234960}
-.mobile .chairs button .avatar{width:clamp(38px,min(13vw,7.4svh),62px);margin-bottom:0}
+.mobile .chairs button .avatar{width:clamp(32px,min(10vw,5.8svh),53px);margin-bottom:0}
 .mobile .chairs button:enabled .avatar{opacity:.62}
 .mobile .chairs button.mine{background:#49332e;border-color:#ff9e64}
-.mobile .chairs button>.ico{position:absolute;right:4px;top:4px;width:19px;height:19px;padding:2px;color:#0a312a;background:#76e3c7;border-radius:50%}
+.mobile .chairs button>.ico{position:absolute;right:5px;top:calc(50% - 9px);width:19px;height:19px;padding:2px;color:#0a312a;background:#76e3c7;border-radius:50%}
 .mobile .phone [data-act=leave]{min-height:44px;justify-self:center;padding:0 16px;color:#acc1da}
 .mobile .phone[data-phase=lobby] .personal .row h2{font-size:17px}
 .mobile.offline #root:after,.mobile.offline dialog[open]:before{position:fixed;inset:auto 0 var(--dock);background:#963c22;text-align:center;color:white;padding:9px;font-size:14px;z-index:10;content:"连接中断，正在重试"}
@@ -78,12 +84,12 @@
   .mobile dialog .dialog-head .square{grid-column:3}
   .mobile dialog .dialog-head:has(.panel-tools) .panel-time{grid-area:2/1;margin:0}
   .mobile .phone-dock .dock-key{font-size:12px}
-  .mobile .chairs button{min-height:74px}
+  .mobile .chairs button{padding-inline:5px;gap:4px;font-size:13px}
 }
 @media(max-height:670px){
   .mobile .chairs{margin:8px 0 10px}
-  .mobile .chairs button .avatar{width:37px}
-  .mobile .chairs button{min-height:70px;gap:3px;padding-block:4px}
+  .mobile .chairs button .avatar{width:32px}
+  .mobile .chairs button{min-height:46px;padding-block:4px}
   .mobile .launch .join-art{height:92px}
 }
 @media(min-width:650px){

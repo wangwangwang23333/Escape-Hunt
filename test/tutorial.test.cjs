@@ -33,15 +33,15 @@ test('规则讲解先讲目标和一轮流程，案例原文及前后翻页均�
   }
 });
 
-test('职业课按座位公开，介绍 9 名节目阵容与另外 5 个职业的技能',async()=>{
+test('职业课介绍推荐配置的 9 个职业、十人增补职业及其余可选职业',async()=>{
   const {pages,classHTML}=await import('../public/tutorial-class.js');
-  const {recommendedJobs,programNames}=await import('../public/match-settings.js');
+  const {recommendedJobs}=await import('../public/match-settings.js');
   const views=pages.filter(p=>p.chapter.id==='jobs').map(p=>classHTML(p)).join('');
   assert.match(views,/默认按座位公开职业/);
-  assert.doesNotMatch(views,/秘密职业/);
+  assert.match(views,/推荐配置包含 9 个职业，10 人时自动加入催眠师/);
+  assert.doesNotMatch(views,/秘密职业|节目|调酒师|武器专家|霸道总裁|暗影猎人|github\.com/i);
   assert.equal((views.match(/<small>可选职业<\/small>/g)||[]).length,5);
   for(const job of recommendedJobs)assert.ok(views.includes('<b>'+job));
-  for(const role of Object.values(programNames))assert.ok(views.includes('节目名 · '+role));
 });
 
 function assertPlayable(html,key,hash){

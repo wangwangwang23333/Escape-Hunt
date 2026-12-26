@@ -6,6 +6,14 @@
 .rf-label{clear:both;margin:7px 0 5px;color:#b4cbe8}
 .rf-stock{display:flex;flex-wrap:wrap;gap:5px}
 .rf-chip{display:flex;align-items:center;border-radius:8px;background:#1e324d;color:#f3f7ff;padding:2px 7px 2px 2px;font-size:13px;gap:5px}
+button.rf-chip{min-height:40px;border:1px solid #3c5979;touch-action:manipulation}
+button.rf-chip .ico{width:12px;height:12px;color:#9bd4ff}
+button.rf-chip:is(:hover,:focus-visible,:active){background:#244663;border-color:#82cdff}
+@media(pointer:coarse){button.rf-chip{min-height:44px}}
+#item-rule::backdrop{background:#030b198a;backdrop-filter:blur(2px)}
+#item-rule .dialog-head h2{font-size:18px}
+#item-rule .square{width:44px;height:44px}
+#item-rule .dialog-body h3{font-size:16px;color:var(--cyan);margin:0}
 .rf-chip b{color:#ffcb97;font-size:13px;font-variant-numeric:tabular-nums}
 .room-facts .fd-thumb{width:28px;border-radius:6px}
 .rf-air{clear:both;margin-top:6px;font-size:13px}

@@ -16,6 +16,9 @@
 .ord-grid .ord-face:disabled{opacity:1;background:linear-gradient(155deg,#1e5377,#203653)}
 .ord-grid .ord-face b{font:800 39px/1.2 var(--num)}
 .ord-grid .ord-face.mine:disabled{color:#ffdb96;border-color:#ffce78}
+.ord-grid:has(>button:nth-child(10)){gap:clamp(4px,1.5vw,9px)}
+.ord-grid:has(>button:nth-child(10)) button{height:auto;aspect-ratio:2/3;min-height:70px}
+.ord-grid:has(>button:nth-child(10)) .ord-face b{font-size:clamp(25px,7.5vw,39px)}
 .ord-line-item.picked b,.ord-line-item.picked .index{color:var(--cyan)}
 .ord-badge{display:flex;align-items:center;gap:10px;background:linear-gradient(108deg,#284875,#172e4d);margin:10px 0 4px;border-radius:12px;padding:10px;border:1px solid #3b618a}
 .ord-badge>b{font:800 25px var(--num);padding:6px;color:#102347;background:linear-gradient(150deg,#ffe3a8,#ffa866);border-radius:7px;box-shadow:inset 0 0 0 3px #ffebbc66;transform:rotate(-4deg)}
@@ -27,6 +30,9 @@
 .ord-line .self{color:#1b2636;background:#ffcf86}
 .ord-line .acting{color:var(--cyan);outline:1px solid var(--cyan)}
 @media(max-width:360px){.ord-grid{gap:6px}.ord-deck{padding:9px}.ord-grid button span{font-size:11px}.ord-badge{gap:7px;padding:8px}.ord-line{max-width:80px}.ord-line i{min-width:22px}}
+.ord-badge .ord-line:has(i:nth-child(10)){
+  display:grid;grid-template-columns:repeat(5,1fr);flex-shrink:0;max-width:none
+}
 @media(prefers-reduced-motion:no-preference){
   .ord-fresh .ord-badge>b,.ord-fresh .ord-face.mine{animation:ord-reveal .52s cubic-bezier(.2,.8,.25,1)}
   @keyframes ord-reveal{from{opacity:.25;transform:perspective(250px) rotateY(-95deg) scale(.8)}70%{transform:perspective(250px) rotateY(7deg) scale(1.12)}}

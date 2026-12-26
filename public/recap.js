@@ -1,3 +1,4 @@
+import {MAX_SEATS} from './seats.js';
 import {esc,num} from './shared.js';
 import {highlights,honorsHTML} from './highlights.js';
 import {avatar} from './avatars.js';
@@ -30,7 +31,7 @@ export function recapData(s,phone=false){
     if(!Array.isArray(ranks)||!ranks.length)return null;
     const groups=new Map();
     for(const {rank,seat,hp,score} of ranks){
-      if(![rank,seat,hp,score].every(Number.isInteger)||rank<1||rank>9||seat<1||seat>9)return null;
+      if(![rank,seat,hp,score].every(Number.isInteger)||rank<1||rank>MAX_SEATS||seat<1||seat>MAX_SEATS)return null;
       if(!groups.has(rank))groups.set(rank,[]);
       const person=s.players?.find(p=>p.seat===seat),name=person?.name||'';
       groups.get(rank).push({seat,name,hp,score,face:person?.avatar,shadow:!!s.checks.shadows?.includes(seat)});
@@ -91,7 +92,7 @@ function publicResult(frame,i){
   const lines=compactLine(text).split('；');
   if(i===5){
     const groups={交水和粮食:[],交水:[],交粮食:[],免交:[],未交:[]};
-    const parsed=lines.map(line=>/^([1-9]) 号(交水和粮食|交水|交粮食|免交|未交)$/.exec(line));
+    const parsed=lines.map(line=>/^([1-9]|10) 号(交水和粮食|交水|交粮食|免交|未交)$/.exec(line));
     if(parsed.every(Boolean)){
       for(const [,seat,choice] of parsed)groups[choice].push(num(seat));
       const labels=['交齐水粮','只交水','只交粮食','免交','未交'];

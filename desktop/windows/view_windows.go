@@ -37,10 +37,10 @@ func showReady(s status) {
 	if s.LAN == "" {
 		view.colors[view.mobile] = orange
 		setText(view.mobile, "未找到局域网地址")
-		setText(view.hint, "可先在电脑上练习。连接家庭 Wi-Fi 后重新启动即可联机。")
+		setText(view.hint, "当前仅本机可用，联网后重新启动即可联机。")
 	} else {
 		setText(view.mobile, s.LAN)
-		setText(view.hint, "手机连同一 Wi-Fi，扫描房间二维码。游戏时请保留此窗口。")
+		setText(view.hint, "扫码加入或用房间号进入大屏。游戏时请保留此窗口。")
 	}
 	user("EnableWindow").Call(view.launch, 1)
 	user("EnableWindow").Call(view.folder, 1)

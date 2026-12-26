@@ -5,9 +5,11 @@
 const crypto = require('node:crypto');
 const {byFloor, floor} = require('../public/routes.mjs');
 const {remove} = require('./stock.cjs');
+const {styleFor} = require('./bot-style.cjs');
 const journey = require('./journey.cjs');
 const MAX_HP = 10;
 const GAS = [1, 2, 2, 3, 3, 4];
+const gasDamage = round => GAS[Math.min(round,GAS.length)-1];
 const FLOORS = Object.keys(byFloor);
 const list = players => players.map(p => p.seat + ' 号').join('、');
 const enabled = (room, id) => !room.game.blocked.includes(id);
@@ -255,7 +257,7 @@ function gas(room, living) {
       p.plan.recap.gas = protection;
       continue;
     }
-    let damage = GAS[Math.min(room.round, GAS.length) - 1];
+    let damage = gasDamage(room.round);
     for (const effect of modifiers) {
       if (effect === 'plus' && added.includes(level)) damage += 2;
       if (effect === site) damage -= 2;
@@ -306,6 +308,13 @@ function prepareRations(room, living) {
   const bots = new Set(room.examples.filter(p => p.bot).map(p => p.seat));
   for (const p of required) {
     p.plan.ration = bots.has(p.seat) ? availableRations(p) : null;
+    // After combat and gas, keep supplies if spending every remaining
+    // ration gives the same HP as skipping. Never override a human choice.
+    if (p.plan.ration && room.round<room.rounds) {
+      const floor=p.boost?1:0;
+      const missing=Number(!p.plan.ration.water)+Number(!p.plan.ration.food);
+      if (p.hp-missing<=floor) p.plan.ration={water:false,food:false};
+    }
   }
   beginChoices(room, 'rations', required);
   return true;
@@ -363,23 +372,51 @@ function copies(cards, name) {
 // A host can skip an unplayed turn. Legacy completed plans did not
 // carry a moved flag, so only an explicit false cancels the recovery.
 const hypnoticRecovery=p=>p.plan.hypno && p.plan.moved!==false;
+// Decide only after combat, gas, gifts and rations. The free hypnosis heal
+// is queued first; adrenaline protects next round, never this death check.
+function botItems(room,p) {
+  const final = room.round >= room.rounds;
+  const style = styleFor(room,p.seat);
+  const held = item => copies(p.bag,item);
+  const hp = Math.min(MAX_HP, p.hp + Number(!!hypnoticRecovery(p)));
+  const missing = MAX_HP - hp;
+  // Before the finale stop at nine rather than spending the last pill
+  // for a single point. This also applies after taking multiple pills.
+  const pills = Math.min(held('药片'),final ? Math.ceil(missing/2) : Math.floor(missing/2));
+  const healed = Math.min(MAX_HP, hp + 2*pills);
+  const bottles = held('果汁');
+  const mixer = p.job === '饮品师';
+  // A normal roll of one loses *all* equipment. Risk it to survive at
+  // zero, but protect gold for the final conversion and valuable gear.
+  const valuable = held('金条') || (!final && (held('药片')>pills ||
+    (p.job==='雇佣兵' && held('刀')) || p.bag.some(item=>
+      ['手枪','霰弹枪','防毒面具','次元口袋','循环回收装置'].includes(item))));
+  let juice = Math.min(1,bottles);
+  if (mixer || !healed) juice = bottles;
+  else if (valuable) juice = 0;
+  else if (final) juice = bottles;
+  else if (style==='cautious' && healed>3 && p.bag.length>bottles) juice = 0;
+  else if (style==='aggressive') juice = Math.min(2,bottles);
+  const danger = healed <= 5 || p.speed < 3 || room.hazards.length >= 3 ||
+    (!held('水') && !held('粮食') && healed <= 7);
+  const adrenaline = !final && !!held('肾上腺素') && !!(healed || juice) &&
+    (danger || style==='aggressive' || room.round+1 === room.rounds || held('肾上腺素') > 1);
+  const choices = mixer ? Array.from({length:juice},()=>({
+    to:p.seat,faces:healed < MAX_HP ? [3,p.speed < 4 ? 4 : 5,6] : [3,4,5]
+  })) : [];
+  return {pills,adrenaline,juice,choices};
+}
+
 function prepareItems(room, living) {
   if (!living.length) return false;
   const bots = new Set(room.examples.filter(p => p.bot).map(p => p.seat));
   for (const p of living) {
     // Everyone still alive at this boundary gets the same prompt, including
     // seats with zero HP or an empty bag. Only the owner sees card choices.
-    p.plan.items = null;
-    if (!bots.has(p.seat)) continue;
-    const missing = Math.max(0, MAX_HP - p.hp - Number(!!hypnoticRecovery(p)));
-    const bottles = Math.min(copies(p.plan.use, '果汁'), copies(p.bag, '果汁'));
-    const choices = p.job === '饮品师' ? p.plan.juice.slice(0, bottles) : [];
-    p.plan.items = {
-      pills:Math.min(copies(p.bag, '药片'), Math.ceil(missing / 2)),
-      adrenaline:p.plan.use.includes('肾上腺素') && p.bag.includes('肾上腺素'),
-      juice:p.job === '饮品师' ? choices.length : bottles, choices
-    };
+    if (bots.has(p.seat)) p.plan.items = botItems(room,p);
+    else if (room.game.itemStage) p.plan.items = null;
   }
+  if (!room.game.itemStage) return false;
   beginChoices(room, 'items', living);
   return true;
 }
@@ -549,6 +586,7 @@ function deaths(room, living, shadows, opening=false) {
 
 function openingBattle(room) {
   check(room.round === 1 && room.game.openingPending && !room.game.opening, '出生战斗已结束');
+  journey.birth(room);
   const players = ordered(room);
   const living = players.filter(p => !p.shadow);
   const before = players.map(p => p.hp);
@@ -638,7 +676,7 @@ function continueSettlement(room, force=false, fallbackRations) {
       }
     }
     rations(room, living);
-    if (game.itemStage && prepareItems(room, living)) {
+    if (prepareItems(room, living)) {
       showHP(room, players);
       return 'items';
     }
@@ -669,5 +707,5 @@ function continueSettlement(room, force=false, fallbackRations) {
 // not roll dice or consume items a second time.
 function finish() {}
 
-module.exports = {resolve, onRound, finish, openingBattle, combatant, continueSettlement, owesRations, rationStatus, chooseRation,
+module.exports = {resolve, onRound, finish, openingBattle, combatant, gasDamage, continueSettlement, owesRations, rationStatus, chooseRation,
   itemStatus, chooseItems, rollDice, validJuiceFaces};

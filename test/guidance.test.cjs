@@ -317,9 +317,9 @@ test('收到补送后点提示选基因，房主确认前可改选，保留最�
   assert.doesNotMatch(phoneView(s)+form(),/makeupStat|防毒面具/);
 });
 
-test('九人局预言家可一次勾选另外八人，手机不列本人或已有暗影，手册与开局说明不再承诺顺位和额外票',()=>{
+for(const count of [9,10])test(count+' 人局预言家可一次勾选其他存活玩家，排除本人和已有暗影，说明无顺位和额外票',()=>{
   const s=player('预言家',[],false);
-  const all=Array.from({length:9},(_,i)=>i+1);
+  const all=Array.from({length:count},(_,i)=>i+1);
   s.players=all.map(seat=>({seat,id:'p'+seat,name:'测试'+seat,score:10}));
   s.order=all;s.sheet.eligible=all;
   const choices=()=>[...pane(s).matchAll(/<input\b[^>]*name="targets"[^>]*value="(\d+)"/g)].map(m=>+m[1]);
@@ -327,7 +327,7 @@ test('九人局预言家可一次勾选另外八人，手机不列本人或已�
   const fd=new FormData();
   for(const n of choices())fd.append('targets',String(n));
   assert.deepEqual(play.sheetData({id:'skill'},fd).targets,all.slice(1));
-  s.sheet.eligible=all.slice(0,-1);s.checks.shadows=[9];
+  s.sheet.eligible=all.slice(0,-1);s.checks.shadows=[count];
   assert.deepEqual(choices(),all.slice(1,-1));
   s.sheet.eligible=[1];
   assert.doesNotMatch(pane(s),/<form/);
@@ -502,4 +502,68 @@ test('控制室与黑客远程操作说明重复解毒的消耗',()=>{
   s.sheet.location='B101';
   assert.match(pane(s,'effect'),/重复解毒也会用掉本次操作/);
   assert.match(pane(s,'skill','B101'),/重复解毒也会用掉本次操作/);
+});
+
+test('14 个职业按使用时机提醒，主动技能可直接打开，自动职业不拦截',()=>{
+  const {opportunity,actionBar,endChoices}=require('../public/player-turn.js');
+  const active=['驯兽师','催眠师','黑客','预言家','化学家','慈善家'];
+  const passive=['暗影使者','富豪','雇佣兵','入殓师','病毒携带者'];
+  assert.deepEqual([...active,...passive,'饮品师','私家侦探','意见领袖'].sort(),jobs.map(([j])=>j).sort());
+  for(const job of [...active,...passive]){
+    const s=player(job,['水']);s.sheet.plan.vote='B7';
+    assert.equal(!!opportunity(s,'done'),active.includes(job),job);
+    if(active.includes(job)){
+      assert.match(actionBar(s),/data-act="skill".*我已完成/,job);
+      assert.match(endChoices(s),/data-act="skill".*跳过技能并提交/,job);
+      assert.match(pane(s),/id="skill"/,job);
+    }else assert.doesNotMatch(endChoices(s),/跳过技能/,job);
+    for(const me of [null,'screen','host'])assert.equal(opportunity({...s,me},'done'),undefined);
+    assert.equal(opportunity({...s,current:2},'done'),undefined);
+    assert.equal(opportunity({...s,finished:[1]},'done'),undefined);
+    s.sheet.shadow=true;assert.equal(opportunity(s,'done'),undefined);
+  }
+  const order=player('意见领袖');order.phase='talk';
+  assert.match(actionBar(order),/决定本轮顺位/);
+  order.sheet.plan.orderSet=true;assert.equal(actionBar(order),'');
+  assert.match(pane(order),/决定本轮顺位/);
+  const spy=player('私家侦探',[],false);
+  assert.equal(opportunity(spy,'move').label,'改用跟踪');
+  spy.sheet.forced='101';assert.equal(opportunity(spy,'move'),undefined);
+  const hyp=player('催眠师',[],false);
+  hyp.finished=[2,3];assert.equal(opportunity(hyp,'move').label,'催眠自己');
+  hyp.sheet.plan.moved=true;assert.equal(opportunity(hyp,'done'),undefined);
+  const b=player('饮品师',['果汁','果汁']);
+  assert.equal(opportunity(b,'done'),undefined);
+  assert.equal(opportunity(b,'bar').act,'juice');
+  b.checks.itemStage=false;assert.equal(opportunity(b,'done').act,'juice');
+  b.phase='items';b.checks.items={required:[1]};
+  assert.equal(opportunity(b,'items',{juice:0}).act,'stageDrinks');
+  assert.equal(opportunity(b,'items',{juice:1}),undefined);
+});
+
+test('一次确认处理可抽卡和技能，次数耗尽、已预留、无目标和本轮已用时不误报',()=>{
+  const {opportunity,actionBar,endChoices}=require('../public/player-turn.js');
+  const s=player('慈善家',['水']),x=s.sheet;
+  x.loot.canDraw=true;x.loot.limit=2;
+  assert.match(endChoices(s),/去抽卡.*去赠送.*跳过两项并提交/);
+  x.loot.give={水:0};assert.equal(opportunity(s,'done'),undefined);
+  x.loot.give.水=1;x.targeted=[2,3];assert.equal(opportunity(s,'done'),undefined);
+  x.targeted=[];x.plan.gift={to:3,item:'水'};
+  assert.doesNotMatch(endChoices(s),/去赠送/);
+  delete x.plan.gift;s.finished=[1,2,3];s.current=3;
+  assert.match(actionBar(s),/结算前赠送道具/);
+  assert.equal(opportunity(player('慈善家'),'done'),undefined);
+  for(const [j,key] of [['催眠师','hypnosis'],['预言家','predict'],['驯兽师','dog']]){
+    const a=player(j);a.sheet.plan[key]=true;
+    assert.equal(opportunity(a,'done'),undefined);
+    a.sheet.plan[key]=false;a.sheet.used[key]=6;
+    assert.equal(opportunity(a,'done'),undefined);
+  }
+  const chem=player('化学家');chem.sheet.plan.chem='plus';
+  assert.equal(opportunity(chem,'done'),undefined);
+  const h=player('黑客');h.sheet.used.block=1;
+  assert.equal(opportunity(h,'done').label,'远程执行');
+  h.sheet.plan.block=true;assert.equal(opportunity(h,'done'),undefined);
+  h.sheet.plan.block=false;h.sheet.used.remote=1;
+  assert.equal(opportunity(h,'done'),undefined);
 });

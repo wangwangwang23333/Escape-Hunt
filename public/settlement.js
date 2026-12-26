@@ -1,8 +1,9 @@
+import {MAX_SEATS} from './seats.js';
 import {done,esc,icon,num} from './shared.js';
 
 export const stepNames=['房间','战斗','暗影','轰炸','毒气','水粮','道具','生死'];
 export function hpGrid(rows,me,label='本步结算后生命'){
-  if(!Array.isArray(rows)||!rows.length||!rows.every(r=>Number.isInteger(r?.seat)&&r.seat>=1&&r.seat<=9&&
+  if(!Array.isArray(rows)||!rows.length||!rows.every(r=>Number.isInteger(r?.seat)&&r.seat>=1&&r.seat<=MAX_SEATS&&
     Number.isInteger(r.hp)&&r.hp>=0&&r.hp<=10&&Number.isInteger(r.delta)))return '';
   return '<div class="step-hp" role="group" aria-label="'+esc(label)+'">'+rows.map(({seat,hp,delta,shadow})=>{
     const diff=delta?(delta>0?'+':'−')+Math.abs(delta):'';
@@ -46,7 +47,7 @@ export function settlement(s,phone=false){
   const content=s.phase==='rations'?'确认水粮':s.phase==='items'?'确认道具':
     s.phase==='dice'?'第 '+Number(dice?.index||1)+' 瓶果汁':'核对结果';
   const next=s.phase==='rations'?(c.itemStage?'接下来确认道具':'接下来结算道具'):s.phase==='items'?'接下来投骰或判定生死':
-    s.phase==='dice'?(dice?.result?'等待房主继续':'等待 '+num(s.current)+' 号投骰'):c.ended?'接下来揭晓排名':'接下来进入第 '+(s.round+1)+' 轮';
+    s.phase==='dice'?(dice?.result?'等待房主继续':s.players?.find(p=>p.seat===s.current)?.bot?'人机自动投骰':'等待 '+num(s.current)+' 号投骰'):c.ended?'接下来揭晓排名':'接下来进入第 '+(s.round+1)+' 轮';
   return '<section class="st-live" aria-label="本轮结算进度"><div class="st-title"><strong>'+
     (isReview?'结算完成':'第 '+step+' 步')+'</strong>'+(phone?'':'<b>'+content+'</b>')+'<small>'+next+'</small></div>'+
     (isReview?'':timeline(step,step-1))+'</section>';

@@ -14,7 +14,7 @@
 .desk-tools .nav[data-act=publish]{color:#a4e5f6}
 .desk-tools .nav:focus-visible{outline-offset:0}
 
-/* Keep the nine real seat numbers even when the room admits fewer people. */
+/* The room limit counts occupants. All seat numbers stay available for swaps. */
 .lobby.df-lobby{
   --gap:clamp(12px,1.55svh,20px);width:min(95vw,1830px);margin:0 auto;padding:var(--gap) 0;
   grid-template-columns:minmax(0,2.25fr) minmax(286px,1fr)
@@ -31,7 +31,7 @@
 .df-lobby .df-ready{color:#8aecd6}
 .df-lobby .crew>.row>span{font-size:clamp(14px,1.12vw,21px);font-weight:650}
 .df-lobby .slots{
-  grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(6px,1svh,13px);
+  grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(6px,1svh,13px);
   margin:clamp(9px,1.5svh,16px) 0 0
 }
 .df-lobby .person{
@@ -54,6 +54,24 @@
 }
 .df-lobby .person em{display:flex;align-items:center;gap:3px;margin-left:auto;white-space:nowrap;font-size:.86em}
 .df-lobby .person em .ico{width:1.1em;stroke-width:3}
+@media(min-width:951px){
+  .df-lobby .person{
+    display:grid;grid-template-columns:auto auto minmax(0,1fr);grid-template-rows:auto auto;
+    align-content:center;gap:3px clamp(4px,.45vw,9px);padding:clamp(7px,1.4svh,16px) clamp(6px,.65vw,14px);
+    min-height:clamp(62px,9.4svh,108px)
+  }
+  .df-lobby .person>.avatar{grid-column:1;grid-row:1/3;width:clamp(33px,min(3.4vw,5.8svh),61px)}
+  .df-lobby .person .df-name{
+    grid-column:2/4;grid-row:1;display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden
+  }
+  .df-lobby .person>b{grid-column:2;grid-row:2;font-size:.96em}
+  .df-lobby .person em{grid-column:3;grid-row:2;font-size:clamp(12px,.9vw,18px)}
+  .df-lobby .person:not(.filled){display:flex;justify-content:center;gap:.6em;padding-inline:0;min-height:clamp(62px,9.4svh,108px)}
+  .df-lobby .person:not(.filled)>b{font-size:1.25em}
+}
+@media(min-width:951px) and (max-width:1200px){
+  .df-lobby .person em .ico{display:none}
+}
 .df-lobby .bot-tools{margin:0 0 0 auto;gap:7px}
 .df-lobby .bot-tools .secondary{
   margin:0;min-height:clamp(36px,4.4svh,53px);padding:6px clamp(8px,.82vw,16px);
@@ -246,20 +264,34 @@ dialog[data-kind="settings"] .dialog-body{padding:0}
 .timer-choice label+label{width:35%;max-width:89px}
 #settings .match-visibility{border:0;padding:0;margin:0;min-inline-size:0}
 .match-visibility legend{font-size:15px;font-weight:650;color:#e3efff;margin-bottom:8px;padding:0}
-.match-visibility>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:4px;background:#09192c;border-radius:12px}
-.match-visibility label{position:relative}
-.match-visibility input{position:absolute;inset:0;margin:0;padding:0;width:100%;height:100%;cursor:pointer;opacity:0}
-.match-visibility label span{
+.match-visibility>div,.bot-options{display:grid;grid-template-columns:repeat(var(--options,3),minmax(0,1fr));gap:5px;padding:4px;background:#09192c;border-radius:12px}
+:is(.match-visibility,.bot-options) label{position:relative}
+:is(.match-visibility,.bot-options) input{position:absolute;inset:0;margin:0;padding:0;width:100%;height:100%;cursor:pointer;opacity:0}
+:is(.match-visibility,.bot-options) label span{
   display:grid;place-items:center;border:1px solid transparent;border-radius:9px;min-height:43px;
   color:#b7cee5;font-size:clamp(13px,3.8vw,15px);font-weight:580
 }
-.match-visibility input:checked+span{background:#194551;border-color:#61c6bd;color:#a1fff0}
+:is(.match-visibility,.bot-options) input:checked+span{background:#194551;border-color:#61c6bd;color:#a1fff0}
 .match-visibility input[value=seats]:checked+span{background:#583d31;border-color:#fdac77;color:#ffd4af}
-.match-visibility input:focus-visible+span{outline:2px solid white}
+:is(.match-visibility,.bot-options) input:focus-visible+span{outline:2px solid white}
 .match-visibility input:disabled{cursor:default}
 .match-visibility input:disabled+span{opacity:.45}
-.match-visibility small{display:block;font-size:14px;line-height:1.5;margin-top:7px}
+.match-visibility small,.match-bots small{display:block;font-size:14px;line-height:1.5;margin-top:7px}
 .match-visibility:has(input[value=seats]:checked) small{color:#ffc797}
+.match-bots{margin-top:16px;padding-top:6px;border-top:1px solid var(--line)}
+.bot-heading,.bot-heading label{display:flex;align-items:center;gap:9px}
+.bot-heading{justify-content:space-between;margin-bottom:4px}
+.match-pool .bot-heading h3{font-size:15px;margin:0}
+#settings .bot-heading label{min-height:44px;cursor:pointer;font-size:14px;font-weight:500}
+#settings .bot-heading input{
+  appearance:none;border:0;border-radius:20px;width:38px;height:22px;min-height:0;
+  background:#546b86;cursor:pointer;padding:3px;margin:0
+}
+#settings .bot-heading input:before{content:'';display:block;width:16px;height:16px;border-radius:50%;background:white}
+#settings .bot-heading input:checked{background:var(--cyan)}
+#settings .bot-heading input:checked:before{transform:translateX(16px);background:#103240}
+#settings .bot-heading input:focus-visible{outline:2px solid white;outline-offset:2px}
+.bot-options{--options:4}
 .match-pool{min-width:0;padding-left:22px;border-left:1px solid var(--line)}
 .match-pool h3,.pool-actions,.match-save{display:flex;align-items:center;gap:10px}
 .match-pool h3{justify-content:space-between;margin-bottom:12px}

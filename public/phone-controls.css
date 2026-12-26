@@ -129,3 +129,18 @@
 .mobile #touch-picker .pick-list button[aria-pressed=true] .ico{flex:none;width:16px}
 .mobile #touch-picker .pick-empty{text-align:center;padding:18px 0;color:#bdd4e7}
 .mobile #touch-picker .pick-list button{touch-action:manipulation}
+
+/* Keep the optional skill and the next required step within a thumb's reach. */
+.mobile .turn-action .turn-skill{background:#183b46;color:#8ff5e1;border-color:#306568;padding-inline:11px}
+.mobile .turn-action:has(.turn-skill) .primary{min-width:0;font-size:16px}
+.mobile .turn-skill-check{display:grid;gap:5px;margin:10px 0;padding:12px 14px;background:#302a2b;border:1px solid #80553d;border-radius:12px;line-height:1.45}
+.mobile .turn-skill-check b{color:#ffbc89;font-size:14px}
+.mobile .turn-skill-check span{color:#fff2db;font-size:16px}
+.mobile .turn-optional{display:flex;gap:9px;margin-block:10px}
+.mobile .turn-optional .primary{flex:1;min-width:0;padding-inline:6px}
+.mobile #modal:has(.turn-skill-check) .actions{display:grid;grid-template-columns:minmax(64px,1fr) minmax(154px,2fr);gap:8px}
+.mobile #modal:has(.turn-skill-check) .actions button{font-size:15px;padding-inline:4px;min-height:46px}
+@media(max-width:360px){
+  .mobile .turn-action:has(.turn-skill) button{font-size:15px;gap:4px;padding-inline:7px}
+  .mobile .turn-action:has(.turn-skill) .primary .ico{display:none}
+}

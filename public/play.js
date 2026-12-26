@@ -7,7 +7,7 @@ import {moveForm,startMap} from './atlas.js';
 import {deck,inventoryHeader,inventoryRow,thumbnail} from './cards.js';
 import {avatar,isShadow} from './avatars.js';
 import {highlightsHTML} from './highlights.js';
-import {tradePanel} from './trade.js';
+import {tradePanel,offerChoice} from './trade.js';
 import {indexRooms,roomFacts} from './room-info.js';
 import {genePanel} from './gene-panel.js';
 import {readManual,handbook,searchBook} from './handbook.js';
@@ -50,7 +50,7 @@ const can=s=>s.phase==='turn'&&s.current===s.sheet.seat&&!done(s);
 const canGift=s=>s.phase==='turn'&&s.sheet.job==='慈善家'&&!s.sheet.shadow&&
  (can(s)||(!s.demo&&s.finished.length===s.order?.length));
 const makeup=s=>s.phase==='talk'&&!s.initiative?.pending&&!s.checks.openingPending&&!s.sheet.shadow?s.sheet.makeup:null;
-function targets(s,except=true,excluded=[]){return s.sheet.eligible.filter(n=>(!except||n!==s.sheet.seat)&&!excluded.includes(n))}
+function targets(s,except=true,excluded=[]){return (s.sheet.eligible||[]).filter(n=>(!except||n!==s.sheet.seat)&&!excluded.includes(n))}
 const chooseTarget=(s,values,label='目标玩家')=>select('to',label,values,n=>num(n)+' 号 · '+(s.sheet.seat===n?'我':s.players.find(p=>p.seat===n).name));
 function forecasts(s,seats){
  return '<div class="checks pa-forecasts" role="group" aria-label="预告目标，可多选">'+seats.map(n=>{
@@ -127,12 +127,12 @@ function effectForm(s,mode=''){
 export function dogNeedsSpace(x){
  return x?.job==='驯兽师'&&!x.bag.includes('次元口袋')&&x.weight>=x.load;
 }
-function skillOptions(s){
+export function skillOptions(s){
  const x=s.sheet,j=x.job,p=x.plan,u=x.used||{},info=skills[j]||{};
  const {key,limit}=info;
  if(x.shadow)return {reason:'暗影不能使用职业技能。吸满 2 点生命，下轮复活。'};
  if(!info.action)return {};
- if(j==='意见领袖')return {action:!s.initiative?.pending&&!s.checks.openingPending&&s.phase==='talk'?'order':''};
+ if(j==='意见领袖')return {action:s.order?.length>1&&!s.initiative?.pending&&!s.checks.openingPending&&s.phase==='talk'?'order':''};
  if(key&&p[key]){
   const targets=key==='predict'&&p.forecast?.length?'已预告 '+p.forecast.map(num).join('、')+' 号':'本轮已用';
   return {result:p.skillResults?.[key]||targets};
@@ -162,7 +162,7 @@ function skillOptions(s){
   return {action:'juice'};
  }
  if(j==='私家侦探'){
-  const people=s.players.map(a=>a.seat).filter(n=>n!==x.seat&&!x.targeted.includes(n));
+  const people=s.players.map(a=>a.seat).filter(n=>n!==x.seat&&!x.targeted?.includes(n));
   return people.length?{action:'skill',people}:{reason:'已跟踪过所有其他玩家。'};
  }
  if(j==='催眠师'){
@@ -210,7 +210,7 @@ function skill(s,mode){
  if(j==='私家侦探')return h+f('skill',chooseTarget(s,people,'跟踪目标'),'放弃移动并跟踪');
  if(j==='预言家')return h+f('skill',forecasts(s,people),'提交死亡预告');
  if(j==='化学家'&&!x.gas.length)return h+f('skill',hidden('room','plus'),'新毒区伤害 +2');
- if(j==='化学家')return h+f('skill',select('room','调节目标',['plus',...x.gas],a=>a==='plus'?'新增毒气楼层伤害 +2':roomText(a)+' 伤害 −2'),'确认调节');
+ if(j==='化学家')return h+f('skill',select('room','毒气调节',['plus',...x.gas],a=>a==='plus'?'新增毒气楼层伤害 +2':roomText(a)+' 伤害 −2'),'确认调节');
  if(j==='慈善家')return h+f(extra?'makeupGift':'skill',chooseTarget(s,people,'受赠玩家')+
    select('item',extra?'补送 1 张':'赠送 1 张',stock,item=>item+' · 可赠 '+(x.loot.give?.[item]??count(x.bag,item))+' 张',mode),
    extra?'申请补送':'安排赠送');
@@ -279,10 +279,11 @@ function bagItem(s,item,active,giveable) {
  const gift=s.phase==='turn'&&p.gift?.item===item?p.gift:null;
  const request=makeup(s),pending=request?.stage==='sent'&&request.item===item;
  const trade=s.phase==='talk'&&x.trades?.find(t=>t.from===x.seat&&t.item===item);
+ const trading=trade?.want?'与 '+num(trade.to)+' 号换'+trade.want:trade?'交易给 '+num(trade.to)+' 号':'';
  const ration=['水','粮食'].includes(item),juice=item==='果汁'&&x.job==='饮品师';
  const reservedDevice=gift&&item==='循环回收装置'&&l.canRecycle;
- const reserved=pending?'待补送 '+num(request.to)+' 号 1 张'+(trade?' · 交易给 '+num(trade.to)+' 号 1 张':''):
-   (gift?'待赠 '+num(gift.to)+' 号':trade?'交易给 '+num(trade.to)+' 号':'已预留')+' '+(qty-free)+' 张';
+ const reserved=pending?'待补送 '+num(request.to)+' 号 1 张'+(trade?' · '+trading+' 1 张':''):
+   (gift?'待赠 '+num(gift.to)+' 号':trading||'已预留')+' '+(qty-free)+' 张';
  const reserve=free<qty?reserved+' · '+(reservedDevice?'交付前仍可回收':'可用 '+free+' 张'):'';
  let actions='',planned='',status='';
  if(item==='循环回收装置'){
@@ -423,9 +424,10 @@ export function ranking(s,phone=false){
  const rows=s.checks.ranks.map(a=>{
   const person=s.players.find(p=>p.seat===a.seat);
   const shadow=isShadow(s,a.seat);
+  const job=publicJobTag(s,person,phone?jobButton:null);
   return '<div class="hl-rank" data-rank="'+a.rank+'"><strong>#'+a.rank+'</strong>'+avatar(a.seat,shadow,person?.avatar)+
-    '<span class="hl-who"><bdi>'+esc(person?.name)+'</bdi><small>'+num(a.seat)+' 号'+publicJobTag(s,person,phone?jobButton:null)+(shadow?' · 暗影':'')+'</small></span>'+
-    '<span>'+a.hp+' 血</span><b>'+a.score+' 分</b></div>';
+    '<span class="hl-who"><bdi>'+esc(person?.name)+'</bdi><small>'+num(a.seat)+' 号'+(phone?'':job)+(shadow?' · 暗影':'')+'</small></span>'+
+    (phone?job:'')+'<span class="hl-hp">'+a.hp+' 血</span><b>'+a.score+' 分</b></div>';
  }).join('');
  return (phone?'<p class="hl-rule">'+rankRule(s.checks.ranks)+'</p>':'')+
   '<div class="endrows hl-board">'+rows+highlightsHTML(s)+'</div>';
@@ -472,6 +474,7 @@ export function panes(act,s,id){
 export function sheetData(form,fd){
  const d=Object.fromEntries(fd);
  for(const k of ['power','speed','load','to','count'])if(k in d)d[k]=Number(d[k]);
+ if(form.id==='offer')return {op:'offer',to:d.to,...offerChoice(d.item)};
  if(form.id==='move'){
   if(!fd.has('path')||form.querySelector('[type="submit"]')?.disabled)throw Error('请重新选择可达房间');
   d.path=d.path.split(',').filter(Boolean);

@@ -40,16 +40,31 @@ test('速查定位单表，房号精确匹配，果汁可查到手册中的酒',
   assert.match(lookup('药片'),/不超过生命值上限/);
 });
 
-test('按节目名搜到手册职业，显示本版对应关系，保留原职业技能',async()=>{
+test('可用旧称搜索，结果和速查统一采用手册职业名',async()=>{
   const {readManual,chapters,guide}=await source;
   const book=readManual(text);
   for(const [query,job] of [['调酒师','饮品师'],['暗影猎人','暗影使者'],['霸道总裁','富豪'],['武器专家','雇佣兵']]){
     const result=chapters(book,'',query);
-    assert.ok(result.includes('「'+query+'」在本版按「'+job+'」查阅'));
+    assert.equal(result,chapters(book,'',job));
     assert.ok(result.includes('<mark>'+job+'</mark>'));
-    assert.ok(guide(1,true).includes(query));
+    assert.ok(!guide(1,true).includes(query));
   }
-  assert.doesNotMatch(chapters(book,'','黑客'),/rule-alias/);
+});
+
+test('房主和手机说明书都在站内查阅规则与地图，地图下载使用本地文件',async()=>{
+  const {guide,readManual,chapters}=await source;
+  const {mapPage,floorPage}=await import('../public/views.js');
+  const handbook=chapters(readManual(text));
+  for(const phone of [true,false]){
+    const map=mapPage(null,phone);
+    const rules=[0,1,2].map(i=>guide(i,phone)).join('');
+    assert.match(rules,/推荐配置/);
+    assert.match(rules,/data-act="map"[^>]*>.*查看九层通路图/);
+    assert.match(map,/src="\/map.png"/);
+    const html=rules+map+floorPage('B1',null,false)+handbook;
+    assert.doesNotMatch(html,/节目|在线参考资料|github\.com|mgtv\.com|target="_blank"|(?:href|src)="(?:https?:|\/\/)/i);
+    if(!phone)assert.deepEqual([...map.matchAll(/href="([^"]+)"/g)].map(m=>m[1]),['/guide-map.svg','/map.png']);
+  }
 });
 
 test('说明书按阶段展开对应指引，12 个速查入口均可直达手册原文',async()=>{
