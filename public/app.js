@@ -1,4 +1,4 @@
-import {defaults,settings,bindSettings,readSettings,startOptions,visibilityTitle} from './match-settings.js';
+import {restorePrefs,settings,bindSettings,readSettings,startOptions,visibilityTitle} from './match-settings.js';
 import {skills,skillReceipt} from './skill-card.js';
 import {endChoices} from './player-turn.js';
 import {paneMemory} from './pane-memory.js';
@@ -32,8 +32,9 @@ const drafts=paneMemory(modal);
 const topPanel=()=>reference.open?reference:modal;
 let robotTimer,likeAfter=0,showFinalMap=location.hash==='#journey';
 // Older builds only saved pre-game preferences in this host tab.
-const legacyPrefs={...defaults};
-if(host)try{Object.assign(legacyPrefs,JSON.parse(sessionStorage.getItem(key+':settings')||'{}'))}catch{}
+let tabPrefs;
+if(host)try{tabPrefs=JSON.parse(sessionStorage.getItem(key+':settings'))}catch{}
+const legacyPrefs=restorePrefs(tabPrefs);
 let prefs=legacyPrefs;
 const now=()=>Date.now()+skew;
 const invite=()=>cfg.base+'/join/'+code;

@@ -39,9 +39,9 @@ function dose(s,n){
 export function statusLabel(s,n){
   return [infectionLabel(s,n),doseLabels[dose(s,n)]].filter(Boolean).join('，');
 }
-export function statusBadges(s,n){
+export function statusBadges(s,n,jobTag=''){
   const kind=dose(s,n);
-  const html=infectionBadge(s,n)+(kind?
+  const html=jobTag+infectionBadge(s,n)+(kind?
     '<span class="adrenaline-badge '+kind+'">'+doseLabels[kind]+'</span>':'');
   return html?'<span class="seat-badges">'+html+'</span>':'';
 }

@@ -99,3 +99,15 @@ test('连续用药时，等待果汁骰期间只公布已扣掉的剂量，结�
   sheets.onRound(room);
   assert.deepEqual(summary(room).adrenaline,{active:[],pending:[]});
 });
+
+test('大屏将职业放在昵称下方，与感染和用药标记同排，暗影仍展示开局职业',()=>{
+  const publicJobs=['病毒携带者','富豪','预言家','雇佣兵'];
+  const s={...state,publicJobs,players:state.players.map((p,i)=>({...p,job:publicJobs[i]}))};
+  for(const host of [false,true]){
+    const html=leaderboard(s,host);
+    const row=seat=>html.split('data-seat="'+seat+'"')[1].split('</li>')[0];
+    assert.match(row(1),/青空<\/bdi><\/span><span class="seat-badges"><bdi class="seat-job"[^>]*>病毒携带者<\/bdi><span class="infection-badge">感染 2 层<\/span><span class="adrenaline-badge active">/);
+    assert.match(row(4),/北辰<\/bdi><\/span><span class="seat-badges"><bdi class="seat-job"[^>]*>雇佣兵<\/bdi><\/span>/);
+    assert.doesNotMatch(leaderboard({...s,publicJobs:undefined},host),/seat-job|lb-named/);
+  }
+});

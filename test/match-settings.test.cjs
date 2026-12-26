@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {defaults,settings,startOptions}=require('../public/match-settings.js');
+const {defaults,restorePrefs,settings,startOptions,visibilityMode}=require('../public/match-settings.js');
 const {board,publicInfo}=require('../public/views.js');
 const {leaderboard}=require('../public/standings.js');
 
@@ -11,18 +11,18 @@ test('大厅仅房主有一个设置入口，人数、轮次、计时、职业�
   assert.equal(host.match(/data-act="settings"/g).length,1);
   assert.doesNotMatch(host,/data-act="capacity"/);
   assert.match(host,/讨论 05:00/);
-  assert.match(host,/职业保密/);
-  assert.doesNotMatch(board(s,false,{lan:false},'',defaults),/对局设置|职业名单|候选职业/);
+  assert.match(host,/按座位公开职业/);
+  assert.doesNotMatch(board(s,false,{lan:false},'',defaults),/对局设置|职业名单|按座位公开职业|候选职业/);
   const html=settings(defaults,s);
   assert.match(html,/name="capacity"><option value="1" disabled/);
   assert.match(html,/<option value="8" selected>8 人/);
   assert.match(html,/name="talk">[^]*?<option value="300" selected>5 分钟/);
   assert.equal(html.match(/name="candidate"/g).length,14);
-  assert.match(html,/name="visibility" value="hidden" checked/);
+  assert.match(html,/name="visibility" value="seats" checked/);
   assert.equal(html.match(/name="visibility"/g).length,3);
-  const custom=settings({...defaults,showJobs:true,jobs:['黑客','富豪'],turn:73},s);
+  const custom=settings({...defaults,showJobSeats:false,jobs:['黑客','富豪'],turn:73},s);
   assert.match(custom,/name="visibility" value="list" checked/);
-  assert.match(settings({...defaults,showJobs:true,showJobSeats:true},s),/name="visibility" value="seats" checked/);
+  assert.match(settings({...defaults,showJobs:false,showJobSeats:false},s),/name="visibility" value="hidden" checked/);
   assert.match(custom,/<option value="73" selected>73 秒/);
   assert.equal(custom.match(/name="candidate"[^>]+ checked/g).length,2);
 });
@@ -30,10 +30,10 @@ test('大厅仅房主有一个设置入口，人数、轮次、计时、职业�
 test('开局参数分开传递五分钟讨论、十分钟准备、候选职业和名单可见性',()=>{
   const start=startOptions(defaults,false);
   assert.deepEqual(start.durations,{opening:600,talk:300,turn:60,review:90});
-  assert.equal(start.showJobs,false);
-  assert.equal(start.showJobSeats,false);
-  assert.equal(startOptions({...defaults,showJobSeats:true},false).showJobSeats,false);
-  const prefs={...defaults,jobs:['黑客','预言家'],showJobs:true};
+  assert.equal(start.showJobs,true);
+  assert.equal(start.showJobSeats,true);
+  assert.equal(startOptions({...defaults,showJobs:false},false).showJobSeats,false);
+  const prefs={...defaults,jobs:['黑客','预言家'],showJobSeats:false};
   for(const demo of [false,true]){
     const options=startOptions(prefs,demo);
     assert.equal(options.showJobs,true);
@@ -45,6 +45,18 @@ test('开局参数分开传递五分钟讨论、十分钟准备、候选职业�
   }
   const manual=startOptions({...prefs,guided:false,talk:95},false);
   assert.deepEqual(manual.durations,{talk:95,turn:60,review:90});
+});
+
+test('新房间默认按座位公开，旧设置不放宽公开范围，手动自填仍保密',()=>{
+  assert.equal(visibilityMode(restorePrefs(null)),'seats');
+  assert.equal(visibilityMode(restorePrefs({talk:180})),'hidden');
+  assert.equal(restorePrefs({talk:180}).talk,180);
+  assert.equal(visibilityMode(restorePrefs({showJobs:false,showJobSeats:true})),'hidden');
+  assert.equal(visibilityMode(restorePrefs({showJobs:true})),'list');
+  assert.equal(visibilityMode(restorePrefs({showJobs:true,showJobSeats:true})),'seats');
+  const manual=startOptions({...defaults,guided:false,jobs:[]},false);
+  assert.equal(manual.showJobs,false);
+  assert.equal(manual.showJobSeats,false);
 });
 
 test('公屏和手机公示只使用本局实际名单，职业名独立于座位并对手动职业名转义',()=>{

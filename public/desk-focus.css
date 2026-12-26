@@ -278,38 +278,49 @@ dialog[data-kind="settings"]{width:min(94vw,614px)}
 }
 @media(max-width:370px){.pool-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
-/* Jobs appear on the player row only after an explicit seat-level reveal. */
+/* Keep the seat and nickname on the first line, with public badges below. */
 .seat-job{color:#8be4dc;font-size:.9em;line-height:1.32;font-weight:580;overflow-wrap:anywhere}
 .board-view .lb-panel .lb-who .playername>span.lb-named{
-  display:flex;align-items:center;justify-content:space-between;gap:5px;
-  white-space:nowrap;font-size:1em;line-height:1.38
+  display:flex;align-items:baseline;gap:.3em;white-space:nowrap;line-height:1.25
 }
-.lb-named>span{display:flex;align-items:baseline;gap:.3em;flex:1;min-width:0;overflow:hidden}
-.lb-named>span>bdi{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lb-named>bdi{overflow:hidden;text-overflow:ellipsis}
 .board-view .lb-panel .lb-named .df-bot{margin:0;flex:none}
-@media(min-width:951px) and (max-width:1279px){
-  .board-view .lb-panel .lb-named>span{font-size:14px;gap:3px}
+.lb-panel .seat-badges .seat-job{
+  min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  background:#133740;border:1px solid #347172;border-radius:6px;
+  font-size:clamp(12px,min(1vw,1.96svh),17px);line-height:1.22;padding:1px .35em
 }
-.lb-named .seat-job{
-  max-width:max(6.1em,52%);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#133740;
-  border:1px solid #347172;border-radius:6px;padding:.07em .4em;font-size:.84em;flex:none
-}
-.lb-row.now .lb-named .seat-job{background:#ffddbd;color:#532915;border-color:#ef9762}
+.lb-row.now .seat-job{background:#ffddbd;color:#532915;border-color:#ef9762}
 .public-row .pi-name>.seat-job{display:block;font-size:13px}
 .hl-who small .seat-job,.endrows .seat-job{font-size:1em;margin-left:.6em;color:#90e5da}
 @media(min-width:951px){
-  .live.board-view .lb-panel:has(.lb-named){
-    --named-column:minmax(clamp(224px,21vw,405px),1.7fr);
+  .live.board-view .lb-panel:has(.seat-job ~ .adrenaline-badge){
+    --named-column:minmax(clamp(226px,20.6vw,390px),1.6fr);
     --cols:7% var(--named-column) minmax(0,1fr) 15%
   }
-  .live.board-view .lb-panel.ordered:has(.lb-named){
-    --cols:7% var(--named-column) minmax(0,1fr) 9% 14%
+  .live.board-view .lb-panel.ordered:has(.seat-job ~ .adrenaline-badge){
+    --cols:7% var(--named-column) minmax(0,1fr) 9% 13%
   }
-  .live.board-view .lb-panel.df-no-state:has(.lb-named){
+  .live.board-view .lb-panel.df-no-state:has(.seat-job ~ .adrenaline-badge){
     --cols:8% var(--named-column) minmax(0,1.3fr)
   }
 }
-@media(max-width:570px){
-  .board-view .lb-panel .lb-who .playername>span.lb-named{display:block}
-  .lb-named .seat-job,.lb-named>span{display:block;max-width:100%;width:fit-content}
+@media(min-width:951px) and (max-width:1250px){
+  .board-view .lb-panel .seat-badges:has(.seat-job ~ .adrenaline-badge)>*{
+    font-size:12px;padding-inline:3px;letter-spacing:-.025em
+  }
+}
+/* Three long tags need both lines. Keep the job aligned under the seat. */
+@media(min-width:951px){
+  .lb-panel .playername:has(.seat-job + .infection-badge + .adrenaline-badge){
+    display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;
+    align-items:center;gap:2px 4px
+  }
+  .board-view .lb-panel .playername>.seat-badges:has(.seat-job + .infection-badge + .adrenaline-badge){display:contents}
+  .lb-panel .lb-named:has(+.seat-badges .infection-badge + .adrenaline-badge){
+    grid-area:1 / 1 / 2 / 3;min-width:0
+  }
+  .lb-panel .seat-job:has(+ .infection-badge + .adrenaline-badge){grid-area:2 / 1}
+  .lb-panel .seat-job + .infection-badge:has(+ .adrenaline-badge){grid-area:1 / 3}
+  .lb-panel .seat-job + .infection-badge + .adrenaline-badge{grid-area:2 / 2 / 3 / 4}
 }

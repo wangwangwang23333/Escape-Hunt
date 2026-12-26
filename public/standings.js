@@ -65,11 +65,10 @@ export function leaderboard(s,host){
     const n=p.seat, current=s.phase==='turn'&&s.current===n&&!done(s);
     const [state,status]=stateFor(s,n,shadow);
     const human=p.bot?p.name.replace(/^人机[·\s]+/,''):p.name;
-    const badges=statusBadges(s,n);
     const bot=p.bot?'<small class="df-bot">人机</small>':'';
     const job=publicJobTag(s,p);
     const name='<b class="df-seat">'+num(n)+' 号</b> '+(job?'<bdi>'+esc(human)+'</bdi>':esc(human))+bot;
-    const label=(job?'<span class="lb-named"><span>'+name+'</span>'+job+'</span>':'<span>'+name+'</span>')+badges;
+    const label='<span'+(job?' class="lb-named"':'')+'>'+name+'</span>'+statusBadges(s,n,job);
     return '<li data-seat="'+n+'" class="line-item lb-row '+state+(current?' now':'')+
       (s.phase==='turn'&&s.finished.includes(n)?' completed':'')+(shadow?' shadow':'')+'">'+
       '<span class="lb-rank'+(rankColor&&rank<=3?' place-'+rank:'')+'">'+rank+'</span>'+

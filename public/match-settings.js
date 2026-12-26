@@ -1,13 +1,22 @@
 import {esc,icon} from './shared.js';
 import {skills} from './skill-card.js';
 
-export const defaults={guided:true,rounds:6,opening:600,talk:300,turn:60,review:90,jobs:[],showJobs:false,showJobSeats:false};
+export const defaults={guided:true,rounds:6,opening:600,talk:300,turn:60,review:90,jobs:[],showJobs:true,showJobSeats:true};
+
+// Older host tabs saved partial settings. Missing visibility fields must not
+// upgrade an existing hidden or list-only deal to a seat-by-seat reveal.
+export function restorePrefs(saved){
+  return saved?{...defaults,showJobs:false,showJobSeats:false,...saved}:defaults;
+}
 const visibility=[
   ['hidden','不公开','每人只能查看自己的职业。'],
   ['list','仅职业名单','大屏和手机显示本局职业，不标座位。'],
   ['seats','按座位公开','发牌后，所有人都能看到每个座位的昵称和职业。']
 ];
-export const visibilityMode=p=>p.showJobs===true?(p.showJobSeats===true?'seats':'list'):'hidden';
+export function visibilityMode(p){
+  if(p.showJobs!==true||p.guided===false&&!p.jobs?.length)return 'hidden';
+  return p.showJobSeats===true?'seats':'list';
+}
 export const visibilityTitle=p=>({hidden:'职业保密',list:'仅公开职业名单',seats:'按座位公开职业'})[visibilityMode(p)];
 const timers={opening:'开局准备',talk:'每轮讨论',turn:'每人行动',review:'抽卡与结算'};
 const presets=[15,30,45,60,90,120,180,240,300,360,480,600,900,1200,1800];
