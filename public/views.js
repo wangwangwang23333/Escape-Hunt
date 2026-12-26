@@ -12,7 +12,7 @@ import {ritual} from './ritual.js';
 import {dashboard,report,ranking} from './play.js';
 import {personalRecap} from './recap-map.js';
 import {miniMap} from './atlas.js';
-import {btn,icon,esc,num,time,ext,tag,advanceText,operationName,who,done,seat,floors,publicJobTag,publicJobs} from './shared.js';
+import {btn,icon,esc,num,time,ext,tag,rankRule,advanceText,operationName,who,done,seat,floors,publicJobTag,publicJobs} from './shared.js';
 import {directory, floorRange, floorList} from './directory.js';
 import {atlas as routeAtlas} from './atlas.js';
 import {avatar,isShadow,orderSeat,statusBadges,faceTrigger,joinFace} from './avatars.js';
@@ -124,6 +124,7 @@ export function mapPage(s,phone=false){
     levels(s?.flags,true)+(phone?'':'<a class="secondary" href="/guide-map.svg" download="禁闭逃杀-九层通路图.svg">保存高清通路图</a><a class="secondary" href="/map.png" download="禁闭逃杀-九层原图.webp">保存原图</a>'));
 }
 function deskCue(s,host){
+  if(host&&s.giftReview)return s.giftReview.stat?'补送待确认':'等 '+num(s.giftReview.to)+' 号选基因';
   if(s.initiative?.pending)return '在手机翻牌';
   if(s.checks?.openingPending)return '加点并选出生房';
   if(s.phase==='talk')return s.order.length?'首位 '+num(s.order[0])+' 号':'';
@@ -149,7 +150,9 @@ function clockFace(s,host){
   const confirm=['rations','items'].includes(s.phase)?s.checks[s.phase]:null;
   const pending=confirm&&confirm.required.length>confirm.confirmed.length;
   const caution=pending||s.guided&&turn&&!waiting&&!s.demo||s.guided&&s.checks?.warning;
-  const next=s.initiative?.pending?btn('fillOrder','代抽剩余顺位','secondary','sort'):
+  const next=host&&s.giftReview?btn('reviewMakeup','处理补送','primary','skill'):
+    s.initiative?.pending?btn('fillOrder','代抽剩余顺位','secondary','sort'):
+    host&&s.advanceBlocked?btn('advance','待处理背包','secondary df-caution','list'):
     bot?btn('botAct','执行人机行动','primary','play'):throwDice?btn('roll','代 '+num(s.current)+' 号投骰','primary','play'):
     btn('advance',(pending?'提前结算'+(s.phase==='items'?'道具':'水粮'):advanceText(s))+icon('next'),caution?'secondary df-caution':'primary');
   const title=locked?'全员已提交':s.guided&&s.phase==='review'?'本轮回顾':
@@ -163,6 +166,15 @@ function clockFace(s,host){
     '<h2'+(actor?.name.length>6?' class="df-long-title"':'')+'>'+title+'</h2></div>'+
     (locked?'':'<div class="countdown" data-time>--:--</div>')+'</div>'+
     (host?'<div class="clockactions">'+(locked?(paused?control:''):control+btn('extend','30 秒','secondary','plus'))+next+'</div>':'')+'</section>';
+}
+export function reviewMakeup({from,to,stat}){
+  const gene={power:'武力',speed:'速度',load:'负重'}[stat];
+  return '<p>'+num(from)+' 号向 '+num(to)+' 号补送 1 张道具。</p>'+
+    (gene?'<p class="callout">'+num(to)+' 号转移 1 点'+gene+'给 '+num(from)+' 号</p>'+
+      '<p>确认后立即交付，不占本轮赠送。若已线下补偿，请取消。</p>':
+      '<p>等待 '+num(to)+' 号在手机选择转移的基因。</p>')+
+    '<div class="actions">'+btn('rejectMakeup','取消补送','secondary')+
+    (gene?btn('approveMakeup','确认补送','primary'):btn('close','先等待','primary'))+'</div>';
 }
 function liveFeed(s){
   const c=s.checks, info=[];
@@ -203,7 +215,7 @@ function openingPanel(s,compact=false){
 }
 function endPage(s,host){
   if(s.guided)return '<main class="end final-board"><section class="box finish end-left">'+
-    '<div class="lb-final-title"><h1>最终排名</h1><span>第 '+s.round+' 轮 · 金魔方积分</span>'+journeyLink(s)+'</div>'+ranking(s)+'</section></main>';
+    '<div class="lb-final-title"><h1>最终排名</h1><span>'+rankRule(s.checks.ranks)+'</span>'+journeyLink(s)+'</div>'+ranking(s)+'</section></main>';
   const ordered=[...s.players].sort((a,b)=>b.score-a.score);
   return '<main class="end"><section class="box end-left"><div class="finishpic"><img src="/team.png" alt=""></div><h1>本局结束！</h1><p>共完成 '+s.rounds+' 轮 · 以下为手动登记的公开数值</p><div class="endrows">'+
     ordered.map(p=>'<div>'+avatar(p.seat,isShadow(s,p.seat),p.avatar)+num(p.seat)+' 号　'+esc(p.name)+publicJobTag(s,p)+'<b>'+p.score+'</b></div>').join('')+'</div></section><section class="box finish">'+
@@ -223,6 +235,7 @@ export function phoneView(s){
   let mid='';
   const news=s.phase!=='ended'&&(s.notice||s.checks?.news?.at(-1));
   const loss=s.checks?.opening?.scores?.find(r=>r.seat===p.seat)?.loss;
+  const birth=s.phase==='talk'&&s.round===1&&s.sheet?.log?.find(t=>/^出生(战斗|乱斗) · 武力/.test(t));
   if(s.phase==='lobby'){
     const caption=p.ready?'已准备，等待开局':s.players.length===9?'全员已入座':'点空座换位';
     mid='<div class="row"><h2>'+caption+'</h2><span class="pill">'+s.players.length+' / '+(s.capacity||9)+'</span></div><div class="chairs">'+Array.from({length:9},(_,j)=>{
@@ -238,7 +251,8 @@ export function phoneView(s){
     const alternate=!!(action&&s.guided&&current&&s.sheet?.job==='私家侦探'&&!s.sheet.plan.moved&&!s.sheet.over);
     mid=playerTimer(s)+(waitingForHost(s)?'':turnBadge(s))+tradeBanner(s)+dealPanel(s)+settlement(s,true)+
       (s.phase==='talk'&&s.round===1&&s.checks?.opening?.events?.length?
-        btn('public','出生战斗 · '+(loss?'你损失 '+loss+' 血':'你未受伤')+icon('next'),'spawn-link','swords'):'')+
+        btn('public',(birth?.startsWith('出生乱斗')?'出生乱斗':'出生战斗')+' · '+(loss?'你损失 '+loss+' 血':'你未受伤')+icon('next'),'spawn-link','swords')+
+          (birth?btn('logs',esc(birth.slice('出生战斗 · '.length)),'spawn-detail',''):''):'')+
       (s.phase==='items'?itemsView(s,true):s.phase==='rations'||s.phase==='dice'?ritual(s,true):'')+
       (alternate?action:'')+
       (s.sheet?(s.phase==='review'?report(s.checks.report,personalRecap(s),s.checks.hpSteps)+(s.checks.hpSteps?.[0]?'':publicChanges(s)):'')+dashboard(s):'')+

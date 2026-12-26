@@ -47,6 +47,52 @@ function table() {
   return {room,a,b,c,act,give,turn,finish,next,view};
 }
 
+test('慈善家送出后阵亡，整轮暗影不算漏送，复活当轮漏送仍可补办',()=>{
+  const {room,a,b,c,act,give,turn,finish,next,view}=table();
+  room.history=[];
+  function settleRound(){
+    finish();
+    room.history.push({round:room.round,hpSteps:room.game.hpSteps,
+      scores:[a,b,c].map(({seat,hp})=>({seat,score:hp}))});
+    next();
+  }
+  give(a,'垃圾');give(b,'霰弹枪');
+  turn();
+  b.location=a.location;a.hp=1;
+  act('a','skill',{to:2,item:'垃圾'});
+  act('b','donate',{stat:'load'});
+  settleRound();
+  assert.deepEqual(a.targeted,[2]);
+  assert.ok(a.shadow);
+
+  room.phase='turn';
+  a.location=b.location=c.location='B204';
+  settleRound();
+  assert.ok(a.revived);
+  assert.equal(room.history[1].hpSteps[0].find(p=>p.seat===1).shadow,true);
+  give(b,'水');
+  act('b','offer',{to:1,item:'水'});
+  act('a','accept',{from:2});
+  assert.deepEqual(a.bag,['水']);
+  assert.equal(view('a').makeup,undefined);
+  assert.throws(()=>act('a','makeupGift',{to:3,item:'水'}),/不能补送/);
+  // Reopening a save from before per-step HP should not manufacture a missed turn.
+  for(const row of room.history)delete row.hpSteps;
+  assert.equal(view('a').makeup,undefined);
+  room.phase='turn';
+  [a.location,b.location,c.location]=['B203','B204','B205'];
+  settleRound();
+  assert.equal(view('a').makeup.stage,'available');
+});
+
+test('出生战斗后就转为暗影的旧档不能凭首轮申请补送',()=>{
+  const {room,view}=table();
+  room.round=2;
+  room.game.opening={scores:[{seat:1,hp:0}]};
+  room.history=[{round:1,scores:[{seat:1,score:0}]}];
+  assert.equal(view('a').makeup,undefined);
+});
+
 test('垃圾场三张同名牌，预留一张送给人机，丢弃另外两张后正常完成和结算', () => {
   const {room,a,c,act,give,turn,finish,next,view}=table();
   act('a','build',{location:'B402',power:6,speed:3,load:1});
@@ -135,6 +181,60 @@ test('完成行动后仍可答复赠礼，转移负重造成的临时超重可�
   assert.equal(sheets.blockers(room),'');
   room.phase='turn';room.current=1;
   assert.throws(()=>act('a','skill',{item:'垃圾',to:2}),/未受赠/);
+});
+
+test('全员完成后慈善家可安排或撤回本轮唯一赠礼，房主结算前由对方答复', () => {
+  const {room,a,b,act,give,turn,finish,view}=table();
+  give(a,'垃圾','水');
+  turn();
+  room.finished=[1,2]; room.current=3;
+  const send=()=>act('a','skill',{to:2,item:'垃圾'});
+  assert.throws(send,/当前不能更改行动/);
+  room.finished.push(3);
+  send();
+  assert.equal(view('b').gift.item,'垃圾');
+  assert.throws(()=>act('a','skill',{to:3,item:'水'}),/已预订/);
+  act('b','donate',{stat:'power'});
+  act('a','cancelGift');
+  assert.equal(view('b').gift,null);
+  assert.equal(view('a').loot.give.垃圾,1);
+  send();
+  assert.match(sheets.blockers(room),/2 号/);
+  act('b','donate',{stat:'load'});
+  assert.equal(sheets.blockers(room),'');
+  assert.deepEqual(a.bag,['垃圾','水']);
+  finish();
+  assert.deepEqual(a.bag,['水']);
+  assert.deepEqual(b.bag,['垃圾']);
+  assert.deepEqual(a.targeted,[2]);
+  assert.equal(a.load,4);
+  assert.equal(b.load,2);
+  assert.equal(a.power,4);
+  assert.throws(()=>act('a','skill',{to:3,item:'水'}),/当前不能更改行动/);
+});
+
+test('结算前的赠礼窗口不放开其它操作、重复目标、占用道具或人机技能', () => {
+  const {room,a,c,act,give,turn}=table();
+  give(a,'药片','垃圾');give(c,'水');
+  turn();
+  act('a','use',{item:'药片',count:1});
+  room.finished=[1,2,3];room.current=3;
+  for (const op of ['move','vote','discard','use','draw'])
+    assert.throws(()=>act('a',op,{item:'垃圾',level:'B2'}),/当前不能更改行动/);
+  assert.throws(()=>act('b','skill',{mode:'block',room:'B503'}),/当前不能更改行动/);
+  c.job='慈善家';
+  assert.throws(()=>act('c','skill',{to:2,item:'水'}),/当前不能更改行动/);
+  assert.throws(()=>act('a','skill',{to:2,item:'药片'}),/已安排使用/);
+  const send=()=>act('a','skill',{to:2,item:'垃圾'});
+  a.shadow=true;
+  assert.throws(send,/当前不能更改行动/);
+  a.shadow=false;a.choices=['药片'];
+  assert.throws(send,/完成物资选择/);
+  a.choices=[];a.goldOpen=true;
+  assert.throws(send,/完成物资选择/);
+  a.goldOpen=false;a.targeted.push(2);
+  assert.throws(send,/未受赠/);
+  assert.equal(a.plan.gift,undefined);
 });
 
 test('同名消耗品先赠或先用均不超订，丢弃时缩减用量并保留赠品', () => {

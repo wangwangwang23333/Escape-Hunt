@@ -52,6 +52,19 @@ test('终局按使用张数统计，同轮多张分别计入，并列榜首完�
   assert.deepEqual(highlights(state),list);
 });
 
+test('绝地反击首轮与出生战后生命对比，后续只比上轮，缺失旧记录不推算',()=>{
+  const state=sample();
+  state.checks.opening={scores:[{seat:5,hp:3,loss:7},{seat:1,hp:4,loss:6}]};
+  expectAward(highlights(state),'逆转',3,[1]);
+  state.history[1].scores.find(p=>p.seat===2).score=9;
+  expectAward(highlights(state),'逆转',3,[1,2]);
+  delete state.checks.opening;
+  expectAward(highlights(state),'逆转',3,[2]);
+  state.history.splice(0,1);
+  state.checks.opening={scores:[{seat:2,hp:2,loss:8}]};
+  assert.equal(highlights(state).some(p=>p.key==='逆转'),false);
+});
+
 test('同轮结算被重复收录只算一次，最后一轮在当前报告中再次出现也不重复累计',()=>{
   const state=sample();
   state.history.push(structuredClone(state.history[0]),structuredClone(state.history[1]));

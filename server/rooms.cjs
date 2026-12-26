@@ -4,7 +4,7 @@ const { randomBytes, randomInt, randomUUID } = require('node:crypto');
 const sheets = require('./sheets.cjs');
 const bots = require('./bots.cjs');
 const journey = require('./journey.cjs');
-const { restoreDraws } = require('./stock.cjs');
+const { over, restoreDraws } = require('./stock.cjs');
 const CAPACITY = 9;
 const IDLE_LIMIT = 12 * 60 * 60 * 1000;
 const REQUEST_LIFETIME = 90_000;
@@ -65,11 +65,31 @@ function roster(room) {
   return [...room.players.values(), ...room.examples].sort((a, b) => a.seat - b.seat);
 }
 
+// A host can skip an absent player's move or vote, but cannot commit a
+// partial draw or let excess equipment take part in a fight. Never include
+// card names, the type of draw or the player's location in the host message.
+function inventoryBlocker(room) {
+  if (!room.guided || !['talk','turn'].includes(room.phase)) return '';
+  const pending = [];
+  for (const s of room.sheets.values()) {
+    if (s.shadow) continue;
+    const finished = room.phase === 'turn' && room.finished.includes(s.seat);
+    if (room.phase === 'turn' && s.seat !== room.current && !finished) continue;
+    if (!s.goldOpen && !s.choices?.length && !over(s)) continue;
+    // An older save may already have skipped an unfinished inventory.
+    if (finished) return '请先撤销到 ' + s.seat + ' 号的行动，让玩家回座处理背包。';
+    pending.push(s.seat);
+  }
+  return pending.length ? pending.join('、') + ' 号还有背包操作。请玩家回座处理，或撤销到操作前。' : '';
+}
+
 function project(room, me) {
   const byPlayer = room.game.publicJobSeats;
   const players = roster(room).map(p => byPlayer?.has(p.id) ? {...p, job:byPlayer.get(p.id)} : p);
   const demo = room.examples.length > 0 && !room.players.size;
   const checks = room.guided ? sheets.summary(room) : null;
+  const gift = room.game.makeup;
+  const advanceBlocked = me === 'host' && inventoryBlocker(room);
   const journeys = journey.view(room);
   const playback = room.phase === 'playback' ? room.game.playback : null;
   // The next prompt already exists server-side. Don't invite submissions or
@@ -97,6 +117,8 @@ function project(room, me) {
     ...(room.players.has(me) ? { private: room.personal.get(me) || {job:'', notes:''} } : {}),
     ...(room.pins.has(me) ? { recoveryCode: room.pins.get(me) } : {}),
     ...(me === 'host' ? {
+      ...(advanceBlocked ? {advanceBlocked} : {}),
+      ...(gift ? {giftReview:{from:gift.from,to:gift.to,stat:gift.stat}} : {}),
       ...(room.phase === 'lobby' ? {prefs: room.prefs ?? null} : {}),
       undoLabel: room.undo.at(-1)?.label || '', redoLabel: room.redo.at(-1)?.label || '',
       savedAt: room.savedAt ?? null,
@@ -509,6 +531,8 @@ function clearSteps(room) {
 }
 
 function stepLabel(room, type, seatNumber) {
+  if(type==='approveMakeup')return '确认补送';
+  if(type==='rejectMakeup')return '取消补送';
   if (type === 'advance' && room.game.openingPending) return '出生战斗';
   if(type==='initiative')return seatNumber ? seatNumber+' 号抽取顺位卡' : '房主代抽顺位';
   if (type === 'sheet') return String(seatNumber).padStart(2, '0') + ' 号更新个人记录';
@@ -567,7 +591,11 @@ function rewind(room, backwards) {
   check(step, backwards ? '没有可撤销的操作' : '没有可重做的操作', 409);
   check(step.participants.length === room.players.size &&
     step.participants.every(p => room.players.get(p.id)?.seat === p.seat), '座位已变，无法恢复这一步', 409);
-  to.push(capture(room, step.type, step.seat));
+  const opposite = capture(room, step.type, step.seat);
+  // A phase change names its destination on redo. An individual sheet edit
+  // keeps its specific action label, such as withdrawing a makeup request.
+  if(step.type==='sheet')opposite.label=step.label;
+  to.push(opposite);
   from.pop();
   // Snapshots written before optional ledgers existed remain usable.
   Object.assign(room, {guided:false, step:0, sheets:new Map(), report:[], hazards:[], game:{}}, step.flow);
@@ -655,6 +683,17 @@ function applyAction(room, me, data) {
     return reviewRequest(room, data);
   }
   if (host && navigating) return rewind(room, type === 'undo');
+  if (type === 'approveMakeup' || type === 'rejectMakeup') {
+    check(host,'只有房主可以处理补送',403);
+    check(data.expectedVersion === room.version,'补送状态已更新，请重新核对',409);
+    requirePhase(room,'talk');
+    const before=capture(room,type);
+    const recipient=room.game.makeup?.to;
+    sheets.reviewMakeup(room,type==='approveMakeup');
+    if(type==='approveMakeup')bots.arrangeBag(room,recipient);
+    remember(room,before);
+    return;
+  }
   if (type === 'roll') {
     requirePhase(room, 'dice');
     checkPosition(room, data);
@@ -673,6 +712,12 @@ function applyAction(room, me, data) {
   if (type === 'sheet') {
     const before = capture(room, type, room.players.get(me).seat);
     sheets.modify(room, me, data);
+    if(data.op==='makeupGift'){
+      before.label='申请补送';
+      bots.respondMakeup(room);
+    }
+    if(data.op==='makeupStat')before.label='选择补送基因';
+    if(data.op==='cancelMakeup')before.label='撤回补送';
     if (data.op === 'skill') bots.respond(room);
     remember(room, before);
     return;
@@ -706,6 +751,7 @@ function enterSettlement(room, phase = 'review', showSteps = false) {
 function advance(room, data) {
   requirePhase(room, 'talk', 'turn', 'playback', 'rations', 'items', 'dice', 'review');
   checkPosition(room, data, true);
+  check(!room.game.makeup,'有一份补送待处理，请先确认或取消',409);
   if (room.phase === 'playback') {
     // Resume the exact pending operation without resolving the round again.
     const {next, to} = room.game.playback;
@@ -717,6 +763,8 @@ function advance(room, data) {
     return enterSettlement(room, next);
   }
   if (room.guided) {
+    const pending = inventoryBlocker(room);
+    check(!pending, pending, 409);
     const warning = sheets.blockers(room);
     check(!warning || data.force === true, warning, 409);
     // Upgrade only an uncommitted round, inside its normal undo checkpoint.

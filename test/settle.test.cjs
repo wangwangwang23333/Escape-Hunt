@@ -3,7 +3,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const {resolve, onRound, finish} = require('../server/settle.cjs');
+const {resolve, onRound, finish, openingBattle} = require('../server/settle.cjs');
+const journey = require('../server/journey.cjs');
 
 const sites = ['103','104','101','201','202','B303','B307','B402','B603'];
 function make(rows, round=1) {
@@ -116,6 +117,42 @@ test('手册两组战斗示例，含枪械压制、无枪者最高和并列第�
   }
 });
 
+test('雇佣兵单刀按枪，战力落后扣差值，双刀并列最高才压制落后的无枪者',()=>{
+  for(const knives of [1,2]){
+    const [room,merc,top,other]=make([
+      {location:'B202',job:'雇佣兵',power:2,bag:Array(knives).fill('刀')},
+      {location:'B202',job:'化学家',power:4,bag:['刀','火箭筒']},
+      {location:'B202',job:'富豪',power:5}
+    ]);
+    resolve(room);
+    const tied=knives===2;
+    assert.deepEqual(scores(room),tied?[10,10,4]:[8,10,9]);
+    assert.equal(merc.plan.recap.combat,tied?'乱斗 · 武力 2 + 武器 4 = 6 · 持枪 · 战力并列最高，未扣血':
+      '乱斗 · 武力 2 + 武器 2 = 4 · 持枪 · 战力差 2，扣 2 血');
+    assert.match(top.plan.recap.combat,/武力 4 \+ 武器 2 = 6 · 无枪/);
+    assert.match(other.plan.recap.combat,tied?/无枪 · 遭枪械压制，扣 6 血/:/无枪 · 战力差 1，扣 1 血/);
+    assert.doesNotMatch(merc.plan.recap.combat,/化学家|富豪|火箭筒|号/);
+    assert.doesNotMatch(JSON.stringify([room.report,room.game.hpSteps]),/武力|武器|战力|持枪|无枪|压制/);
+  }
+});
+
+test('出生战斗和出生乱斗的路线记录区分人数，武力及战力差只写个人记录',()=>{
+  const [room,a,b,c,d,e]=make([
+    {location:'B402',power:2},{location:'B402',power:4},{location:'B402',power:3},
+    {location:'B303',power:3},{location:'B303',power:3}
+  ]);
+  room.game.openingPending=true;
+  journey.begin(room);
+  openingBattle(room);
+  assert.deepEqual(room.game.opening.events,['B303 战斗','B402 乱斗']);
+  for(const p of [a,b,c,d,e]){
+    assert.deepEqual(room.game.journey.entries[p.seat].actions,[p.seat<=3?'出生乱斗':'出生战斗']);
+  }
+  assert.match(a.log.join(' '),/出生乱斗 · 武力 2 · 无枪 · 战力差 2 · 生命 -2/);
+  assert.match(d.log.join(' '),/出生战斗 · 武力 3 · 无枪 · 战力并列最高，未扣血/);
+  assert.doesNotMatch(JSON.stringify(room.game),/武力|武器|战力|持枪|无枪|压制/);
+});
+
 test('说明模式四种战斗算例的逐人扣血与正式局一致',async()=>{
   const {combatLesson}=await import('../public/tutorial-combat.js');
   assert.deepEqual(combatLesson.cases.map(c=>c.key),['ordinary','suppression','unarmed','tied']);
@@ -168,7 +205,7 @@ test('三人手术室正常乱斗，已关闭的双人手术室不提供治疗',
   resolve(multi);
   assert.deepEqual(scores(multi),[7,5,4]);
   assert.match(multi.sheets.get('p2').plan.recap.room,/转入乱斗/);
-  assert.match(multi.sheets.get('p2').plan.recap.combat,/乱斗扣 2 血/);
+  assert.match(multi.sheets.get('p2').plan.recap.combat,/乱斗.*战力差 2，扣 2 血/);
   const [pair]=make(fighters.slice(0,2));
   pair.game.blocked.push('B202');
   resolve(pair);
@@ -203,7 +240,7 @@ test('按实际损失回放战斗和毒气，死亡后保留结算时房号，�
   resolve(room);
   assert.equal(loss.location,'B701');
   assert.deepEqual(loss.plan.recap,{round:1,location:'104',room:'',
-    combat:'乱斗遭枪械压制，扣 2 血',gas:'毒气未扣血（生命已为 0）'});
+    combat:'乱斗 · 武力 3 · 无枪 · 遭枪械压制，扣 2 血',gas:'毒气未扣血（生命已为 0）'});
   assert.match(boosted.plan.recap.combat,/扣 2 血.*肾上腺素/);
   assert.match(boosted.plan.recap.gas,/未扣血.*肾上腺素/);
   assert.match(best.plan.recap.combat,/战力最高.*未扣血/);

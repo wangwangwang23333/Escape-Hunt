@@ -40,6 +40,19 @@ function table(...jobs){
 }
 const attributes=p=>[p.power,p.speed,p.load];
 
+test('个人战力与结算共用刀枪判定，只回传总战力和持枪标记，暗影与公示不展示',()=>{
+  const {room,person,view}=table('雇佣兵','化学家');
+  person(1).bag=['刀','刀'];
+  person(2).bag=['刀','火箭筒'];
+  assert.deepEqual(view(1).combat,{strength:7,gun:true});
+  assert.deepEqual(view(2).combat,{strength:5,gun:false});
+  person(1).bag.pop();
+  assert.deepEqual(view(1).combat,{strength:5,gun:true});
+  person(1).shadow=true;
+  assert.equal('combat' in view(1),false);
+  assert.doesNotMatch(JSON.stringify(sheets.summary(room)),/strength|combat|gun/);
+});
+
 test('旧局没有技能回执时按首次有效操作补记，拒绝、重复、换轮都不串入结果',()=>{
   const {room,person,view,turn,skill,next}=table('黑客','化学家');
   const s=person(1);
@@ -86,7 +99,7 @@ test('驯兽师加点只奖励一次，猎犬按普通路径限五步，空投�
   assert.equal(room.game.stock.B107.length,count);
   assert.deepEqual(s.bag,['刀','刀']);
   assert.match(s.log.join(' '),/没有带回/);
-  assert.equal(view(1).plan.skillResults.dog,'猎犬没有带回物资');
+  assert.equal(view(1).plan.skillResults.dog,'猎犬没有带回物资 · 出发时负重已满');
   next();turn(1);
   skill(1,{room:'201'});
   assert.equal(s.scan,null);
@@ -133,6 +146,38 @@ test('私家侦探以跟踪替代移动，可抽卡、触发基因库和操作�
   assert.throws(()=>skill(1,{to:5}),/次数上限/);
   assert.deepEqual(s.targeted,[2,3,4]);
   assert.doesNotMatch(JSON.stringify(sheets.summary(room)),/scan|targeted|B301|私家侦探/);
+});
+
+test('复活的侦探必须离开原房间，尝试跟踪同房玩家不扣次数，可以改选其他房间',()=>{
+  const {person,turn,skill,next}=table('私家侦探','雇佣兵','黑客');
+  const spy=person(1);
+  Object.assign(spy,{location:'103',shadow:true,hp:0,blood:2});
+  person(2).location='103';person(3).location='B301';
+  next();turn(1);
+  assert.ok(spy.revived);
+  assert.throws(()=>skill(1,{to:2}),/复活当轮必须离开/);
+  assert.deepEqual([spy.plan.moved,spy.used.track,spy.targeted],[false,undefined,[]]);
+  skill(1,{to:3});
+  assert.deepEqual([spy.location,spy.used.track,spy.targeted],['B301',1,[3]]);
+});
+
+test('复活者被催眠留在原房间时施法失败，不能卡住移动，后续仍可被合法催眠',()=>{
+  const {person,turn,skill,move,next}=table('催眠师','化学家');
+  const target=person(2);
+  Object.assign(target,{location:'103',shadow:true,hp:0,blood:2});
+  next();turn(1);
+  skill(1,{to:2,room:'103'});
+  assert.equal(person(1).used.hypnosis,1);
+  assert.match(person(1).plan.skillResults.hypnosis,/催眠失败/);
+  assert.deepEqual(person(1).targeted,[]);
+  assert.deepEqual([target.forced,target.plan.hypno,!!target.hypnotized],['',false,false]);
+  turn(2);
+  assert.throws(()=>move(2),/指定/);
+  move(2,'104');
+  next();turn(1);
+  skill(1,{to:2,room:'104'});
+  turn(2);move(2);
+  assert.equal(target.plan.hypno,true);
 });
 
 test('催眠指定五步终点，压过速度和侦探跟踪，正常经过激光室、强化基因，结算回复一点',()=>{

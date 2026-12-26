@@ -46,7 +46,9 @@ const count = (list, item) => list.reduce((n, x) => n + Number(x === item), 0);
 function free(room, s, item) {
   const held = room.phase === 'turn' ? s.plan.gift?.item === item :
     room.phase === 'talk' && room.game.trades?.some(t => t.from === s.seat && t.item === item);
-  return Math.max(0, count(s.bag, item) - (held ? 1 : 0));
+  const gift = room.game?.makeup;
+  const reserved = gift && gift.from === s.seat && gift.item === item;
+  return Math.max(0, count(s.bag, item) - (held ? 1 : 0) - (reserved ? 1 : 0));
 }
 function planned(s, item) {
   return count(s.plan.use || [], item) + Number(item === '火箭筒' && !!s.plan.rocket);
@@ -57,7 +59,9 @@ function give(room, s, item) {
 function requireFree(room, s, item, n = 1) {
   check(n <= count(s.bag, item), '持有的道具数量不足');
   check(n <= free(room, s, item), room.phase === 'talk' ?
-    '已为交易保留 1 张，请先撤回交易请求' : '已为赠礼保留 1 张，请减少数量或先取消赠送');
+    (room.game.makeup?.from === s.seat && room.game.makeup?.item === item ?
+      '已为补送保留 1 张，请先撤回补送' : '已为交易保留 1 张，请先撤回交易请求') :
+    '已为赠礼保留 1 张，请减少数量或先取消赠送');
 }
 
 function exempt(s, item) {
@@ -267,7 +271,10 @@ function dog(room, s, target) {
     // A failed trip must not reveal whether a room was secretly blocked.
     const goods = items.join('、');
     const found = goods === '刀、刀' ? ' 2 把刀' : goods === '果汁、果汁' ? ' 2 瓶果汁' : goods;
-    const text = found ? '猎犬带回' + found : '猎犬没有带回物资';
+    // Use only the sender's own load for both an empty pile and a closed room.
+    const full = !s.bag.includes('次元口袋') && weight(s) >= s.load;
+    const text = found ? '猎犬带回' + found :
+      '猎犬没有带回物资' + (full ? ' · 出发时负重已满' : '');
     (s.plan.skillResults ??= {}).dog = text;
     note(s, text);
   };

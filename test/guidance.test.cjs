@@ -249,6 +249,74 @@ test('技能次数、顺位调整时点与受限目标会影响按钮和提示',
   assert.match(pane(bartender),/行动页.*道具确认.*果汁/);
 });
 
+test('慈善家从背包点赠送带入道具，全员行动后仍可送或取消，不能选择已预选的物品',()=>{
+  const s=player('慈善家',['垃圾','防毒面具','药片']),x=s.sheet;
+  x.plan.use=['药片'];x.loot=stock.view(s,x);
+  const bag=()=>pane(s,'bag');
+  assert.match(bag(),/data-act="skill"[^>]*data-id="防毒面具">赠送/);
+  assert.doesNotMatch(bag(),/data-act="skill"[^>]*data-id="药片"/);
+  assert.match(pane(s,'skill','防毒面具'),/value="防毒面具" selected/);
+  x.loot.choose=['绳索'];
+  assert.doesNotMatch(bag(),/data-act="skill"/);
+  x.loot.choose=null;
+  s.current=3;s.finished=[1,2];
+  assert.doesNotMatch(bag()+pane(s),/data-act="skill"|<form/);
+  s.finished.push(3);
+  assert.match(play.dashboard(s),/class="skill-action".*赠送道具/);
+  assert.match(pane(s),/id="skill".*安排赠送/);
+  assert.match(bag(),/data-id="垃圾">赠送/);
+  assert.doesNotMatch(bag(),/data-act="(?:discard|use)"/);
+  assert.doesNotMatch(pane({...s,demo:true}),/<form/);
+  x.plan.gift={to:2,item:'垃圾'};x.loot=stock.view(s,x);
+  for(const html of [bag(),pane(s),play.dashboard(s)])assert.match(html,/data-act="cancelGift"/);
+  assert.doesNotMatch(bag(),/data-act="skill"/);
+  s.phase='review';
+  assert.doesNotMatch(bag()+pane(s)+play.dashboard(s),/cancelGift|安排赠送|补送/);
+});
+
+test('补送只出现在有资格的自由讨论，保留交易入口，选人、同名卡预留与撤回都针对这份申请',()=>{
+  const s=player('慈善家',['垃圾','垃圾','水']),x=s.sheet;
+  s.phase='talk';s.current=null;x.ready=true;x.targeted=[2];
+  const page=()=>play.dashboard(s)+pane(s)+pane(s,'bag');
+  assert.doesNotMatch(page(),/补送|makeupGift/);
+  x.makeup={stage:'available'};
+  s.initiative={pending:true};assert.doesNotMatch(page(),/补送|makeupGift/);
+  s.initiative.pending=false;
+  assert.match(play.dashboard(s),/补送道具.*交易道具或顺位卡/);
+  assert.match(pane(s,'bag'),/data-id="水">补送/);
+  const skill=pane(s,'skill','水');
+  assert.match(skill,/不占本轮.*房主确认.*id="makeupGift".*03 号.*value="水" selected.*申请补送/);
+  assert.doesNotMatch(skill,/01 号|02 号/);
+  const fd=new FormData();fd.set('to','3');fd.set('item','水');
+  assert.deepEqual(play.sheetData({id:'makeupGift'},fd),{op:'makeupGift',item:'水',to:3});
+  x.makeup={stage:'sent',to:3,from:1,item:'垃圾',stat:null};
+  s.game.makeup=x.makeup;
+  x.trades=s.game.trades=[{from:1,to:2,item:'垃圾'}];
+  x.loot=stock.view(s,x);
+  assert.match(pane(s,'bag'),/待补送 03 号 1 张 · 交易给 02 号 1 张 · 可用 0 张.*撤回补送.*撤回交易/);
+  assert.match(pane(s),/等对方选基因.*撤回补送/);
+  assert.doesNotMatch(page(),/id="makeupGift"|安排赠送/);
+  x.makeup.stat='load';
+  assert.match(play.dashboard(s),/负重 \+1，待房主确认.*撤回补送/);
+});
+
+test('收到补送后点提示选基因，房主确认前可改选，保留最低速度及个人职业技能',()=>{
+  const s=player('富豪',['金条']),x=s.sheet;
+  s.phase='talk';s.current=null;x.ready=true;x.speed=1;x.load=0;
+  x.makeup={stage:'receive',to:1,from:2,item:'防毒面具',stat:null};
+  const form=()=>pane(s,'makeupStat');
+  assert.match(phoneView(s),/data-act="makeupStat".*收到补送/);
+  assert.match(form(),/02 号补送 防毒面具.*id="makeupStat".*value="power".*确认转移/);
+  assert.doesNotMatch(form(),/value="load"|value="speed"/);
+  x.makeup.stat='power';
+  assert.match(play.dashboard(s),/已选武力.*修改.*交易道具或顺位卡/);
+  assert.match(form(),/value="power" selected/);
+  assert.match(pane(s),/富豪/);
+  assert.doesNotMatch(pane(s)+pane(s,'bag'),/makeupGift|cancelMakeup/);
+  delete x.makeup;
+  assert.doesNotMatch(phoneView(s)+form(),/makeupStat|防毒面具/);
+});
+
 test('九人局预言家可一次勾选另外八人，手机不列本人或已有暗影，手册与开局说明不再承诺顺位和额外票',()=>{
   const s=player('预言家',[],false);
   const all=Array.from({length:9},(_,i)=>i+1);
@@ -394,4 +462,44 @@ test('开局技能直接说明使用时机，控制室和火箭筒只提供当�
   assert.match(play.dashboard(s),/控制室 · 解毒</);
   x.plan.effect=true;x.plan.control='B203';x.gas=[];
   assert.match(play.dashboard(s),/B203 · 已解毒/);
+});
+
+test('满载猎犬出发前提示，次元口袋免提醒，超重时只提供整理入口',()=>{
+  const bag=['刀','金条','水','粮食'];
+  const full=player('驯兽师',bag);
+  assert.equal(play.dogNeedsSpace(full.sheet),true);
+  assert.match(pane(full),/负重已满（4\/4）.*整理背包.*猎犬目的地/);
+  const pocket=player('驯兽师',[...bag,'次元口袋']);
+  assert.equal(play.dogNeedsSpace(pocket.sheet),false);
+  assert.doesNotMatch(pane(pocket),/负重已满/);
+  const over=pane(player('驯兽师',[...bag,'刀']));
+  assert.match(over,/先整理背包/);
+  assert.doesNotMatch(over,/猎犬目的地/);
+});
+
+test('持刀的雇佣兵能看到个人武力和持枪战力，公开页只用公开结果',()=>{
+  const s=player('雇佣兵',['刀','刀']);
+  const {strength,gun}=require('../server/settle.cjs').combatant(s.sheet);
+  s.sheet.combat={strength,gun};
+  assert.match(play.dashboard(s),/武力<b>3<.*持枪战力<b>7</);
+  const birth='出生乱斗 · 武力 3 · 无枪 · 战力差 2 · 生命 -2，现为 8';
+  s.sheet.log=[birth];s.checks.ready=[1,2,3];s.phase='talk';s.round=1;
+  s.checks.opening={scores:[{seat:1,hp:8,loss:2}],events:['B402 乱斗']};
+  assert.match(phoneView(s),/出生乱斗 · 你损失 2 血.*武力 3 · 无枪 · 战力差 2/);
+  assert.doesNotMatch(publicInfo(s),/持枪战力|战力差 2|无枪/);
+});
+
+test('终榜说明同血比较与金魔方计分，暗影全灭时切换依据',()=>{
+  const s=player('雇佣兵');
+  s.checks.ranks=[{seat:1,hp:2,rank:3,score:7}];
+  assert.match(play.ranking(s,true),/同血比武力，不计武器 · 积分 = 10 − 名次.*#3.*2 血.*7 分/);
+  s.checks.ranks[0].hp=0;
+  assert.match(play.ranking(s,true),/全员暗影.*上一轮血量/);
+});
+
+test('控制室与黑客远程操作说明重复解毒的消耗',()=>{
+  const s=player('黑客');
+  s.sheet.location='B101';
+  assert.match(pane(s,'effect'),/重复解毒也会用掉本次操作/);
+  assert.match(pane(s,'skill','B101'),/重复解毒也会用掉本次操作/);
 });

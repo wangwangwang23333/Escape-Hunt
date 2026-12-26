@@ -12,6 +12,8 @@ export function actionBar(s){
     if(s.round===1&&!c.opening&&!x.ready)return bar(key('build','选出生地 · 分配 10 点','map'));
     if(x.points&&!x.shadow)return bar(key('bonus','分配 '+x.points+' 点奖励','plus'));
     if(x.over&&l?.canDiscard)return bar(key('bag','整理背包 · 超重 '+(x.weight-x.load)+' 点','list'));
+    if(!x.shadow&&!c.openingPending&&x.makeup?.stage==='receive'&&!x.makeup.stat)
+      return bar(key('makeupStat','收到补送 · 选择转移基因','people'));
   }
   if(s.phase!=='turn')return '';
   if(x.gift&&!x.gift.stat&&(s.current!==x.seat||done(s)))return bar(key('donate','收到赠礼 · 选择转移基因','people'));

@@ -355,3 +355,26 @@ test('旧局缺少盲抽字段时先补回牌序，重开同一检查点不重�
   stock.action(before, before.sheets.get('a'), {op:'draw', count:2, indices});
   assert.deepEqual(before.sheets.get('a').lastDraw, s.lastDraw);
 });
+
+test('满载猎犬的回执不区分空房、封房或容量不足，拾到次元口袋仍可带回',()=>{
+  const {s,deck,room,act,next}=setup('驯兽师','103');
+  s.load=1;
+  s.bag=['金条'];
+  const send=()=>{
+    act('dog',{room:'101'});
+    return s.plan.skillResults.dog;
+  };
+  const full=send();
+  assert.match(full,/出发时负重已满/);
+  next();
+  room.game.blocked=['101'];
+  assert.equal(send(),full);
+  next();
+  room.game.blocked=[];
+  deck['101']=[];
+  assert.equal(send(),full);
+  next();
+  deck['101']=['次元口袋'];
+  assert.match(send(),/带回次元口袋/);
+  assert.deepEqual(s.bag,['金条','次元口袋']);
+});

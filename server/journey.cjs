@@ -23,6 +23,7 @@ function description(type, a, b, c) {
     case 'send': return seat(a) && cards.has(b) && '交易给 ' + a + ' 号 · ' + b;
     case 'receive': return seat(a) && cards.has(b) && '从 ' + a + ' 号交易获得 ' + b;
     case 'gift': return seat(a) && cards.has(b) && stats.has(c) && '赠予 ' + a + ' 号 ' + b + '，获得 1 点' + stats.get(c);
+    case 'makeup': return seat(a) && cards.has(b) && stats.has(c) && '补送给 ' + a + ' 号 ' + b + '，获得 1 点' + stats.get(c);
     case 'accept': return seat(a) && cards.has(b) && stats.has(c) && '收到 ' + a + ' 号的' + b + '，转移 1 点' + stats.get(c);
     case 'track': return seat(a) && '跟踪 ' + a + ' 号';
     case 'hypnosis': return seat(a) && site(b) && '催眠 ' + a + ' 号前往 ' + b;
@@ -44,7 +45,7 @@ function description(type, a, b, c) {
     case 'air': return pile(a) && '领取空投 ' + a.join('、');
     case 'take': return cards.has(a) && '拾取 ' + a;
     case 'recycle': return cards.has(a) && '回收 ' + a;
-    case 'battle': return count(a) && (b ? '出生战斗' : a > 2 ? '参与乱斗' : '参与战斗');
+    case 'battle': return count(a) && (b ? '出生' : '参与') + (a > 2 ? '乱斗' : '战斗');
     case 'surgery': return '在手术室接受治疗';
     case 'drain': return count(a) && '吸取 ' + a + ' 点生命';
     case 'rocket': return site(a) && '向 ' + a + ' 发射火箭筒';

@@ -47,6 +47,13 @@ test('控制室只从操作者的选项移除已解毒房间，同房所有人�
   sheets.modify(room,2,{op:'skill',room:'B302'});
   assert.equal(view(2).plan.chem,'B302');
   assert.deepEqual(view(2).gas,initial);
+  // A second seat can detox the same room without learning who got there first.
+  room.current=2;
+  sheets.modify(room,1,{op:'skill',mode:'B101',room:'B302'});
+  assert.deepEqual(view(1).clearedGas,['B302']);
+  assert.deepEqual(view(1).gas,view(0).gas);
+  assert.deepEqual(room.game.safe,['B302']);
+  assert.deepEqual(view(3).gas,initial);
   room.current=1;
   assert.equal(sheets.resolve(room),'review');
   assert.deepEqual(hp(),[10,10,10,9]);
@@ -58,6 +65,8 @@ test('控制室只从操作者的选项移除已解毒房间，同房所有人�
   assert.equal(view(0).plan.control,undefined);
   assert.ok(view(0).gas.includes('B501'));
   assert.ok(!view(0).gas.includes('B302'));
+  assert.throws(()=>clear('B302'),/毒气房间/);
+  assert.equal(view(0).plan.effect,undefined);
   clear('B501');
   assert.deepEqual(view(0).clearedGas,['B302','B501']);
   assert.ok(view(1).gas.includes('B501'));
@@ -72,7 +81,7 @@ test('控制室只从操作者的选项移除已解毒房间，同房所有人�
 });
 
 // Use real room projections and disk saves without opening any listening port.
-test('现场及黑客远程解毒分开记录，重复提交可重选，重启回座、撤销重做和终局公示隔离',async t=>{
+test('现场和远程可秘密解除同一房间，重启、撤销与重做不泄露其他玩家的解毒记录',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'floor-control-'));
   let storage,rooms,path='/api/rooms';
   function open(){storage=createStorage(dir);rooms=createRooms({storage})}
@@ -129,15 +138,16 @@ test('现场及黑客远程解毒分开记录，重复提交可重选，重启�
   assert.deepEqual(local.sheet.gas,targets.filter(id=>id!=='B301'));
   await finish(a,'B4');
   const remote=room=>({mode:'B101',room});
-  await play(b,'skill',remote('B301'),409);
+  await play(b,'skill',remote('B401'),409);
   const rejected=(await request(b)).sheet;
   assert.equal(rejected.used.remote,undefined);
   assert.deepEqual(rejected.clearedGas,[]);
   assert.deepEqual(rejected.gas,targets);
-  const success=await play(b,'skill',remote('B302'));
+  const success=await play(b,'skill',remote('B301'));
   assert.equal(success.sheet.plan.control,undefined);
-  assert.deepEqual(success.sheet.clearedGas,['B302']);
-  assert.deepEqual(success.sheet.gas,targets.filter(id=>id!=='B302'));
+  assert.deepEqual(success.sheet.clearedGas,['B301']);
+  assert.deepEqual(success.sheet.gas,targets.filter(id=>id!=='B301'));
+  assert.equal(success.sheet.plan.skillResults.remote,'远程控制室 · B301 已秘密解毒');
   assert.deepEqual((await request(a)).sheet.clearedGas,['B301']);
   await host('undo');
   assert.deepEqual((await request(b)).sheet,rejected);
@@ -155,7 +165,7 @@ test('现场及黑客远程解毒分开记录，重复提交可重选，重启�
   await play(b,'move',{path:['101']});
   await finish(b,'B4');
   await play(c,'move',{path:['B101']});
-  await play(c,'effect',{room:'B302'},409);
+  await play(c,'effect',{room:'B401'},409);
   const votes=await play(c,'effect',{room:'votes'});
   assert.equal(votes.sheet.plan.control,'votes');
   assert.equal(votes.sheet.plan.weight,10);

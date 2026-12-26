@@ -142,6 +142,7 @@ test('准备和第一轮讨论分别计时，出生点保密，病毒仅在出�
     assert.deepEqual(view.order,opened.order);
   }
   const privateBefore=(await read(virus)).sheet;
+  assert.match(privateBefore.log.join(' '),/出生乱斗 · 武力 3 · 无枪 · 战力差 2/);
   assert.equal(privateBefore.plan.moved,false);
   assert.equal(privateBefore.plan.vote,'');
   assert.equal(privateBefore.hp,8);
@@ -188,6 +189,10 @@ test('准备和第一轮讨论分别计时，出生点保密，病毒仅在出�
   assert.equal((await read(leader)).sheet.hp,8);
   assert.equal((await read(rich)).sheet.hp,4);
   assert.equal((await read(virus)).sheet.hp,6);
+  const own=(await read(virus)).sheet.plan.recap.combat;
+  assert.match(own,/乱斗 · 武力 3 · 无枪 · 战力差 2，扣 2 血/);
+  assert.doesNotMatch((await read(leader)).sheet.plan.recap.combat,/武力 3/);
+  for(const who of [null,'host'])assert.doesNotMatch(JSON.stringify(await read(who)),/战力差|持枪|无枪|战力最高/);
   const next=await advance();
   assert.equal(next.round,2);
   assert.equal(next.history.length,1);

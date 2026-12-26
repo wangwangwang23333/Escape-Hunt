@@ -65,13 +65,17 @@ function view(r,me){
  // The shared safe list is for settlement only. Older saves have no reliable
  // attribution for past actions, so do not reconstruct it from private logs.
  const clearedGas=s.clearedGas??[];
+ const makeup=makeupView(r,s);
+ const combat=s.shadow?null:settle.combatant(s);
  return {...s,points:s.shadow?0:s.points,travel:travel(r,s),maxSteps:maxSteps(s),weight:stock.weight(s),over:stock.over(s),loot:stock.view(r,s),
+  ...(combat?{combat:{strength:combat.strength,gun:combat.gun}}:{}),
+  ...(makeup?{makeup}:{}),
   trades:r.game.trades.filter(t=>[t.from,t.to].includes(s.seat)),
   gift:players(r).find(x=>x.plan.gift?.to===s.seat)?.plan.gift||null,
   eligible:players(r).filter(t=>!t.shadow).map(t=>t.seat),
   clearedGas:[...clearedGas],gas:ids.filter(id=>gassed(r,id,clearedGas))};
 }
-function gassed(r,id,safe=r.game.safe){return r.hazards.includes(floor(id))&&(id!=='B501'||r.hazards.includes('B4'))&&!safe.includes(id)}
+function gassed(r,id,safe){return r.hazards.includes(floor(id))&&(id!=='B501'||r.hazards.includes('B4'))&&!safe.includes(id)}
 function blockers(r){
  if(r.phase==='items'){
   const {required,confirmed}=settle.itemStatus(r);
@@ -142,8 +146,9 @@ function effect(r,s,id,d,remote=false){
  }else if(id==='B101'){
   if(d.room==='votes'){check(!s.plan.bonusVotes,'本轮已获得十倍基础票');s.plan.weight+=9;s.plan.bonusVotes=true;result('本轮票数 '+s.plan.weight)}
   else{
-   check(ids.includes(d.room)&&gassed(r,d.room),'请选择尚未解毒的毒气房间');
-   r.game.safe.push(d.room);
+   // A prior secret detox by another seat must not change this response.
+   check(ids.includes(d.room)&&gassed(r,d.room,s.clearedGas??[]),'请选择尚未解毒的毒气房间');
+   if(!r.game.safe.includes(d.room))r.game.safe.push(d.room);
    (s.clearedGas??=[]).push(d.room);
    result(d.room+' 已秘密解毒');
   }
@@ -193,6 +198,9 @@ function changeTrade(r,s,d){
  if(d.op==='offer'){
   check(t&&t!==s&&!t.shadow&&!s.shadow&&t.ready&&s.ready,'请选择已就绪的存活玩家');
   check(d.item==='顺位卡'||s.bag.includes(d.item),'未持有这张牌');
+  const gift=r.game.makeup;
+  if(gift?.from===s.seat&&gift.item===d.item)
+   check(s.bag.filter(item=>item===d.item).length>1,'这张牌已用于补送，请先撤回补送');
   const replaced=a.find(x=>x.from===s.seat);
   if(replaced&&replaced.to!==t.seat)reply(bySeat(r,replaced.to),s.seat+' 号已撤回'+replaced.item+'交易。');
   delete s.plan.tradeReply;
@@ -240,7 +248,9 @@ function skill(r,s,d){
  }else if(k==='催眠师'){
   check(t&&!t.shadow&&!t.hypnotized&&!t.plan.moved&&!r.finished.includes(t.seat)&&ids.includes(d.room),'目标必须尚未移动且从未被催眠');
   spend('hypnosis',4);
-  if(distance(t.location,d.room)<=5){
+  if(t.revived&&d.room===t.location){
+   skillResult(s,'hypnosis','复活当轮不能留在原房间，催眠失败');
+  }else if(distance(t.location,d.room)<=5){
    t.hypnotized=true;s.targeted.push(t.seat);t.forced=d.room;t.plan.hypno=true;
    if(t!==s)log(t,'被催眠，本轮终点为 '+d.room);
    skillResult(s,'hypnosis',seatNo(t.seat)+' 号催眠成功，终点 '+d.room);
@@ -251,6 +261,7 @@ function skill(r,s,d){
   else spend('remote',1,()=>effect(r,s,d.mode,d,true));
  }else if(k==='私家侦探'){
   check(!s.forced&&!p.moved&&t&&t!==s&&!s.targeted.includes(t.seat)&&t.location,'无法跟踪该目标');
+  check(!s.revived||t.location!==s.location,'复活当轮必须离开原房间，请改选目标或正常移动');
   spend('track',3);s.targeted.push(t.seat);move(r,s,[t.location],t.seat);
   journey.note(r,s,'track',t.seat);
  }else if(k==='预言家'){
@@ -274,8 +285,78 @@ function skill(r,s,d){
 }
 function canGive(s,k){return s&&!s.shadow&&stats.includes(k)&&s[k]>(k==='speed'?1:0)}
 function canDeliver(s,item){return s.bag.filter(x=>x===item).length>stock.planned(s,item)}
+// Count the donor's living turns, including the turn they died but excluding
+// earlier shadow turns. Step one precedes the round's death check. Legacy
+// saves without step snapshots use confirmed life on either side of a round.
+function livingGiftRounds(r,s){
+ const mine=row=>row.seat===s.seat;
+ let alive=(r.game.opening?.scores?.find(mine)?.hp??10)>0;
+ let count=0;
+ for(const h of r.history??[]){
+  const first=h.hpSteps?.[0]?.find(mine);
+  const survived=h.scores?.find(mine)?.score>0;
+  const couldGive=first ? !first.shadow : alive||survived;
+  if(couldGive)count++;
+  alive=survived;
+ }
+ return count;
+}
+// targeted records completed gifts. Withdrawing a reservation never writes it.
+function canMakeUp(r,s){
+ return r.phase==='talk'&&r.round>1&&!r.game.initiative?.pending&&!r.game.makeupUsed&&
+  s?.job==='慈善家'&&!s.shadow&&s.targeted.length<livingGiftRounds(r,s);
+}
+function makeupView(r,s){
+ const g=r.game.makeup;
+ if(!g)return canMakeUp(r,s)?{stage:'available'}:null;
+ if(s.seat===g.from)return {...g,stage:'sent'};
+ if(s.seat===g.to)return {...g,stage:'receive'};
+}
+function transferGift(r,s,t,g,extra=false){
+ stock.remove(s,g.item);t.bag.push(g.item);t[g.stat]--;s[g.stat]++;s.targeted.push(t.seat);
+ journey.note(r,s,extra?'makeup':'gift',t.seat,g.item,g.stat);
+ journey.note(r,t,'accept',s.seat,g.item,g.stat);
+ log(s,(extra?'已补送':'已赠送')+' 1 张'+g.item+'给 '+t.seat+' 号');
+ log(t,'收到 '+s.seat+' 号'+(extra?'补送':'赠送')+'的 1 张'+g.item);
+ r.game.news.push((extra?'补送 · ':'')+t.seat+' 号转移 1 点'+cn[g.stat]+'给 '+s.seat+' 号');
+}
+function reviewMakeup(r,approve){
+ const g=r.game.makeup;
+ check(g&&r.phase==='talk','已没有待处理的补送');
+ const s=bySeat(r,g.from),t=bySeat(r,g.to);
+ if(approve){
+  check(canMakeUp(r,s)&&s!==t&&!s.targeted.includes(g.to),'这次补送已不可用');
+  check(canGive(t,g.stat),'请受赠玩家先在手机选择基因');
+  // Release only this reservation, then recheck trades and the physical card.
+  delete r.game.makeup;
+  check(stock.give(r,s,g.item)>0,'道具数量不足，请撤回补送');
+  transferGift(r,s,t,g,true);
+  r.game.makeupUsed=true;
+ }else{
+  delete r.game.makeup;
+  log(s,'补送已取消，道具和基因未变');
+  log(t,'补送已取消，道具和基因未变');
+ }
+}
 function modify(r,id,d){
  const s=r.sheets.get(id),talk=r.phase==='talk',p=s.plan;
+ if(d.op==='makeupGift'){
+  check(canMakeUp(r,s)&&!r.game.makeup&&!s.choices?.length&&!s.goldOpen,'当前不能补送');
+  const t=bySeat(r,d.to);
+  check(t&&t!==s&&!t.shadow&&!s.targeted.includes(t.seat),'请选择未受赠的其他存活玩家');
+  check(typeof d.item==='string'&&stock.give(r,s,d.item)>0,'请选择未预留的道具');
+  r.game.makeup={from:s.seat,to:t.seat,item:d.item,stat:null};
+  return;
+ }
+ if(d.op==='makeupStat'){
+  check(talk&&r.game.makeup?.to===s.seat,'没有待确认的补送',403);
+  check(canGive(s,d.stat),'不能转移为 0 的基因，速度至少保留 1 点');
+  r.game.makeup.stat=d.stat;return;
+ }
+ if(d.op==='cancelMakeup'){
+  check(talk&&r.game.makeup?.from===s.seat,'只有赠送人能撤回补送',403);
+  return reviewMakeup(r,false);
+ }
  if(d.op==='build'){
   check(!r.game.opening,'出生战斗已结束，不能再修改出生地或初始加点');
   check(talk&&r.round===1&&spawn.includes(d.location),'只能在首轮讨论时选择红色出生房间');
@@ -300,7 +381,13 @@ function modify(r,id,d){
   check(canGive(s,d.stat),'请保留至少 1 点速度，选择可转移的属性');
   a.plan.gift.stat=d.stat;return;
  }
- if(!talk)check(r.current===s.seat&&!r.finished.includes(s.seat),'当前不能更改行动',403);
+ // Once the last seat finishes, only the human donor's gift can still
+ // change. Keep the normal skill checks and the same single reservation.
+ if(!talk&&(r.current!==s.seat||r.finished.includes(s.seat))){
+  check(r.phase==='turn'&&r.finished.length===r.order.length&&r.players.has(id)&&
+   s.job==='慈善家'&&!s.shadow&&(d.op==='skill'||d.op==='cancelGift'),'当前不能更改行动',403);
+  check(!s.choices?.length&&!s.goldOpen,'请先完成物资选择');
+ }
  if(d.op==='cancelGift'){
   check(r.phase==='turn'&&p.gift,'当前没有预订的赠礼');
   log(s,'已取消向 '+p.gift.to+' 号赠送'+p.gift.item);delete p.gift;return
@@ -361,16 +448,12 @@ function resolve(r,force=false){
   }
   check(canGive(t,g.stat),'请 '+g.to+' 号在手机选择转移的基因后再结算');
   check(canDeliver(s,g.item),'赠送道具不足，请撤销该操作');
-  stock.remove(s,g.item);t.bag.push(g.item);t[g.stat]--;s[g.stat]++;s.targeted.push(t.seat);
-  journey.note(r,s,'gift',t.seat,g.item,g.stat);
-  journey.note(r,t,'accept',s.seat,g.item,g.stat);
+  transferGift(r,s,t,g);
   delete s.plan.gift;
-  log(s,'已赠送 1 张'+g.item+'给 '+t.seat+' 号');log(t,'收到 '+s.seat+' 号赠送的 1 张'+g.item);
-  r.game.news.push(t.seat+' 号转移 1 点'+cn[g.stat]+'给 '+s.seat+' 号');
  }
  return settle.resolve(r)
 }
-module.exports={init,setOrder,prepare,onRound,restoreVotes,modify,auto,view,validateDone,blockers,steps,summary,resolve,finish:r=>settle.finish(r),
+module.exports={init,setOrder,prepare,onRound,restoreVotes,modify,reviewMakeup,auto,view,validateDone,blockers,steps,summary,resolve,finish:r=>settle.finish(r),
  knownJob:job=>jobs.includes(job),
  openingBattle:settle.openingBattle,
  chooseItems:settle.chooseItems,

@@ -153,17 +153,26 @@ function combat(room, groups, {operating=false, opening=false}) {
       const kind = group.length > 2 ? '乱斗' : '战斗';
       const fighters = group.map(combatant);
       const best = Math.max(...fighters.map(f => f.strength));
-      const suppression = fighters.some(f => f.strength === best && f.gun);
+      const leaders = fighters.filter(f => f.strength === best);
+      const suppression = leaders.some(f => f.gun);
       for (const {p, strength, gun} of fighters) {
         journey.note(room, p, 'battle', group.length, opening);
+        // Snapshot the owner's numbers here. Later gifts, juice and death
+        // can change the sheet. Neither public report nor journey gets them.
+        const bonus = strength - p.power;
+        const stats = '武力 ' + p.power + (bonus ? ' + 武器 ' + bonus + ' = ' + strength : '');
+        const detail = (opening ? '出生' : '') + kind + ' · ' + stats + (gun ? ' · 持枪 · ' : ' · 无枪 · ');
         if (strength === best) {
-          log(p, '战斗力 ' + strength + '，未受战斗伤害');
-          if (!opening) p.plan.recap.combat = kind + '战力最高，未扣血';
+          const result = detail + (leaders.length > 1 ? '战力并列最高' : '战力最高') + '，未扣血';
+          log(p, result);
+          if (!opening) p.plan.recap.combat = result;
           continue;
         }
         const full = suppression && !gun;
-        const loss = takeDamage(p, full ? best : best - strength, full ? '枪械压制' : '战斗');
-        if (!opening) p.plan.recap.combat = kind + (full ? '遭枪械压制，' : '') + loss;
+        const gap = best - strength;
+        const reason = detail + (full ? '遭枪械压制' : '战力差 ' + gap);
+        const loss = takeDamage(p, full ? best : gap, reason);
+        if (!opening) p.plan.recap.combat = reason + '，' + loss;
       }
       publicEvents.push(id + ' ' + kind);
     }
@@ -660,5 +669,5 @@ function continueSettlement(room, force=false, fallbackRations) {
 // not roll dice or consume items a second time.
 function finish() {}
 
-module.exports = {resolve, onRound, finish, openingBattle, continueSettlement, owesRations, rationStatus, chooseRation,
+module.exports = {resolve, onRound, finish, openingBattle, combatant, continueSettlement, owesRations, rationStatus, chooseRation,
   itemStatus, chooseItems, rollDice, validJuiceFaces};

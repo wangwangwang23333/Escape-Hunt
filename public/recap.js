@@ -180,7 +180,7 @@ export function recapHTML(data,at,elapsed=0){
     (settlement?progressLabels(index,n):'')+
     '<div class="rc-progress" aria-hidden="true">'+(settlement?stepNames:frames).map((_,i)=>'<i class="'+(i<index?'rc-past':i===index?'rc-active':'')+'"></i>').join('')+'</div>'+
     '<div class="rc-content" aria-live="polite" aria-atomic="true">'+body+
-    (frame.lastRound?'<div class="rc-explain">存活者每根金条补 1 血，最多 10 血。积分按名次发放。</div>':'')+'</div>'+
+    (frame.lastRound?'<div class="rc-explain">先判生死，存活者每根金条补 1 血，最多 10 血。积分按名次发放。</div>':'')+'</div>'+
     (frame.me?hpGrid(frame.hp,frame.me):'')+
     '<div class="rc-nav">'+control('prev','上一步',index===0)+control('toggle',paused?'继续':'暂停')+
     (index+1<n?control('next','下一步'):'')+control('all','查看全部')+'</div></div>';

@@ -50,6 +50,21 @@ function prepare(room) {
   }
 }
 
+function giftStat(s) {
+  return ['power','speed','load'].filter(k=>s[k]>(k==='speed'?1:0))
+    .sort((a,b)=>s[b]-s[a])[0];
+}
+function respondMakeup(room) {
+  const bot=seats(room).find(p=>p.seat===room.game.makeup?.to);
+  if(!bot)return;
+  const stat=giftStat(room.sheets.get(bot.id));
+  if(stat)action(room,bot.id)('makeupStat',{stat});
+}
+function arrangeBag(room,seat) {
+  const bot=seats(room).find(p=>p.seat===seat);
+  if(bot)lighten(room.sheets.get(bot.id),action(room,bot.id));
+}
+
 // Trade replies are separate commits. A delayed callback can act on exactly
 // one offer, even when its sender has already replaced or withdrawn it.
 function respond(room, offerId) {
@@ -64,8 +79,7 @@ function respond(room, offerId) {
       }
     }
     if (room.phase === 'turn' && s.gift && !s.gift.stat) {
-      const stat = ['power','speed','load'].filter(k => s[k] > (k === 'speed' ? 1 : 0))
-        .sort((a,b) => s[b] - s[a])[0];
+      const stat = giftStat(s);
       if (stat) act('donate', {stat});
     }
   }
@@ -103,7 +117,7 @@ function selectPath(room, s) {
 function move(room, id, act) {
   const s = sheets.view(room, id);
   if (s.plan.moved) return;
-  if (!s.shadow && !s.forced && s.job === '私家侦探' && (s.used.track || 0) < 3 && randomInt(3) === 0) {
+  if (!s.shadow && !s.revived && !s.forced && s.job === '私家侦探' && (s.used.track || 0) < 3 && randomInt(3) === 0) {
     const to = pick(room.finished.filter(n => s.eligible.includes(n) && !s.targeted.includes(n)));
     if (to) return act('skill', {to});
   }
@@ -215,4 +229,4 @@ function play(room, id) {
   if (level) act('vote', {level});
 }
 
-module.exports = {prepare, respond, play};
+module.exports = {prepare, respond, play, respondMakeup, arrangeBag};

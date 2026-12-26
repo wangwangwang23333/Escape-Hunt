@@ -92,14 +92,16 @@ export function touchFields(panel,picker,s) {
   for(const el of panel.querySelectorAll('form[data-sheet] select')){
     const title=el.parentElement.firstChild.textContent.trim(),form=el.form;
     const options=[...el.options],target=el.name==='to',room=el.name==='room';
-    const intent=form.id==='skill'||form.id==='donate'||form.id==='effect'||
+    const intent=['skill','makeupGift','donate','makeupStat','effect'].includes(form.id)||
       form.id==='rocket'&&!s.sheet.plan.rocket||form.id==='offer'&&target||form.id==='juice'&&target&&options.length>1;
     const field=el.parentElement;
     const alternative=room&&options.find(o=>['votes','plus','cancel'].includes(o.value));
     const roomPrompt=alternative?.value==='votes'?'加票或选房解毒':
       alternative?.value==='plus'?'增强毒气或选房减伤':'选择房间';
     field.classList.add('field-native');
-    if(intent||!options.length){
+    const picked=(el.name==='item'&&['skill','makeupGift'].includes(form.id)||
+      el.name==='stat'&&['donate','makeupStat'].includes(form.id))&&options.some(o=>o.defaultSelected);
+    if(intent&&!picked||!options.length){
       const promptText={room:roomPrompt,to:'选择玩家',item:'选择道具',stat:'选择基因'}[el.name]||'请选择';
       const prompt=new Option(options.length?promptText:'暂无可选目标','',true,true);
       prompt.disabled=true;
@@ -107,7 +109,7 @@ export function touchFields(panel,picker,s) {
     }
     el.setAttribute('aria-label',title);
     let grid,find;
-    if(target&&(options.length>1||options.length&&intent)&&(form.id==='skill'||form.id==='juice'||form.id==='offer')){
+    if(target&&(options.length>1||options.length&&intent)&&['skill','makeupGift','juice','offer'].includes(form.id)){
       grid=document.createElement('div');grid.className='seat-picks';
       grid.setAttribute('role','group');grid.setAttribute('aria-label',title);
       grid.innerHTML=options.map(o=>{
@@ -162,7 +164,7 @@ export function touchFields(panel,picker,s) {
     const refresh=()=>{
       const selected=multi.filter(b=>b.checked);
       submit.disabled=fields.some(el=>!el.value)||!!multi.length&&!selected.length;
-      if(!['skill','rocket','donate','effect','offer'].includes(form.id))return;
+      if(!['skill','rocket','donate','effect','offer','makeupGift','makeupStat'].includes(form.id))return;
       const label=fields.map(el=>{
         if(!el.value)return '';
         if(el.name==='to')return num(el.value)+' 号';
@@ -172,7 +174,8 @@ export function touchFields(panel,picker,s) {
       }).filter(Boolean);
       if(multi.length&&selected.length)label.push(selected.length<=3?selected.map(el=>num(el.value)).join('、')+' 号':selected.length+' 人');
       const to=form.elements.namedItem('to')?.value,item=form.elements.namedItem('item')?.value;
-      if(to&&item&&form.id==='skill')submit.textContent='送给 '+num(to)+' 号 · '+item;
+      if(to&&item&&form.id==='makeupGift')submit.textContent='申请补送给 '+num(to)+' 号 · '+item;
+      else if(to&&item&&form.id==='skill')submit.textContent='送给 '+num(to)+' 号 · '+item;
       else if(form.id==='rocket'&&fields[0].value==='cancel')submit.textContent='取消袭击';
       else submit.textContent=label.length?caption+' · '+label.join(' → '):caption;
     };

@@ -58,7 +58,11 @@ function offer(s,r) {
   const option=(id,text)=>'<option value="'+esc(id)+'">'+esc(text)+'</option>';
   const targets=people.map(p=>option(p.seat,num(p.seat)+' 号 · '+p.name+(p.bot?'（人机）':'')+' · '+position(s,p.seat))).join('');
   const choices=option('顺位卡','顺位卡 · '+position(s,r.mine))+
-    [...new Set(x.bag)].map(item=>option(item,item+' × '+x.bag.filter(a=>a===item).length)).join('');
+    [...new Set(x.bag)].map(item=>{
+      const reserved=x.makeup?.stage==='sent'&&x.makeup.item===item;
+      const count=x.bag.filter(a=>a===item).length-Number(reserved);
+      return count>0?option(item,item+' × '+count):'';
+    }).join('');
   return '<form id="offer" data-sheet>'+(r.all.length?'<h3>发起交易</h3>':'')+
     '<label>目标玩家<select name="to" required>'+targets+'</select></label>'+
     '<label>交付 1 张<select name="item" required>'+choices+'</select></label>'+

@@ -37,10 +37,11 @@ export function highlights(s) {
       if(hit)fed.add(+hit[1]);
     }
     for(const seat of fed)add('水粮',seat);
-    const before=rounds.get(round-1)?.scores;
-    if(!before)continue;
+    const before=round===1?s.checks?.opening?.scores:rounds.get(round-1)?.scores;
+    if(!Array.isArray(before))continue;
     for(const {seat,score} of h.scores||[]){
-      const old=before.find(p=>p.seat===seat)?.score;
+      const previous=before.find(p=>p.seat===seat);
+      const old=round===1?previous?.hp:previous?.score;
       if(!roster.has(seat)||![old,score].every(hp=>Number.isInteger(hp)&&hp>=0&&hp<=10))continue;
       const gain=score-old;
       if(gain>=2)totals.get('逆转').set(seat,Math.max(gain,totals.get('逆转').get(seat)||0));
