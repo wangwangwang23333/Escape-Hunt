@@ -1,5 +1,6 @@
 import {skills,skillCard,jobButton,jobTarget} from './skill-card.js';
 import {roomLine} from './recap-map.js';
+import {hpGrid} from './settlement.js';
 import {$,btn,esc,icon,num,floors,who,tag,done,publicJobTag,seatJob} from './shared.js';
 import {ids,spawn,name,distance} from './routes.mjs';
 import {moveForm,startMap} from './atlas.js';
@@ -361,8 +362,13 @@ export function dashboard(s){
  return '<section class="player-card'+(intro?' is-opening':'')+'">'+
   (intro?introduction(s)+body+(x.ready?metrics:'')+actions:bar+metrics+body+actions)+'</section>';
 }
-export function report(lines,personal=null){
- return lines?.length?'<ol class="report">'+lines.map((l,i)=>'<li><b>'+num(i+1)+'</b>'+esc(i===0?roomLine(l,personal):l)+'</li>').join('')+'</ol>':'';
+export function report(lines,personal=null,hpSteps){
+ if(!lines?.length)return '';
+ return '<ol class="report">'+lines.map((l,i)=>{
+  const text=esc(i===0?roomLine(l,personal,hpSteps?.[i]):l),hp=hpGrid(hpSteps?.[i]);
+  const body=hp?'<details class="hp-record"><summary>'+text+'</summary>'+hp+'</details>':text;
+  return '<li><b>'+num(i+1)+'</b>'+body+'</li>';
+ }).join('')+'</ol>';
 }
 export function ranking(s,phone=false){
  const rows=s.checks.ranks.map(a=>{

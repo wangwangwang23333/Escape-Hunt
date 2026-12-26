@@ -42,6 +42,12 @@ test('控制室只从操作者的选项移除已解毒房间，同房所有人�
     assert.deepEqual(view(id).gas,initial);
     assert.deepEqual(view(id).clearedGas,[]);
   }
+  // A different secret detox must not be detectable by trying a chemical.
+  room.current=3;
+  sheets.modify(room,2,{op:'skill',room:'B302'});
+  assert.equal(view(2).plan.chem,'B302');
+  assert.deepEqual(view(2).gas,initial);
+  room.current=1;
   assert.equal(sheets.resolve(room),'review');
   assert.deepEqual(hp(),[10,10,10,9]);
   assert.equal(view(1).plan.recap.gas,'未受毒气伤害');

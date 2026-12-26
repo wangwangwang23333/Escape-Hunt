@@ -53,6 +53,43 @@ test('回顾只解释本步实际发生的缺粮、用药和新增暗影',async(
   assert.doesNotMatch(show(7,'1 号成为暗影；本局结束'),/B701/);
 });
 
+test('九宫格与大屏翻页取同一组逐步生命，0 血可以获救，最终才标注新增暗影',async()=>{
+  const {recapData,recapHTML}=await ui;
+  const {leaderboard}=await import('../public/standings.js');
+  const {report}=await import('../public/play.js');
+  const s=sample();
+  s.order=[3,1,2];s.rounds=2;
+  s.me=s.players[0].id='me';
+  s.players.forEach((p,i)=>p.score=[2,0,10][i]);
+  s.checks.shadows=[2];
+  s.checks.hpSteps=Array.from({length:8},(_,i)=>[
+    {seat:1,hp:i<1?9:i<4?4:i<6?0:2,delta:[0,-5,0,0,-4,0,2,0][i]},
+    {seat:2,hp:i<5?2:0,delta:i===5?-2:0,shadow:i===7},
+    {seat:3,hp:10,delta:i===0?3:0}
+  ]);
+  const board=recapData(s);
+  assert.equal(board.start,0);
+  assert.match(board.frames[0].text,/1 人生命变化/);
+  assert.doesNotMatch(board.frames[0].text,/手术|B202/);
+  assert.match(leaderboard(s,false,board.frames[1]),/战斗 · 生命.*data-seat="1".*?4 血.*?−5/);
+  assert.doesNotMatch(leaderboard(s,false,board.frames[5]),/avatar-shadow/);
+  assert.match(leaderboard(s,true,board.frames[7]),/avatar-shadow/);
+  assert.deepEqual(s.players.map(p=>p.score),[2,0,10]);
+  assert.deepEqual(s.checks.shadows,[2]);
+  Object.defineProperty(s,'sheet',{value:{},enumerable:false});
+  s.history=[{round:1,scores:[{seat:1,score:9},{seat:2,score:2},{seat:3,score:7}]}];
+  const phone=recapData(s,true);
+  const page=index=>recapHTML(phone,{index,paused:true});
+  assert.match(page(1),/hp-seat mid mine.*01 号 4 血 −5/);
+  assert.match(page(5),/01 号 0 血.*02 号 0 血/);
+  assert.doesNotMatch(page(5),/hp-seat ghost|存活者每根金条/);
+  assert.match(page(7),/积分按名次.*01 号 2 血.*02 号 0 血 暗影/);
+  assert.match(page(8),/01 号 2 血 −7/);
+  assert.equal((report(s.checks.report,null,s.checks.hpSteps).match(/class="hp-record"/g)||[]).length,8);
+  delete s.checks.hpSteps[1];
+  assert.doesNotMatch(recapHTML(recapData(s,true),{index:1}),/hp-seat/);
+});
+
 test('按名次倒序揭晓，并列玩家同屏，沿用服务端分数、不读取额外字段',async()=>{
   const {recapData,recapHTML}=await ui;
   const s=sample();

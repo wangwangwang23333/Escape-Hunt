@@ -174,7 +174,7 @@ function liveFeed(s){
 function stageContent(s){
   const special=['items','rations','dice'].includes(s.phase);
   if(waitingForHost(s))return settlement(s);
-  if(s.guided&&['playback','review'].includes(s.phase))return report(s.checks.report);
+  if(s.guided&&['playback','review'].includes(s.phase))return report(s.checks.report,null,s.checks.hpSteps);
   if(!special)return miniMap(s);
   let panel='';
   if(s.phase==='dice')panel=ritual(s);
@@ -227,7 +227,7 @@ export function phoneView(s){
   }else if(s.phase==='ended'){
     mid='<div class="row"><h2>本局结束！</h2>'+journeyLink(s)+'</div>'+(s.guided?ranking(s,true):'')+history(s);
   }else if(s.phase==='playback'){
-    mid=report(s.checks.report,personalRecap(s))+'<div class="rc-pending">等待房主开启'+operationName(s.playback.next)+'</div>';
+    mid=report(s.checks.report,personalRecap(s),s.checks.hpSteps)+'<div class="rc-pending">等待房主开启'+operationName(s.playback.next)+'</div>';
   }else{
     const action=s.guided?actionBar(s):current&&!done(s)?btn('done','我已完成','primary jumbo','check'):'';
     const alternate=!!(action&&s.guided&&current&&s.sheet?.job==='私家侦探'&&!s.sheet.plan.moved&&!s.sheet.over);
@@ -236,7 +236,7 @@ export function phoneView(s){
         btn('public','出生战斗 · '+(loss?'你损失 '+loss+' 血':'你未受伤')+icon('next'),'spawn-link','swords'):'')+
       (s.phase==='items'?itemsView(s,true):s.phase==='rations'||s.phase==='dice'?ritual(s,true):'')+
       (alternate?action:'')+
-      (s.sheet?(s.phase==='review'?report(s.checks.report,personalRecap(s))+publicChanges(s):'')+dashboard(s):'')+
+      (s.sheet?(s.phase==='review'?report(s.checks.report,personalRecap(s),s.checks.hpSteps)+(s.checks.hpSteps?.[0]?'':publicChanges(s)):'')+dashboard(s):'')+
       (alternate?'':action)+
       (s.initiative?.pending||s.guided&&['review','rations','items','dice'].includes(s.phase)?'':s.checks?.openingPending||(s.sheet&&['talk','turn'].includes(s.phase))?'':'<div class="turns">'+s.order.map(n=>orderSeat(s,n,s.finished.includes(n)?'ok':s.current===n?'now':'')).join('')+'</div>');
   }
@@ -246,11 +246,11 @@ export function phoneView(s){
     '</main>'+dock(s);
 }
 export function publicInfo(s){
-  return publicNow(s)+(!s.history.length?openingPanel(s,true):'')+(s.checks?.report.length?'<h3>本轮结算</h3>'+report(s.checks.report):'')+
+  return publicNow(s)+(!s.history.length?openingPanel(s,true):'')+(s.phase!=='ended'&&s.checks?.report.length?'<h3>本轮结算</h3>'+report(s.checks.report,null,s.checks.hpSteps):'')+
     (s.history.length?history(s):'');
 }
 export function history(s,dialog=false){
-  return (dialog?publicJobs(s):'<h2>回合记录</h2>')+(s.history.length?[...s.history].reverse().map(r=>'<details '+(s.phase!=='ended'&&r===s.history.at(-1)?'open':'')+'><summary>第 '+r.round+' 轮</summary>'+report(r.report)+(r.notice?'<p class="notice">'+esc(r.notice)+'</p>':'')+(r.flags.length?'<p>标记楼层　'+r.flags.join('、')+'</p>':'')+'<div class="scores">'+r.scores.map(x=>'<span>'+num(x.seat)+' 号 <b>'+x.score+'</b></span>').join('')+'</div></details>').join(''):'<p>房主确认结算后，这里会保存每轮的楼层标记、公开数值和文字。</p>')+
+  return (dialog?publicJobs(s):'<h2>回合记录</h2>')+(s.history.length?[...s.history].reverse().map(r=>'<details '+(s.phase!=='ended'&&r===s.history.at(-1)?'open':'')+'><summary>第 '+r.round+' 轮</summary>'+report(r.report,null,r.hpSteps)+(r.notice?'<p class="notice">'+esc(r.notice)+'</p>':'')+(r.flags.length?'<p>标记楼层　'+r.flags.join('、')+'</p>':'')+'<div class="scores">'+r.scores.map(x=>'<span>'+num(x.seat)+' 号 <b>'+x.score+'</b></span>').join('')+'</div></details>').join(''):'<p>房主确认结算后，这里会保存每轮的楼层标记、公开数值和文字。</p>')+
     (s.checks?.opening?'<details><summary>开局 · 出生战斗</summary>'+openingPanel(s,true)+'</details>':'');
 }
 export function personal(s){return notebook(s)}

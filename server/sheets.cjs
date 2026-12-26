@@ -55,7 +55,8 @@ function onRound(r){
  stock.onRound(r);
 }
 function travel(r,s,secret=false){
- const blocked=secret?r.game.blocked:r.game.blocked.filter(x=>!s.shadow&&s.location===x&&s.plan.moved);
+ const blocked=secret?r.game.blocked:r.game.blocked.filter(x=>!s.shadow&&
+   (s.plan.blockedRoom===x||s.location===x&&s.plan.moved));
  return {rope:s.bag.includes('绳索'),shadow:s.shadow,helicopter:s.location==='202'&&r.round>1,blocked,basic:!!s.forced};
 }
 function maxSteps(s){return s.forced?5:s.boost?10:s.speed}
@@ -106,6 +107,7 @@ function summary(r){
   itemStage:r.game.itemStage===true,items:settle.itemStatus(r),
   interactive:r.game.interactive===true,rations:settle.rationStatus(r),dice:r.game.settlement?.dice??null,
   hazards:r.hazards,report:r.report,news:r.game.news,ranks:r.game.ranks,ended:r.game.ended,
+  ...(r.game.hpSteps?.length?{hpSteps:r.game.hpSteps}:{}),
   adrenaline,infected:players(r).filter(s=>s.infect>0).map(s=>[s.seat,s.infect]),shadows:players(r).filter(s=>s.shadow).map(s=>s.seat)};
 }
 const stats=['power','speed','load'], cn={power:'武力',speed:'速度',load:'负重'};
@@ -237,7 +239,7 @@ function skill(r,s,d){
    journey.note(r,s,'hypnosis',t.seat,d.room);
   }else skillResult(s,'hypnosis','超过 5 步，催眠失败');
  }else if(k==='黑客'){
-  if(d.mode==='block'){check(ids.includes(d.room),'关闭目标无效');spend('block');r.game.blocked.push(d.room);skillResult(s,'block','本轮已关闭 '+d.room);journey.note(r,s,'block',d.room)}
+  if(d.mode==='block'){check(ids.includes(d.room),'关闭目标无效');spend('block');p.blockedRoom=d.room;r.game.blocked.push(d.room);skillResult(s,'block','本轮已关闭 '+d.room);journey.note(r,s,'block',d.room)}
   else{spend('remote');effect(r,s,d.mode,d,true)}
  }else if(k==='私家侦探'){
   check(!s.forced&&!p.moved&&t&&t!==s&&!s.targeted.includes(t.seat)&&t.location,'无法跟踪该目标');
@@ -249,7 +251,9 @@ function skill(r,s,d){
   skillResult(s,'predict','已预告 '+p.forecast.map(seatNo).join('、')+' 号');
   journey.note(r,s,'predict',p.forecast);
  }else if(k==='化学家'){
-  check(d.room==='plus'||ids.includes(d.room)&&gassed(r,d.room),'请选择调节方式');spend('chemical',r.rounds);p.chem=d.room;
+  // Validate against the same gas map the chemist sees. Accepting the order
+  // must not confirm another player's secret detox. Immunity still wins.
+  check(d.room==='plus'||ids.includes(d.room)&&gassed(r,d.room,s.clearedGas??[]),'请选择调节方式');spend('chemical',r.rounds);p.chem=d.room;
   skillResult(s,'chemical',p.chem==='plus'?'新增毒气楼层伤害 +2':p.chem+' 毒气伤害 −2，最低为 0');
   journey.note(r,s,'chem',p.chem);
  }else if(k==='慈善家'){

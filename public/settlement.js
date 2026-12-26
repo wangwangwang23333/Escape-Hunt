@@ -1,6 +1,18 @@
 import {done,esc,icon,num} from './shared.js';
 
 const steps=['房间','战斗','暗影','火箭筒','毒气','水粮','道具','生死'];
+export function hpGrid(rows,me){
+  if(!Array.isArray(rows)||!rows.length||!rows.every(r=>Number.isInteger(r?.seat)&&r.seat>=1&&r.seat<=9&&
+    Number.isInteger(r.hp)&&r.hp>=0&&r.hp<=10&&Number.isInteger(r.delta)))return '';
+  return '<div class="step-hp" aria-label="本步结算后生命">'+rows.map(({seat,hp,delta,shadow})=>{
+    const diff=delta?(delta>0?'+':'−')+Math.abs(delta):'';
+    const tone=shadow?'ghost':hp<=3?'low':hp<=6?'mid':'';
+    return '<div class="hp-seat '+tone+(seat===me?' mine':'')+'" data-seat="'+num(seat)+'"'+
+      ' aria-label="'+num(seat)+' 号 '+esc(hp)+' 血 '+(shadow?'暗影':diff)+'">'+
+      '<span>'+num(seat)+'号</span><strong>'+esc(hp)+'</strong>'+
+      '<small class="'+(shadow?'shade':delta<0?'down':delta?'up':'')+'">'+(shadow?'暗影':diff||'血')+'</small></div>';
+  }).join('')+'</div>';
+}
 export const waitingForHost=s=>s.guided&&s.phase==='turn'&&done(s);
 const timeline=(current,completed)=>'<ol class="st-track" aria-label="本轮结算进度">'+
   steps.map((title,i)=>'<li'+(i+1===current?' aria-current="step"':i<completed?' class="checked"':'')+

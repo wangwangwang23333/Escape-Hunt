@@ -3,6 +3,8 @@ import {highlights,honorsHTML} from './highlights.js';
 import {avatar} from './avatars.js';
 import {effectHTML} from './effects.js';
 import {roomLine,personalRecap,mapFrame,recapMap} from './recap-map.js';
+import {hpGrid} from './settlement.js';
+import {leaderboard} from './standings.js';
 
 const titles=['房间效果','战斗','暗影','火箭筒','毒气','水粮','道具与状态','死亡与复活'];
 const colors=['ice','fire','iris','fire','mint','ice','iris','mint'];
@@ -53,15 +55,32 @@ export function recapData(s,phone=false){
   const from=playing?s.playback.from:review?s.playedThrough:0;
   const start=Number.isInteger(from)&&from>=0&&from<count?from:0;
   const personal=phone?personalRecap(s):null;
-  const first=roomLine(shown[0],personal);
-  // The public report has no room event under §8.3. Keep the step accessible
-  // for manual review without pausing auto-play on a placeholder.
-  const skipRoom=first!==shown[0]&&!personal?.room;
-  const frames=shown.map((text,i)=>({
-    title:titles[i],text:i===0?first:text,
-    map:mapFrame(i,text,i===4?s.checks.hazards:null,personal)
-  }));
-  return {kind:playing?'playback':review?'review':'prior',round,start:start||Number(skipRoom),skipRoom,frames};
+  const first=roomLine(shown[0],personal,s.checks.hpSteps?.[0]);
+  const me=phone?s.players?.find(p=>p.id===s.me)?.seat:null;
+  const frames=shown.map((text,i)=>{
+    const frame={title:titles[i],text:i===0?first:text,
+      map:mapFrame(i,text,i===4?s.checks.hazards:null,personal)};
+    if(i===7&&s.round===s.rounds)frame.lastRound=true;
+    const rows=s.checks.hpSteps?.[i];
+    if(Array.isArray(rows)&&rows.length&&rows.length===s.players?.length&&
+      s.players.every(p=>rows.some(r=>r?.seat===p.seat&&Number.isInteger(r.hp)&&r.hp>=0&&r.hp<=10&&Number.isInteger(r.delta)))){
+      frame.hp=rows;
+      if(phone)frame.me=me;
+    }
+    return frame;
+  });
+  // Room details stay personal. Don't skip the HP boundary if it changed.
+  const skipRoom=first!==shown[0]&&!personal?.room&&!frames[0].hp?.some(row=>row.delta);
+  const data={kind:playing?'playback':review?'review':'prior',round,start:start||Number(skipRoom),skipRoom,frames};
+  if(me&&frames.at(-1).hp){
+    const previous=s.history?.find(h=>h.round===round-1)?.scores||s.checks.opening?.scores||[];
+    data.total=frames.at(-1).hp.map(row=>{
+      const before=previous.find(r=>r.seat===row.seat);
+      const start=before?.score??before?.hp;
+      return {...row,delta:Number.isInteger(start)?row.hp-start:0};
+    });
+  }
+  return data;
 }
 
 function publicResult(frame,i){
@@ -139,8 +158,11 @@ export function recapHTML(data,at,elapsed=0){
   }
   const {index,paused}=at;
   const frame=frames[index], n=frames.length;
-  if(!frame)return '<div class="rc-complete"><b>'+(kind==='ended'?'完整排名':kind==='playback'?'已结算 '+n+' 步':'八步明细')+'</b>'+
-    control('prev','上一步')+control('replay','重播')+'</div>';
+  if(!frame){
+    const summary=hpGrid(data.total,frames.at(-1)?.me);
+    return summary+'<div class="rc-complete"><b>'+(kind==='ended'?'完整排名':kind==='playback'?'已结算 '+n+' 步':'八步明细')+'</b>'+
+      control('prev','上一步')+control('replay','重播')+'</div>';
+  }
   const tone=frame.awards?'mint':frame.rank?(frame.rank===1?'gold':'ice'):colors[index];
   const time=duration(frame);
   const settlement=kind==='playback'||kind==='review';
@@ -152,7 +174,9 @@ export function recapHTML(data,at,elapsed=0){
     (paused?'<span>已暂停</span>':'<span role="status" aria-label="自动播放"></span>')+'<strong>'+num(index+1)+' / '+num(settlement?8:n)+'</strong></div>'+
     (settlement?progressLabels(index,n):'')+
     '<div class="rc-progress" aria-hidden="true">'+(settlement?stepNames:frames).map((_,i)=>'<i class="'+(i<index?'rc-past':i===index?'rc-active':'')+'"></i>').join('')+'</div>'+
-    '<div class="rc-content" aria-live="polite" aria-atomic="true">'+body+'</div>'+
+    '<div class="rc-content" aria-live="polite" aria-atomic="true">'+body+
+    (frame.lastRound?'<div class="rc-explain">存活者每根金条补 1 血，最多 10 血。积分按名次发放。</div>':'')+'</div>'+
+    (frame.me?hpGrid(frame.hp,frame.me):'')+
     '<div class="rc-nav">'+control('prev','上一步',index===0)+control('toggle',paused?'继续':'暂停')+
     control('next','下一步')+control('all','查看全部')+'</div></div>';
 }
@@ -219,6 +243,10 @@ export function syncRecap(root,state,phone=false){
     const focused=shell.contains(root.ownerDocument.activeElement);
     const focusKey=focused&&root.ownerDocument.activeElement.dataset.recap;
     list.classList.toggle('rc-hidden',!!frame);
+    if(!phone&&data.frames.some(f=>f.hp)){
+      const board=root.querySelector('.board-view > .lb-panel');
+      if(board)board.outerHTML=leaderboard(state,state.me==='host',frame);
+    }
     shell.innerHTML=recapHTML(data,at,at.elapsed);
     if(focusKey){
       const next=shell.querySelector('[data-recap="'+focusKey+'"]:not(:disabled)')||

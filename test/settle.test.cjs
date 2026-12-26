@@ -51,6 +51,53 @@ test('火箭筒扣至零、毒气不产生负血，药片仍能在生死检查�
   assert.deepEqual(scores(room),[2,10]);
 });
 
+test('八步公开每席当时生命，战斗、吸血、轰炸、毒气、水粮、回血和最终判死可以独立回看',()=>{
+  const [room]=make([
+    {location:'B103',power:3,bag:['药片'],plan:{vote:'B1',use:['药片']}},
+    {location:'B103',power:4,bag:['粮食'],plan:{use:['粮食']}},
+    {location:'B103',hp:0,shadow:true},
+    {location:'104',bag:['火箭筒'],plan:{rocket:'B103'}},
+    {location:'B103',power:0},
+    {location:'B202',hp:4,lastHp:4},{location:'B202',hp:8,lastHp:8}
+  ],2);
+  resolve(room);
+  const steps=room.game.hpSteps;
+  assert.equal(steps.length,8);
+  for(const frame of steps)assert.deepEqual(frame.map(r=>r.seat),[1,2,3,4,5,6,7]);
+  assert.deepEqual(steps.map(frame=>frame[0].hp),[10,9,8,4,2,0,2,2]);
+  assert.deepEqual(steps.map(frame=>frame[0].delta),[0,-1,-1,-4,-2,-2,2,0]);
+  assert.deepEqual(steps.map(frame=>frame[1].hp),[10,10,9,5,3,2,2,2]);
+  assert.deepEqual(steps[0].slice(-2).map(r=>r.delta),[4,2]);
+  assert.ok(steps.every(frame=>frame[2].shadow&&!frame[0].shadow));
+  assert.equal(steps[4][4].hp,0);
+  assert.ok(steps.slice(0,7).every(frame=>!frame[4].shadow));
+  assert.ok(steps[7][4].shadow);
+  assert.deepEqual(steps[7].map(r=>r.hp),scores(room));
+  assert.doesNotMatch(JSON.stringify(steps),/location|bag|plan|job|B103|B202|火箭筒|药片/);
+  const snapshot=structuredClone(steps);
+  resolve(room);
+  assert.deepEqual(room.game.hpSteps,snapshot);
+  room.round++;
+  onRound(room);
+  assert.equal(room.game.hpSteps,undefined);
+});
+
+test('金条只在末轮生死检查后补血，零血者遗物入库，满血者无额外积分',()=>{
+  const [room,a,b,c]=make([
+    {hp:9,lastHp:9,power:4,bag:['金条','金条','金条']},
+    {hp:10,power:4,bag:[]},
+    {hp:1,lastHp:1,bag:['金条','金条']}
+  ],6);
+  feed(a);feed(b);
+  resolve(room);
+  assert.deepEqual(room.game.hpSteps[6].map(r=>r.hp),[9,10,0]);
+  assert.deepEqual(room.game.hpSteps[7].map(r=>r.hp),[10,10,0]);
+  assert.deepEqual(room.game.ranks.map(r=>[r.seat,r.rank,r.score]),[[1,1,9],[2,1,9],[3,3,7]]);
+  assert.deepEqual(a.bag,['金条','金条']);
+  assert.ok(c.shadow);
+  assert.deepEqual(room.game.stock.B701,['金条','金条']);
+});
+
 test('手册两组战斗示例，含枪械压制、无枪者最高和并列第一', () => {
   for(const [fighters, expected] of [
     [[[4,'霰弹枪'],[4,'手枪'],[5,'刀'],[5]],[10,8,2,2]],

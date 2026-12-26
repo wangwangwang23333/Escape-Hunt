@@ -477,7 +477,8 @@ function start(room, data) {
 function record(room) {
   return {
     round: room.round, notice: room.notice, flags: [...room.flags],
-    ...(room.guided ? {report: structuredClone(sheets.summary(room).report)} : {}),
+    ...(room.guided ? {report: structuredClone(room.report)} : {}),
+    ...(room.guided && room.game.hpSteps?.length ? {hpSteps: structuredClone(room.game.hpSteps)} : {}),
     scores: roster(room).map(({seat, score}) => ({seat, score}))
   };
 }

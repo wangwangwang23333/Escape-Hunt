@@ -55,14 +55,27 @@ function life(p,shadow,delta,guided){
   const change='<small class="lb-delta '+(delta>0?'gain':'loss')+'">'+(delta?(delta>0?'+':'−')+Math.abs(delta):'')+'</small>';
   return '<span class="lb-life '+color+'">'+meter+'<strong class="lb-hp" aria-label="'+value+(guided?' 血':' 分')+'">'+value+'</strong>'+change+'</span>';
 }
-export function leaderboard(s,host){
+// Replay a public boundary without changing the live state. In particular,
+// hitting zero and becoming a shadow can be several frames apart.
+function frameState(s,hp){
+  const rows=new Map(hp.map(row=>[row.seat,row]));
+  const seats=key=>hp.filter(row=>row[key]).map(row=>row.seat);
+  const players=s.players.map(p=>({...p,score:rows.get(p.seat).hp}));
+  const checks={...s.checks,shadows:seats('shadow'),
+    infected:hp.filter(row=>row.infected).map(row=>[row.seat,row.infected]),
+    adrenaline:{active:seats('active'),pending:seats('pending')},ended:false};
+  return {players,checks,phase:s.phase,round:s.round,order:s.order,guided:s.guided,publicJobs:s.publicJobs};
+}
+export function leaderboard(s,host,frame){
+  if(frame?.hp)s=frameState(s,frame.hp);
   const rows=standings(s),card=s.initiative?.pending, prep=s.checks?.openingPending;
   const ordered=!card&&!prep&&['talk','turn'].includes(s.phase);
   const confirm=['rations','items'].includes(s.phase);
   const rankColor=rows.at(-1)?.rank>1;
-  const label=s.guided?'生命排行':'分数排行';
+  const label=frame?.hp?esc(frame.title)+' · 生命':s.guided?'生命排行':'分数排行';
   const rowHTML=rows.map(({p,rank,order,shadow,delta})=>{
     const n=p.seat, current=s.phase==='turn'&&s.current===n&&!done(s);
+    if(frame?.hp)delta=frame.hp.find(row=>row.seat===n).delta;
     const [state,status]=stateFor(s,n,shadow);
     const human=p.bot?p.name.replace(/^人机[·\s]+/,''):p.name;
     const bot=p.bot?'<small class="df-bot">人机</small>':'';

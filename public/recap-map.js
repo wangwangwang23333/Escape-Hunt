@@ -4,8 +4,13 @@ import {diagram,W,H} from './schematic.js';
 
 const floors=Object.keys(byFloor);
 const noPublicRoom=new Set(['房间效果已结算','房间效果无公开项目']);
-export const roomLine=(line,personal)=>noPublicRoom.has(line)?
-  (personal?.room?'B202 手术室 · '+personal.room:'房间效果 · 手术结果仅通知当事人'):line;
+export function roomLine(line,personal,rows){
+  if(!noPublicRoom.has(line))return line;
+  if(personal?.room)return 'B202 手术室 · '+personal.room;
+  if(!Array.isArray(rows))return '房间效果 · 手术结果仅通知当事人';
+  const changes=rows.filter(r=>r?.delta).length;
+  return '房间效果 · '+(changes?changes+' 人生命变化':'全员生命持平');
+}
 
 // The public board never calls this function. No location is stored by the
 // reader. The server captures it before a new shadow moves to the morgue.

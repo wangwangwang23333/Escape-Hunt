@@ -55,8 +55,30 @@ function showHP(room, players) {
   }
 }
 
+// The server often resolves several steps in one request. Keep the public
+// numbers at each boundary, separate from the current (possibly later) HP.
+// Never store a room, damage source, skill target or card in these rows.
+function reportStep(room, text) {
+  const index = room.report.length;
+  const steps = room.game.hpSteps ??= [];
+  const previous = steps[index - 1];
+  steps[index] = ordered(room).map(p => {
+    const before = index ? previous?.find(row => row.seat === p.seat)?.hp : p.shadow ? 0 : p.lastHp;
+    const row = {seat:p.seat, hp:p.hp, delta:Number.isInteger(before) ? p.hp - before : 0};
+    if (p.shadow) row.shadow = true;
+    else {
+      if (p.infect > 0) row.infected = p.infect;
+      if (!room.game.ended && p.boost) row.active = true;
+      if (!room.game.ended && p.nextBoost) row.pending = true;
+    }
+    return row;
+  });
+  room.report.push(text);
+}
+
 function onRound(room) {
   room.report = [];
+  delete room.game.hpSteps;
   delete room.game.settlement;
   const players = ordered(room);
   for (const p of players) {
@@ -114,9 +136,9 @@ function roomsAndCombat(room, groups) {
     }
   }
   // Section 8.3 does not disclose surgery or rooms disabled by a hacker.
-  room.report.push('房间效果无公开项目');
+  reportStep(room, '房间效果无公开项目');
   const events = combat(room, groups, {operating});
-  room.report.push(events.join('；') || '未发生战斗');
+  reportStep(room, events.join('；') || '未发生战斗');
 }
 
 function combat(room, groups, {operating=false, opening=false}) {
@@ -177,7 +199,7 @@ function drain(room, living, shadows, groups) {
   if (total) {
     for (const p of living) if (p.job === '暗影使者') hp(p, total, '暗影恢复');
   }
-  room.report.push(sites.size ? '发生暗影吸血 · ' + [...sites].join('、') : '未发生暗影吸血');
+  reportStep(room, sites.size ? '发生暗影吸血 · ' + [...sites].join('、') : '未发生暗影吸血');
 }
 
 function rockets(room, living, groups) {
@@ -189,7 +211,7 @@ function rockets(room, living, groups) {
     journey.note(room, p, 'rocket', site);
     for (const target of groups.get(site) || []) hp(target, -4, '火箭筒');
   }
-  room.report.push(sites.length ? '火箭筒袭击 · ' + sites.join('、') : '无火箭筒袭击');
+  reportStep(room, sites.length ? '火箭筒袭击 · ' + sites.join('、') : '无火箭筒袭击');
 }
 
 function gasProtection(room, p, level) {
@@ -231,7 +253,7 @@ function gas(room, living) {
     }
     p.plan.recap.gas = '毒气' + takeDamage(p, Math.max(0, damage), '毒气');
   }
-  room.report.push(added.length ? '新增毒气楼层 · ' + added.join('、') : '没有新增毒气楼层');
+  reportStep(room, added.length ? '新增毒气楼层 · ' + added.join('、') : '没有新增毒气楼层');
 }
 
 function check(ok, message, status=409) {
@@ -318,7 +340,7 @@ function rations(room, living) {
       lines.push(seat + (supplied.length ? '交' + supplied.join('和') : '未交'));
     }
   }
-  room.report.push(lines.join('；') || (room.round === 1 ? '首轮免交水粮' : '无需上交水粮'));
+  reportStep(room, lines.join('；') || (room.round === 1 ? '首轮免交水粮' : '无需上交水粮'));
 }
 
 function itemStatus(room) {
@@ -471,7 +493,7 @@ function items(room, living, state) {
     // A roll of 1 can discard the remaining cards, including a later bottle.
     state.queue.shift();
   }
-  room.report.push(state.used.join('；') || '没有使用公开结算道具');
+  reportStep(room, state.used.join('；') || '没有使用公开结算道具');
   return true;
 }
 
@@ -492,8 +514,10 @@ function deaths(room, living, shadows, opening=false) {
     if (p.job === '入殓师' && lost.length) {
       p.load += lost.length;
       log(p, '负重 +' + lost.length);
-      if (loot.length) {
+      // Birth combat and the normal death check can both occur in round 1.
+      if (loot.length && p.used?.relicRound !== room.round) {
         const [item] = loot.splice(crypto.randomInt(loot.length), 1);
+        (p.used ??= {}).relicRound = room.round;
         p.bag.push(item);
         journey.note(room, p, 'relic', item);
         log(p, '收取遗物 · ' + item);
@@ -561,6 +585,7 @@ function resolve(room) {
   const living = players.filter(p => !p.shadow), shadows = players.filter(p => p.shadow);
   const groups = groupByRoom(living);
   room.report = [];
+  game.hpSteps = [];
   // The plan belongs to one player, is restored with undo and is never
   // copied to the public report. Capture location before the death check.
   for (const p of players) {
@@ -621,11 +646,11 @@ function continueSettlement(room, force=false, fallbackRations) {
   const changes = [lost.length ? list(lost) + '成为暗影' : '没有新增暗影'];
   if (!game.ended && pending.length) changes.push(list(pending) + '下轮复活');
   if (game.ended) changes.push('本局结束');
-  room.report.push(changes.join('；'));
   for (const p of players) {
     p.boost = false;
     if (p.log.length > 24) p.log.splice(0, p.log.length - 24);
   }
+  reportStep(room, changes.join('；'));
   showHP(room, players);
   game.resolvedRound = room.round;
   return 'review';

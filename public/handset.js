@@ -60,7 +60,7 @@ function roster(s,annotate) {
     else if(s.phase==='dice'&&c.dice.seat===n)status=c.dice.result?'已投骰':'待投骰';
     const name='<strong>'+num(n)+' 号 '+esc(p.name)+(mine?' <small>我</small>':'')+'</strong>';
     const nick=annotate?btn('noteSeat',name,'pi-note','','data-id="'+n+'" aria-label="给 '+num(n)+' 号 '+esc(p.name)+' 记笔记"'):name;
-    const score=inLobby?'':shadow?'<b class="sh-label">暗影</b>':'<b class="pi-score">'+esc(p.score)+(s.guided?' 血':'')+'</b>';
+    const score=inLobby?'':shadow?'<b class="sh-label">0 血 · 暗影</b>':'<b class="pi-score">'+esc(p.score)+(s.guided?' 血':'')+'</b>';
     return '<div data-id="'+n+'" class="public-row'+(live?' is-active':'')+(mine?' pi-me':'')+'">'+
       (showRank?'<b class="pi-rank" aria-label="第 '+(i+1)+' 位">'+(i+1)+'</b>':'')+
       (portraits?avatar(n,shadow):'')+'<span class="pi-name">'+nick+
