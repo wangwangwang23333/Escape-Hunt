@@ -1,14 +1,15 @@
 import {roomFacts} from './room-info.js';
 import {esc, icon} from './shared.js';
-import {ids, spawn, floor, name, bounds, passages, neighbors, air} from './routes.mjs';
+import {ids, spawn, floor, name, bounds, passages, neighbors, pathTo, air} from './routes.mjs';
 
 const label = id => id + (name(id) ? ' '+name(id) : '');
 const hasRoom = id => ids.includes(id);
-import {diagram as overlay,box,W,H} from './schematic.js';
-function legend(s={}) {
+import {diagram as overlay,gasAt,box,W,H} from './schematic.js';
+function legend(s={},clearedGas=[]) {
   return '<div class="am-key"><span>同层</span><span>楼梯</span><span>廊桥</span><span>单向管道</span><span class="am-spawn">出生点</span>'+
     (s?.flags?.length?'<span class="am-mark">公示</span>':'')+
-    (s?.checks?.hazards?.length?'<span class="am-warning">毒气楼层</span>':'')+'</div>';
+    (s?.checks?.hazards?.length?'<span class="am-warning">毒气楼层</span>':'')+
+    (clearedGas.length?'<span class="am-cleared">已解毒 '+esc(clearedGas.join('、'))+'</span>':'')+'</div>';
 }
 
 function hotSpots() {
@@ -27,6 +28,12 @@ function picture(options, live) {
 }
 function publicOptions(s) {
   return {flags:s?.flags || [],hazards:s?.checks?.hazards || []};
+}
+function playerOptions(s){
+  const options=publicOptions(s);
+  if(s?.me&&s.me!=='host'&&s.me!=='screen'&&s.sheet?.clearedGas?.length)
+    options.clearedGas=s.sheet.clearedGas.filter(hasRoom);
+  return options;
 }
 
 // The board exposes only public flags, even if called with a seat projection.
@@ -98,10 +105,10 @@ export function atlas(s,f='') {
   const me=s?.sheet && s.me && s.me!=='host' && s.me!=='screen' && hasRoom(s.sheet.location)?s.sheet.location:'';
   const focus=f?'':me;
   const route=me?planOptions(s.sheet).travel:null;
-  const options={...publicOptions(s),level:f,me,focus,routeInfo:route,adjacent:focus?[...neighbors(me,{basic:true}),...verticalExits(me,route)]:[]};
+  const options={...playerOptions(s),level:f,me,focus,routeInfo:route,adjacent:focus?[...neighbors(me,{basic:true}),...verticalExits(me,route)]:[]};
   const locate=me?'<button type="button" class="locate-me" data-am-ref="'+me+'"><i></i>我在 '+label(me)+'<span>定位自己</span></button>':
     s?.sheet?'<span class="no-position">尚未选择出生房</span>':'';
-  return '<div class="am-map" data-atlas'+attrs(options)+'>'+locate+browserMap(options)+legend(s)+
+  return '<div class="am-map" data-atlas'+attrs(options)+'>'+locate+browserMap(options)+legend(s,options.clearedGas)+
     '<div class="am-info" aria-live="polite">'+roomInfo(focus,false,route)+'</div>'+legendNote()+'</div>';
 }
 
@@ -117,11 +124,11 @@ function planState(options,steps) {
 function choices(options,state) {
   const extra=verticalExits(state.end,options.travel);
   return state.adjacent.map(id=>{
-    const hazard=options.hazards?.includes(floor(id))&&(id!=='B501'||options.hazards.includes('B4'));
+    const hazard=gasAt(id,options.hazards,options.clearedGas);
     const special=extra.includes(id)?(options.travel.shadow?'暗影':'绳索'):
       state.end==='B403'&&!neighbors(state.end,{basic:true}).includes(id)?'传送':
       state.end==='202'&&air.includes(id)?'直升机':state.end==='B105'&&id==='B503'?'管道':'';
-    const desc=[name(id),special].filter(Boolean).join(' · ');
+    const desc=[name(id),special,options.clearedGas?.includes(id)?'已解毒':''].filter(Boolean).join(' · ');
     return '<button type="button" data-dest="'+id+'"'+(hazard?' class="am-risk"':'')+'>'+
       '<b>'+id+'</b><span>'+desc+(hazard?' 毒区':'')+'</span></button>';
   }).join('');
@@ -145,7 +152,7 @@ function caption(state,invalid=false){
   if(invalid)return '请重新选择';
   if(state.allowed)return '确认到 '+label(state.end);
   if(state.left===0)return '请退一步';
-  return '点相邻房间';
+  return '点终点规划，或逐步点选';
 }
 function planOptions(p) {
   const forced=hasRoom(p.forced)?p.forced:'';
@@ -160,7 +167,7 @@ function planOptions(p) {
 export function moveForm(s) {
   const p=s?.sheet;
   if(!p||!s.me||!hasRoom(p.location)||s.me==='host'||s.me==='screen'||p.over)return '';
-  const options={...planOptions(p),...publicOptions(s)};
+  const options={...planOptions(p),...playerOptions(s)};
   const state=planState(options,[]);
   const board={...options,me:p.location,focus:p.location,route:state.route,adjacent:state.adjacent};
   return '<form id="move" class="am-map am-move" data-atlas data-no-swipe'+attrs(options)+'>'+
@@ -251,17 +258,28 @@ function moveClick(root,button,options) {
   else if(target&&before.adjacent.includes(target))steps.push(target);
   else if(!target)return;
   else if(target!==before.end||!before.allowed){
-    input.disabled=true;
-    submit.disabled=true;
-    submit.textContent=caption(before,true);
-    tips.textContent=before.allowed?'无法直达，点回 '+before.end+' 可恢复':before.left===0?'步数已用完，请退一步再选':'请点相邻的绿色房间';
-    return;
+    // Keep every chosen waypoint. Only the map can fill in a distant leg.
+    // The helipad shortcut expires after the first step, even on a return.
+    const leg=button.dataset.mapRoom&&pathTo(before.end,target,{
+      ...options.travel,helicopter:!steps.length&&options.travel.helicopter
+    });
+    if(leg?.length&&leg.length<=before.left)steps.push(...leg);
+    else{
+      input.disabled=true;
+      submit.disabled=true;
+      submit.textContent=caption(before,true);
+      const reason=before.left===0?'步数已用完，请退一步':
+        leg?.length?'到 '+target+' 需 '+leg.length+' 步，还剩 '+before.left+' 步':
+        target===options.start?'不能停在起点':'请重新选房';
+      tips.textContent=reason+(before.allowed?'，点回 '+before.end+' 可恢复':'');
+      return;
+    }
   }
   const state=planState(options,steps);
   input.disabled=false;
   input.value=steps.join(',');
   root.querySelector('[data-am-undo]').disabled=!steps.length;
-  root.querySelector('[data-am-reset]').hidden=steps.length<3;
+  root.querySelector('[data-am-reset]').hidden=steps.length<2;
   submit.disabled=!state.allowed;
   submit.textContent=caption(state);
   const trail=root.querySelector('.am-itinerary');

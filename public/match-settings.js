@@ -1,12 +1,14 @@
 import {esc,icon} from './shared.js';
 import {skills} from './skill-card.js';
 
-export const defaults={guided:true,rounds:6,opening:600,talk:300,turn:60,review:90,jobs:[],showJobs:true,showJobSeats:true};
+// A preset for home games. A saved empty list still means the entire pool.
+export const recommendedJobs=Object.freeze(['富豪','雇佣兵','驯兽师','黑客','饮品师','私家侦探','病毒携带者','慈善家','化学家']);
+export const defaults={guided:true,rounds:6,opening:600,talk:300,turn:60,review:90,jobs:recommendedJobs,showJobs:true,showJobSeats:true};
 
 // Older host tabs saved partial settings. Missing visibility fields must not
 // upgrade an existing hidden or list-only deal to a seat-by-seat reveal.
 export function restorePrefs(saved){
-  return saved?{...defaults,showJobs:false,showJobSeats:false,...saved}:defaults;
+  return saved?{...defaults,jobs:[],showJobs:false,showJobSeats:false,...saved}:defaults;
 }
 const visibility=[
   ['hidden','不公开','每人只能查看自己的职业。'],
@@ -35,7 +37,7 @@ function duration(key,seconds){
 
 export function settings(p,s){
   const cap=s.capacity||9, min=s.players.length;
-  const pool=p.jobs.length&&p.jobs.every(job=>jobs.includes(job))?p.jobs:jobs;
+  const pool=!p.guided?recommendedJobs:p.jobs.length&&p.jobs.every(job=>jobs.includes(job))?p.jobs:jobs;
   const counts=(max,current,unit,min=1)=>Array.from({length:max},(_,i)=>option(i+1,(i+1)+' '+unit,current,i+1<min)).join('');
   return '<form id="settings"><div class="match-basics">'+
     '<label>主持模式<select name="guided">'+option('1','职业版 · 自动结算',p.guided?'1':'0')+option('0','手动计时与公示',p.guided?'1':'0')+'</select></label>'+
@@ -47,11 +49,11 @@ export function settings(p,s){
       (key===visibilityMode(p)?' checked':'')+'><span>'+name+'</span></label>').join('')+
     '</div><small id="visibility-hint" aria-live="polite"></small></fieldset>'+
     '<details class="match-pool"><summary>候选职业 <span data-pool-count></span>'+icon('down')+'</summary>'+
-    '<div data-guided-pool><div class="pool-actions"><span>从选中的职业中随机发牌</span>'+
-    '<button type="button" data-pool-all>全选</button></div><div class="pool-options">'+
+    '<div data-guided-pool><div class="pool-actions"><span>随机发牌，不重复</span>'+
+    '<button type="button" data-pool-recommended>推荐 9 个</button><button type="button" data-pool-all>全选</button></div><div class="pool-options">'+
     jobs.map(job=>'<label><input type="checkbox" name="candidate" value="'+esc(job)+'"'+
       (pool.includes(job)?' checked':'')+'><span>'+esc(job)+'</span></label>').join('')+'</div></div>'+
-    '<label data-manual-pool>留空由玩家自填，指定发牌时每行一个职业名<textarea name="jobs" rows="3" maxlength="1600">'+esc(p.jobs.join('\n'))+'</textarea></label></details>'+
+    '<label data-manual-pool>留空由玩家自填，指定发牌时每行一个职业名<textarea name="jobs" rows="3" maxlength="1600">'+esc(p.guided?'':p.jobs.join('\n'))+'</textarea></label></details>'+
     '<button class="primary">保存设置</button></form>';
 }
 
@@ -62,11 +64,13 @@ function jobList(form){
 export function bindSettings(form){
   const el=form.elements;
   function update(){
-    const guided=el.guided.value==='1', count=jobList(form).length;
+    const guided=el.guided.value==='1', pool=jobList(form),count=pool.length;
+    const recommended=guided&&count===recommendedJobs.length&&recommendedJobs.every(job=>pool.includes(job));
     form.querySelector('[data-guided-pool]').hidden=!guided;
     form.querySelector('[data-manual-pool]').hidden=guided;
     form.querySelector('[data-timer=opening]').hidden=!guided;
-    form.querySelector('[data-pool-count]').textContent=guided?count+' / '+jobs.length:count?count+' 种':'玩家自填';
+    form.querySelector('[data-pool-count]').textContent=guided?(recommended?'推荐 · ':'')+count+' / '+jobs.length:count?count+' 种':'玩家自填';
+    form.querySelector('[data-pool-recommended]').disabled=recommended;
     form.querySelector('[data-pool-all]').disabled=count===jobs.length;
     const canDeal=guided||count>0;
     for(const radio of el.visibility)radio.disabled=!canDeal&&radio.value!=='hidden';
@@ -79,10 +83,12 @@ export function bindSettings(form){
       input.parentElement.hidden=input.disabled;
     }
   }
-  form.querySelector('[data-pool-all]').onclick=()=>{
-    for(const box of form.querySelectorAll('[name=candidate]'))box.checked=true;
+  function selectPool(pool){
+    for(const box of form.querySelectorAll('[name=candidate]'))box.checked=pool.includes(box.value);
     update();
-  };
+  }
+  form.querySelector('[data-pool-all]').onclick=()=>selectPool(jobs);
+  form.querySelector('[data-pool-recommended]').onclick=()=>selectPool(recommendedJobs);
   form.addEventListener('input',update);
   form.addEventListener('change',update);
   update();
@@ -109,5 +115,5 @@ export function startOptions(prefs,demo){
   const mode=visibilityMode(prefs);
   const interactive=guided&&!demo;
   return {rounds,guided,showJobs:mode!=='hidden',showJobSeats:mode==='seats',durations:{talk,turn,review,...(guided?{opening}:{})},
-    interactive,openingBattle:interactive,itemStage:interactive,initiative:interactive,...(demo?{}:{jobs})};
+    interactive,openingBattle:interactive,itemStage:interactive,initiative:interactive,...(!demo||guided&&jobs.length>=9?{jobs}:{})};
 }

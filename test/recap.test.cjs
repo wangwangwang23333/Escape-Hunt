@@ -215,6 +215,35 @@ test('公开地图只标本步事件。手机标记死亡前房间，不泄露�
   assert.doesNotMatch(render(recapData(s,true),1),/rc-here|手术免战/);
 });
 
+test('手机地图、逐步移动与毒气回放同步解毒，公开地图与他人视角仍标整层',async()=>{
+  const {recapData,recapHTML}=await ui;
+  const {atlas,miniMap,moveForm}=await import('../public/atlas.js');
+  const s=sample();
+  s.me=s.players[0].id='seat';
+  s.checks.hazards=['B1','B3'];
+  const sheet={location:'B102',maxSteps:3,travel:{},plan:{},clearedGas:['B101']};
+  Object.defineProperty(s,'sheet',{value:sheet,enumerable:false});
+  const affected=/sm-node [^"]*gas[^"]*" data-room="B101"/;
+  const cleared=/sm-node [^"]*cleared[^"]*" data-room="B101"/;
+  for(const view of [atlas(s),atlas(s,'B1'),moveForm(s)]){
+    assert.match(view,cleared);
+    assert.doesNotMatch(view,affected);
+    assert.match(view,/sm-node [^"]*gas[^"]*" data-room="B102"/);
+  }
+  assert.match(moveForm(s),/data-dest="B101"><b>B101<\/b><span>控制室 · 已解毒/);
+  const observer=me=>atlas({me,checks:s.checks,sheet});
+  for(const view of [miniMap(s),observer('host'),observer('screen')]){
+    assert.match(view,affected);
+    assert.doesNotMatch(view,/已解毒|clearedGas/);
+  }
+  const frame=phone=>recapHTML(recapData(s,phone),{index:4,paused:true});
+  assert.match(frame(true),/rc-tile" data-room="B101"/);
+  assert.match(frame(false),/rc-tile prior" data-room="B101"/);
+  sheet.clearedGas=[];
+  assert.match(frame(true),/rc-tile prior" data-room="B101"/);
+  assert.match(moveForm(s),/data-dest="B101" class="am-risk"/);
+});
+
 test('毒区沿用旧层，大仓库须两层皆有毒。无新增、并列、旧存档与无效战报均不猜测伤害',async()=>{
   const {recapData,recapHTML}=await ui;
   const s=sample();

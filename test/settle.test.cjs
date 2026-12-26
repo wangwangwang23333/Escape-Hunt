@@ -37,6 +37,20 @@ function checkReport(room) {
   assert.ok(room.report.every(line=>typeof line==='string' && line.length>0));
 }
 
+test('火箭筒扣至零、毒气不产生负血，药片仍能在生死检查前救回',()=>{
+  const [room,target,shooter]=make([
+    {location:'B103',hp:3,bag:['药片'],plan:{vote:'B1',use:['药片']}},
+    {location:'104',bag:['火箭筒'],plan:{rocket:'B103'}}
+  ],2);
+  feed(target);feed(shooter);
+  resolve(room);
+  checkReport(room);
+  assert.equal(target.hp,2);
+  assert.equal(target.shadow,false);
+  assert.match(target.log.join(' '),/火箭筒.*现为 0.*毒气.*现为 0.*药片.*现为 2/);
+  assert.deepEqual(scores(room),[2,10]);
+});
+
 test('手册两组战斗示例，含枪械压制、无枪者最高和并列第一', () => {
   for(const [fighters, expected] of [
     [[[4,'霰弹枪'],[4,'手枪'],[5,'刀'],[5]],[10,8,2,2]],

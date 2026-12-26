@@ -27,6 +27,19 @@ test('大厅仅房主有一个设置入口，人数、轮次、计时、职业�
   assert.equal(custom.match(/name="candidate"[^>]+ checked/g).length,2);
 });
 
+test('新房间和九人演示使用同一套推荐职业，全选与旧设置继续服从房主，手动模式不预填',()=>{
+  const names=['富豪','雇佣兵','驯兽师','黑客','饮品师','私家侦探','病毒携带者','慈善家','化学家'];
+  for(const demo of [true,false])assert.deepEqual(startOptions(defaults,demo).jobs,names);
+  const form=p=>settings(p,{players:[]});
+  const checked=p=>[...form(p).matchAll(/name="candidate" value="([^"]+)" checked/g)].map(m=>m[1]);
+  assert.deepEqual(checked(defaults),names);
+  assert.match(form(defaults),/data-pool-recommended>推荐 9 个/);
+  assert.match(form(defaults),/<textarea name="jobs"[^>]*><\/textarea>/);
+  assert.equal(checked(restorePrefs({jobs:[]})).length,14);
+  assert.deepEqual(checked(restorePrefs({jobs:['预言家']})),['预言家']);
+  assert.match(form(restorePrefs({guided:false,jobs:['自拟']})),/>自拟<\/textarea>/);
+});
+
 test('开局参数分开传递五分钟讨论、十分钟准备、候选职业和名单可见性',()=>{
   const start=startOptions(defaults,false);
   assert.deepEqual(start.durations,{opening:600,talk:300,turn:60,review:90});

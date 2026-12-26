@@ -115,6 +115,29 @@ test('导读只采用手册 3.2 的职业定义和 15.1 的道具效果，果汁
   assert.deepEqual(play.row('未知职业'),[]);
 });
 
+test('金条选择展示所有库存与数量，金条自身不可选，取牌后仍可普通抽卡',()=>{
+  const s=player('富豪',['金条','金条','金条']);
+  s.sheet.drew=false;
+  s.game.stock.B501.push('金条','霰弹枪','水');
+  s.sheet.loot=stock.view(s,s.sheet);
+  const html=()=>pane(s,'bag');
+  assert.match(html(),/data-act="gold"[^]*?id="take"/);
+  assert.doesNotMatch(html(),/id="pick"|霰弹枪/);
+  const act=(op,data={})=>{
+    stock.action(s,s.sheet,{op,...data});
+    s.sheet.loot=stock.view(s,s.sheet);
+  };
+  act('gold');
+  const pick=html().match(/<form id="pick"[^]*?<\/form>/)[0];
+  assert.match(pick,/class="gold-locked"[^]*?金条 × 1[^]*?不可选/);
+  assert.match(pick,/水<\/b><small>× 2/);
+  assert.equal((pick.match(/type="radio"/g)||[]).length,3);
+  assert.doesNotMatch(pick,/value="金条"|<select/);
+  act('pick',{item:'霰弹枪'});
+  assert.doesNotMatch(html(),/id="pick"/);
+  assert.match(html(),/id="take"[^>]+data-fd-max="3"/);
+});
+
 // Highlight the rule that matters when deciding whether to use each card.
 const effects={
   水:/第 2 轮.*1 张.*缺水.*1 生命/,粮食:/第 2 轮.*1 张.*缺粮.*1 生命/,

@@ -219,9 +219,16 @@ function lootActions(s) {
  if(l.choose?.length)return f('keep','<div class="fd-label">垃圾场 · 选留道具<output aria-live="polite">已选 0 / 2</output></div>'+
    '<div class="fd-keep">'+l.choose.map(item=>'<label><input name="items" type="checkbox" value="'+esc(item)+'">'+
      '<span>'+thumbnail(item)+esc(item)+icon('check')+'</span></label>').join('')+'</div>','确认保留');
- if(l.gold)return f('pick',select('item','金条兑换 · 选 1 张',unique(l.gold),n=>n+' × '+count(l.gold,n)),'取走道具');
+ if(l.gold){
+  const cards=unique(l.gold).map(item=>'<label><input type="radio" name="item" required value="'+esc(item)+'">'+
+    '<span>'+thumbnail(item)+'<b>'+esc(item)+'</b><small>× '+count(l.gold,item)+'</small></span></label>').join('');
+  const locked=l.goldCount?'<div class="gold-locked">'+thumbnail('金条')+'<b>金条 × '+l.goldCount+'</b><small>不可选</small></div>':'';
+  return f('pick','<div class="fd-heading"><strong>'+esc(roomText(x.location))+'</strong><span>额外选 1 张</span></div>'+
+    '<div class="fd-keep" role="radiogroup" aria-label="金条兑换">'+cards+locked+'</div>','取走道具');
+ }
  if(x.over)return '';
  let html='';
+ if(l.canGold)html+=short('gold',thumbnail('金条')+'用 1 金条额外选 1 张'+icon('next'),'','gold-search');
  if(l.canDraw)html+=l.deckSize?deck(s):f('take',select('count',name(x.location)+' · 每轮抽一次',Array.from({length:l.limit},(_,i)=>l.limit-i),i=>i+' 张'),'随机抽取');
  if(l.blocked)html+=warn('本轮房间功能关闭。');
  const drop=(op,id,label,list)=>short(op,'<span>'+unique(list).map(thumbnail).join('')+'</span><b>'+esc(label)+'</b>'+icon('next'),id,'fd-loot');
@@ -251,7 +258,6 @@ function bagItem(s,item,active) {
     actions+=short('use',n?'已选 '+n+' 张 · 修改':ration?'上交':s.checks.itemStage?'预选使用':'使用',item);
    if(juice)actions+=short('juice',n?'已安排 '+n+' / '+free+' 瓶 · 修改':'使用果汁');
    if(item==='火箭筒')actions+=short('rocket',p.rocket?'目标 '+p.rocket+' · 修改':'选择目标');
-   if(item==='金条'&&l.canGold)actions+=short('gold','用 1 金条查看库存');
   }
   if(item==='循环回收装置'&&l.canRecycle)actions+=short('recycle','随机回收 1 张','','primary');
  }else if(s.phase==='turn'&&n)planned='已预选 '+n+' 张';
@@ -316,7 +322,10 @@ export function dashboard(s){
   if(x.loot.blocked)body+=warn('本轮房间功能关闭。');
   else if(['B304','B101'].includes(x.location)){
     const operation=x.location==='B304'?'重分基因':'加票或解毒';
-    body+=p.effect?tag(name(x.location)+' · 已用'):short('effect',name(x.location)+' · '+operation,'','primary');
+    const receipt=x.location==='B101'&&p.control?
+      (p.control==='votes'?'本轮毒气票 · '+p.weight+' 票':esc(roomText(p.control))+' · 已解毒'):
+      name(x.location)+' · 已用';
+    body+=p.effect?tag(receipt):short('effect',name(x.location)+' · '+operation,'','primary');
   }else if(['B204','B202','202','102'].includes(x.location)){
     const summary={B204:s.round===1?'':'免交水粮',B202:'恰有两名存活玩家时免战，各回 4 血','202':'免毒，下轮可搭直升机','102':'每次经过扣 1 血'};
     if(summary[x.location])body+='<div class="room-auto">'+icon('check')+summary[x.location]+'</div>';

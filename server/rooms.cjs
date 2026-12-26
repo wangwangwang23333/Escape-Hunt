@@ -430,6 +430,12 @@ function start(room, data) {
     room.examples = DEMO_NAMES.map((name, i) => ({
       id: randomUUID(), seat: i + 1, name, ready: true, score: 0
     }));
+    if (data.guided === true && data.jobs?.length) {
+      const jobs = readJobs(data.jobs, room.examples.length);
+      check(jobs.every(sheets.knownJob), '候选职业须使用手册中的名称');
+      shuffle(jobs);
+      room.examples.forEach(({id}, i) => botJobs.set(id, jobs[i]));
+    }
   } else if (data.jobs !== undefined) {
     const jobs = readJobs(data.jobs, players.length);
     if (jobs.length) {

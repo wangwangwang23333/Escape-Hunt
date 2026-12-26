@@ -173,13 +173,14 @@ async function routeEditor() {
   };
 }
 
-test('地图与房间按钮统一逐间选路，越界后保留草稿并锁定，重选、退一步和重置可恢复', async t => {
+test('地图可规划或逐间走，越界后保留草稿并锁定，重选、退一步和重置可恢复', async t => {
   const editor=await routeEditor();
-  await t.test('地图和按钮都不能直接跳过中间房，下一步按钮随当前位置更新',()=>{
+  await t.test('点终点补全途经房号，下一步按钮仍然只走相邻一步',()=>{
     const e=editor();
     e.pending('');
     assert.deepEqual(e.rooms(),['B102','B104']);
-    e.map('101');e.rejected('');
+    e.map('101');e.valid('B102,101');
+    e.reset();e.pending('');
     e.card('101');e.rejected('');
     e.map('B102');e.valid('B102');
     assert.deepEqual(e.rooms(),neighbors('B102').sort());
@@ -207,11 +208,21 @@ test('地图与房间按钮统一逐间选路，越界后保留草稿并锁定�
     e.undo();e.pending('B102,B103');
     e.undo();e.valid('B102');
   });
-  await t.test('催眠指定远处终点仍须逐个选择，指定本人原地可直接确认零步',()=>{
+  await t.test('手选路段不被重写，地图规划受剩余步数和单向管道限制',()=>{
+    const e=editor({maxSteps:5});
+    e.map('B102');e.map('B205');e.valid('B102,B103,B104,B105,B205');
+    e.reset();e.map('B501');e.valid('B104,B105,B503,B502,B501');
+    e.undo();e.valid('B104,B105,B503,B502');
+    const reverse=editor({location:'B503',maxSteps:2});
+    reverse.map('B105');reverse.rejected('');
+    const blocked=editor({location:'B105',maxSteps:2,travel:{blocked:['B105']}});
+    blocked.map('B402');blocked.rejected('');
+  });
+  await t.test('催眠只允许指定终点，可按普通通路规划，指定本人原地可直接确认零步',()=>{
     const e=editor({forced:'101',maxSteps:1});
     e.pending('');
     assert.deepEqual(e.rooms(),['B102','B104']);
-    e.map('101');e.rejected('');
+    e.map('101');e.valid('B102,101');e.reset();
     e.card('B102');e.pending('B102');
     e.map('101');e.valid('B102,101');
     e.undo();e.pending('B102');
@@ -223,7 +234,10 @@ test('地图与房间按钮统一逐间选路，越界后保留草稿并锁定�
     stay.map('B104');stay.pending('B104');
     stay.undo();stay.valid('');
   });
-  await t.test('激光风险只按手点路线计算，折返、撤回、暗影和肾上腺素保底均生效',()=>{
+  await t.test('规划和手选都按路线计算激光，折返、撤回、暗影和肾上腺素保底均生效',()=>{
+    const planned=editor({hp:7});
+    planned.map('201');planned.valid('B104,102,201');
+    assert.match(planned.tip(),/激光室.*最多扣 1 血/);
     const e=editor({location:'B104',hp:7});
     e.map('102');e.valid('102');
     assert.match(e.tip(),/激光室.*最多扣 1 血/);
@@ -249,7 +263,7 @@ test('地图与房间按钮统一逐间选路，越界后保留草稿并锁定�
     rope.card('B203');rope.valid('B203');
     const forced=editor({location:'B104',travel:{rope:true},forced:'B203'});
     assert.ok(!forced.rooms().includes('B203'));
-    forced.map('B203');forced.rejected('');
+    forced.map('B203');forced.valid('B105,B205,B204,B203');
   });
 });
 

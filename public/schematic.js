@@ -78,7 +78,12 @@ function drawEdges(route,focus){
  return links.map(e=>path(e.kind+(on.has(e)?' active':e.kind!=='chute'&&focus&&(e.id===focus||e.to===focus)?' lit':''),e.d)).join('')+
    path('arrows','M673 347l10 11 10-11M673 462l10 11 10-11M673 577l10 11 10-11')+other.join('');
 }
-export function diagram({focus='',level='',route=[],adjacent=[],flags=[],hazards=[],recap=null}={}){
+// Only the operator's projection carries the rooms they cleared. Floor
+// markers stay public, including B501's two-floor rule.
+export function gasAt(id,hazards=[],clearedGas=[]){
+ return hazards.includes(floor(id))&&(id!=='B501'||hazards.includes('B4'))&&!clearedGas.includes(id);
+}
+export function diagram({focus='',level='',route=[],adjacent=[],flags=[],hazards=[],clearedGas=[],recap=null}={}){
  let art='';
  for(let i=0;i<9;i++){
   const f=bands[i],y=51+i*99;
@@ -91,7 +96,7 @@ export function diagram({focus='',level='',route=[],adjacent=[],flags=[],hazards
   if(recap){
    // Same rectangles and doorways as the movement map. The room number
    // remains centered even when an event and the seat occupy the same tile.
-   const affected=recap.gas.includes(f)&&(id!=='B501'||recap.gas.includes('B4'));
+   const affected=gasAt(id,recap.gas,recap.clearedGas);
    const fresh=recap.added.includes(f)||(id==='B501'&&recap.added.includes('B4'));
    const event=affected?(fresh?'fresh':'prior'):recap.duels.includes(id)?'duel':recap.melees.includes(id)?'melee':'';
    const mine=id===recap.mine;
@@ -101,16 +106,16 @@ export function diagram({focus='',level='',route=[],adjacent=[],flags=[],hazards
    continue;
   }
   const status=id===focus?'focus':route.includes(id)?'visited':adjacent.includes(id)?'near':level===f?'level':'';
-  const danger=hazards.includes(f)&&(id!=='B501'||hazards.includes('B4'));
-  const klass=[title?'facility':'plain',spawn.includes(id)?'start':'',danger?'gas':'',status].join(' ');
+  const danger=gasAt(id,hazards,clearedGas),cleared=clearedGas.includes(id);
+  const klass=[title?'facility':'plain',spawn.includes(id)?'start':'',danger?'gas':cleared?'cleared':'',status].join(' ');
   const offset=tools[id]&&w>=185?22:0;
   const cx=w/2+offset,cy=h/2;
-  art+='<g class="am-id sm-node '+klass+'" transform="translate('+x+' '+t+')">'+
+  art+='<g class="am-id sm-node '+klass+'" data-room="'+id+'" transform="translate('+x+' '+t+')">'+
     '<rect class="sm-face" x="0" y="0" width="'+w+'" height="'+h+'" rx="10"/>'+
     (offset?'<path class="sm-icon" transform="translate('+(w/2-55)+' '+cy+')" d="'+tools[id]+'"/>':'')+
     word(cx,cy+(title?-5:11),id,'sm-number')+(title?word(cx,cy+25,title,'sm-name'):'')+
     (flags.includes(f)?'<path fill="#c58aff" d="M0 0h24L0 24Z"/>':'')+
-    (danger?'<path fill="#ff5656" d="M'+w+' 0h-23l23 23Z"/>':'')+
+    (danger||cleared?'<path fill="'+(danger?'#ff5656':'#36dbab')+'" d="M'+w+' 0h-23l23 23Z"/>':'')+
     (route.length>1&&route.includes(id)?'<circle class="sm-stop" cx="5" cy="5" r="13"/>'+word(5,12,route.indexOf(id)||'起','sm-stop-number'):'')+'</g>';
  }
  return art;

@@ -260,7 +260,8 @@ dialog[data-kind="settings"]{width:min(94vw,614px)}
 .match-pool [data-pool-count]{margin-left:auto;font-weight:500;color:var(--cyan)}
 .match-pool[open] summary .ico{transform:rotate(180deg)}
 .match-pool [data-manual-pool]{padding:0 12px 12px}
-.pool-actions{font-size:14px;padding:0 12px 7px;justify-content:space-between;color:#b5c8df}
+.pool-actions{font-size:14px;padding:0 12px 7px;flex-wrap:wrap;gap:2px 6px;color:#b5c8df}
+.pool-actions span{margin-right:auto}
 .pool-actions button{min-height:34px;color:var(--cyan);padding-inline:6px}
 .pool-actions button:disabled{color:var(--dim);opacity:.7}
 .pool-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding:0 12px 12px}

@@ -94,6 +94,8 @@ dialog:has(.am-map) .dialog-body {padding:14px 18px 22px}
 .am-key span:nth-child(4)::before {border-top:3px dashed #ff7268}
 .am-key .am-mark::before {border:2px solid #d35aff;width:9px;height:9px;border-radius:3px}
 .am-key .am-warning::before {border:0;background:#d85568;width:11px;height:11px;border-radius:3px}
+.am-key .am-cleared{color:#89f1d1;white-space:normal;overflow-wrap:anywhere}
+.am-key .am-cleared::before{border:0;background:#36dbab;width:11px;height:11px;border-radius:3px;flex:none}
 .am-tools {justify-content:center;gap:6px}
 .am-tools button,.am-related button,.am-dests button,.am-pathline button {
   justify-content:center;min-height:44px;min-width:44px;border-radius:8px;
@@ -177,6 +179,7 @@ dialog:has(.am-map) .dialog-body {padding:14px 18px 22px}
 .sm-node.facility{color:#082c4a;--room:#cef1ff;--outline:#eafaff}
 .sm-node.start{color:#ffe5dc;--room:#763242;--outline:#ff8e91}
 .sm-node.gas{--outline:#ff7268}
+.sm-node.cleared{--outline:#36dbab}
 .sm-node.level{--outline:#fff;color:#fff;--room:#235cb2}
 .sm-node.near{--room:#61ecbe;--outline:#c9fff2;color:#072d37}
 .sm-node.visited{--room:#ffc496;--outline:#ff995d;color:#29182a}

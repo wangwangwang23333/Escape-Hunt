@@ -91,7 +91,7 @@ export function touchFields(panel,picker,s) {
   for(const el of panel.querySelectorAll('form[data-sheet] select')){
     const title=el.parentElement.firstChild.textContent.trim(),form=el.form;
     const options=[...el.options],target=el.name==='to',room=el.name==='room';
-    const intent=form.id==='skill'||form.id==='donate'||form.id==='effect'||form.id==='pick'||
+    const intent=form.id==='skill'||form.id==='donate'||form.id==='effect'||
       form.id==='rocket'&&!s.sheet.plan.rocket||form.id==='offer'&&target||form.id==='juice'&&target&&options.length>1;
     const field=el.parentElement;
     field.classList.add('field-native');
@@ -142,13 +142,22 @@ export function touchFields(panel,picker,s) {
   }
   for(const form of panel.querySelectorAll('form[data-sheet]')){
     const submit=form.querySelector('button.primary');
+    if(form.id==='pick'){
+      const selected=()=>{
+        const item=form.querySelector('[name=item]:checked')?.value;
+        submit.disabled=!item;
+        submit.textContent=item?'取走'+item:'取走道具';
+      };
+      form.addEventListener('change',selected);selected();
+      continue;
+    }
     const fields=[...form.querySelectorAll('select')],multi=[...form.querySelectorAll('[name=targets]')];
     if(!submit||(!multi.length&&!fields.length))continue;
     const caption=submit.textContent;
     const refresh=()=>{
       const selected=multi.filter(b=>b.checked);
       submit.disabled=fields.some(el=>!el.value)||!!multi.length&&!selected.length;
-      if(!['skill','rocket','donate','effect','pick','offer'].includes(form.id))return;
+      if(!['skill','rocket','donate','effect','offer'].includes(form.id))return;
       const label=fields.map(el=>{
         if(!el.value)return '';
         if(el.name==='to')return num(el.value)+' 号';

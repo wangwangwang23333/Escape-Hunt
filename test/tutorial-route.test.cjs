@@ -2,7 +2,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {routeScenes:{setup,move,special}}=require('../public/tutorial-route.js');
-const {ids,spawn,neighbors}=require('../public/routes.mjs');
+const {ids,spawn,neighbors,pathTo}=require('../public/routes.mjs');
 
 function controls(scene,s,done=false) {
   const {html}=scene.view(s,done,true);
@@ -53,7 +53,7 @@ test('教学只允许六个出生房，速度至少 1，基因点必须分完且
 for(const [scene,start,budget,rope,demo] of [
   [move,'103',3,false,['B106','B107']],
   [special,'104',1,true,['B107']]
-]) test(`教学从 ${start} 出发，地图和按钮只能单步移动，走偏或用尽步数后可自动接手`,()=>{
+]) test(`教学从 ${start} 出发，地图补全可达路径，按钮仅走一步，走偏或用尽步数后可自动接手`,()=>{
   function walk(s) {
     const here=s.path.at(-1)||start;
     const options=s.path.length<budget?neighbors(here,{rope}):[];
@@ -61,13 +61,61 @@ for(const [scene,start,budget,rope,demo] of [
     assert.equal(scene.view(s,false,true).disabled,here!=='B107');
     assert.equal(keys.includes('undo'),s.path.length>0);
     for(const id of ids) for(const prefix of ['go-','map-']) {
-      const key=prefix+id,legal=options.includes(id),copy=structuredClone(s);
+      const key=prefix+id,copy=structuredClone(s);
+      const path=pathTo(here,id,{rope});
+      const legal=prefix==='go-'?options.includes(id):!!path?.length&&path.length<=budget-s.path.length;
       assert.equal(keys.includes(key),legal,key);
       scene.act(copy,key);
-      assert.deepEqual(copy.path,legal?[...s.path,id]:s.path);
-      if(legal && prefix==='map-') walk(copy);
+      assert.deepEqual(copy.path,legal?[...s.path,...path]:s.path);
+      if(legal && prefix==='go-') walk(copy);
     }
     assert.deepEqual(resume(scene,structuredClone(s)).path,demo);
   }
   walk(scene.init());
+});
+
+test('点地图到武器库补齐两步，手选路段保留，超步不截断，撤销永远只退一步',()=>{
+  const direct=move.init();
+  move.act(direct,'go-B107');
+  assert.deepEqual(direct.path,[]);
+  move.act(direct,'map-B107');
+  assert.deepEqual(direct.path,['B106','B107']);
+  assert.match(move.view(direct).html,/103 → B106 → B107/);
+  move.act(direct,'undo');
+  assert.deepEqual(direct.path,['B106']);
+  move.act(direct,'map-B308');
+  assert.deepEqual(direct.path,['B106','B206','B308']);
+  move.act(direct,'map-B307');
+  assert.deepEqual(direct.path,['B106','B206','B308']);
+  const detour=move.init();
+  move.act(detour,'go-104');
+  move.act(detour,'map-B107');
+  assert.deepEqual(detour.path,['104']);
+  move.act(detour,'map-B106');
+  assert.deepEqual(detour.path,['104','103','B106']);
+  assert.deepEqual(move.next(move.init()).slice(0,1),['go-B106']);
+});
+
+test('规则案例允许直点地图，途中激光照常扣血；下方按钮和自动演示仍逐步前进',()=>{
+  const {exploreLesson}=require('../public/tutorial-explore.js');
+  for(const [key,mid,end] of [['steps','B106','B107'],['arrival','102','201']]){
+    const a=exploreLesson.cases.find(c=>c.key===key).activity;
+    const s=a.init();
+    assert.ok(a.view(s).html.includes('data-example="map-'+end+'"'));
+    assert.equal(a.next(s)[0],'room-'+mid);
+    a.act(s,'room-'+end);
+    assert.equal(s.at,0);
+    a.act(s,'map-'+end);
+    assert.equal(s.at,2);
+    assert.match(a.view(s).html,/剩 1 步/);
+    if(key==='arrival')assert.match(a.view(s).html,/10 → 9/);
+    a.act(s,'undo');
+    assert.equal(s.at,1);
+    a.act(s,'map-'+end);
+    assert.equal(s.at,2);
+    a.act(s,'stop');
+    a.act(s,'map-'+mid);
+    assert.equal(s.at,2);
+    assert.equal(a.next(s),null);
+  }
 });

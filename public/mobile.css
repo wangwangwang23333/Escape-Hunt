@@ -64,9 +64,8 @@
 #build>.primary:disabled{opacity:1;background:#374a68;color:#a6b7cd}
 .mobile .locate-me,.no-position{display:flex;justify-content:flex-start;align-items:center;min-height:39px;gap:9px;padding:6px 12px;border-radius:9px;color:#8affdc;background:#164053;font-size:15px;font-weight:650}
 .locate-me span{margin-left:auto;font-size:13px;color:#ccfbf6}
-.locate-me i,.am-me:after{background:#1df8b8;border:1px solid #071526;border-radius:50%;width:10px;height:10px;box-shadow:0 0 0 2px #d6fff4;pointer-events:none}
+.locate-me i{background:#1df8b8;border:1px solid #071526;border-radius:50%;width:10px;height:10px;box-shadow:0 0 0 2px #d6fff4;pointer-events:none}
 .am-picture button.am-me{outline:2px solid #42ffcd;outline-offset:0;z-index:1;border-radius:4px}
-.am-me:after{content:'';position:absolute;right:-1px;top:-1px;width:7px;height:7px;box-shadow:0 0 0 1px #fff}
 @media(min-width:900px){.mobile .am-map .locate-me,.mobile .am-map .no-position{grid-column:2;grid-row:1}.mobile .am-map:has(.locate-me,.no-position) .am-tools{grid-row:2}.mobile .am-map:has(.locate-me,.no-position) .am-key{grid-row:3}.mobile .am-map:has(.locate-me,.no-position) .am-info{grid-row:4}.mobile .am-map:has(.locate-me,.no-position) .am-note{grid-row:5}}
 .mobile dialog{width:min(100%,530px);max-width:100%;margin:auto auto 0;border-radius:22px 22px 0 0;max-height:96dvh;scroll-padding-top:65px;background:#121f35;border-bottom:0}
 .mobile dialog .dialog-head{padding:6px 10px 6px 15px;min-height:56px;gap:5px;z-index:6}

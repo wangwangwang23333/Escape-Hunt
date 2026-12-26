@@ -114,6 +114,8 @@
 .rc-key.melee{--key:var(--melee)}
 .rc-key.fresh{--key:var(--fresh)}
 .rc-key.prior{--key:#a9e0df}
+.rc-key.cleared{--key:#95efd4}
+.rc-key.cleared:before{display:none}
 .rc-key:before{content:"";display:inline-block;width:.69em;height:.69em;border-radius:3px;background:currentColor;margin-right:.35em;vertical-align:.02em}
 .rc-key.prior:before{background:#17434f;outline:1px solid var(--prior)}
 .rc-key b{font-variant-numeric:tabular-nums}

@@ -35,7 +35,7 @@ function init(r,botJobs=new Map()){
   if(r.players.has(p.id))r.personal.set(p.id,{job,notes:prior?.notes||''});
   const demo=!r.players.size;
   const s={seat:p.seat,job,ready:demo,hp:10,lastHp:10,power:3,speed:3,load:4,location:demo?spawn[(p.seat-1)%6]:'',
-   shadow:false,blood:0,infect:0,revived:false,boost:false,nextBoost:false,bag:[],bundle:[],used:{},targeted:[],points:0,log:[],plan:{}};
+   shadow:false,blood:0,infect:0,revived:false,boost:false,nextBoost:false,bag:[],bundle:[],used:{},targeted:[],clearedGas:[],points:0,log:[],plan:{}};
   if(demo&&job==='驯兽师'){s.power++;s.load++}
   r.sheets.set(p.id,s);
  }
@@ -61,13 +61,16 @@ function travel(r,s,secret=false){
 function maxSteps(s){return s.forced?5:s.boost?10:s.speed}
 function view(r,me){
  const s=r.sheets.get(me);
+ // The shared safe list is for settlement only. Older saves have no reliable
+ // attribution for past actions, so do not reconstruct it from private logs.
+ const clearedGas=s.clearedGas??[];
  return {...s,points:s.shadow?0:s.points,travel:travel(r,s),maxSteps:maxSteps(s),weight:stock.weight(s),over:stock.over(s),loot:stock.view(r,s),
   trades:r.game.trades.filter(t=>[t.from,t.to].includes(s.seat)),
   gift:players(r).find(x=>x.plan.gift?.to===s.seat)?.plan.gift||null,
   eligible:players(r).filter(t=>!t.shadow).map(t=>t.seat),
-  gas:ids.filter(id=>r.hazards.includes(floor(id))&&(id!=='B501'||r.hazards.includes('B4')))};
+  clearedGas:[...clearedGas],gas:ids.filter(id=>gassed(r,id,clearedGas))};
 }
-function gassed(r,id){return r.hazards.includes(floor(id))&&(id!=='B501'||r.hazards.includes('B4'))&&!r.game.safe.includes(id)}
+function gassed(r,id,safe=r.game.safe){return r.hazards.includes(floor(id))&&(id!=='B501'||r.hazards.includes('B4'))&&!safe.includes(id)}
 function blockers(r){
  if(r.phase==='items'){
   const {required,confirmed}=settle.itemStatus(r);
@@ -129,7 +132,13 @@ function effect(r,s,id,d,remote=false){
   }
  }else if(id==='B101'){
   if(d.room==='votes'){check(!s.plan.bonusVotes,'本轮已获得十倍基础票');s.plan.weight+=9;s.plan.bonusVotes=true;result('本轮票数 '+s.plan.weight)}
-  else{check(ids.includes(d.room)&&gassed(r,d.room),'请选择尚未解毒的毒气房间');r.game.safe.push(d.room);result(d.room+' 已秘密解毒')}
+  else{
+   check(ids.includes(d.room)&&gassed(r,d.room),'请选择尚未解毒的毒气房间');
+   r.game.safe.push(d.room);
+   (s.clearedGas??=[]).push(d.room);
+   result(d.room+' 已秘密解毒');
+  }
+  if(!remote)s.plan.control=d.room;
   journey.note(r,s,d.room==='votes'?'votes':'detox',d.room);
  }else check(false,'这里没有可执行的操作');
 }

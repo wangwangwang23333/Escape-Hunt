@@ -13,11 +13,12 @@ export function personalRecap(s){
   if(!s.me||s.me==='host'||!s.players?.some(p=>p.id===s.me))return null;
   const sheet=s.sheet, plan=sheet?.plan, saved=plan?.recap;
   if(!sheet)return null;
-  if(saved)return saved.round===s.round&&ids.includes(saved.location)?saved:null;
+  const clearedGas=sheet.clearedGas?.filter(id=>ids.includes(id));
+  if(saved)return saved.round===s.round&&ids.includes(saved.location)?{...saved,clearedGas}:null;
   // In older rooms the route is retained but the individual step deltas
   // weren't saved. Never infer them from final HP, equipment or earlier logs.
   const location=plan?.path?.at(-1)||(!sheet.shadow?sheet.location:'');
-  return ids.includes(location)?{location}:null;
+  return ids.includes(location)?{location,clearedGas}:null;
 }
 
 export function mapFrame(index,text,hazards,personal){
@@ -40,7 +41,8 @@ export function mapFrame(index,text,hazards,personal){
     gas=floors.filter(f=>added.includes(f)||(Array.isArray(hazards)&&hazards.includes(f)));
   }
   const mine=personal?.location||'';
-  return {duels,melees,other,gas,added,mine,detail:(index===1?personal?.combat:personal?.gas)||''};
+  return {duels,melees,other,gas,added,mine,detail:(index===1?personal?.combat:personal?.gas)||'',
+    ...(index===4&&personal?.clearedGas?.length?{clearedGas:personal.clearedGas}:{})};
 }
 
 function key(kind,label,list){
@@ -53,7 +55,7 @@ export function recapMap(frame,index,round,large=false){
   const previous=gas.filter(f=>!added.includes(f));
   const legend=battle?
     key('duel','战斗',duels)+key('melee','乱斗',melees)+other.map(l=>'<span>'+esc(l)+'</span>').join(''):
-    (key('fresh','新增',added)||'<span>无新增毒区</span>')+key('prior','已有',previous);
+    (key('fresh','新增',added)||'<span>无新增毒区</span>')+key('prior','已有',previous)+key('cleared','已解毒',map.clearedGas||[]);
   const me=mine?'<div class="rc-mine"><b>我在 '+esc(mine)+' '+esc(name(mine))+'</b>'+
     (detail?'<span>'+esc(detail)+'</span>':'')+'</div>':'';
   const damage=[1,2,2,3,3,4][Math.min(5,Math.max(0,round-1))];

@@ -111,7 +111,7 @@ function updateReference(s,old){
     syncNotebook(s);
   }
   if(['map','floor'].includes(kind)&&(
-    old?.sheet?.location!==s.sheet?.location||JSON.stringify([s.flags,s.checks?.hazards])!==JSON.stringify([old?.flags,old?.checks?.hazards])
+    old?.sheet?.location!==s.sheet?.location||JSON.stringify([s.flags,s.checks?.hazards,s.sheet?.clearedGas])!==JSON.stringify([old?.flags,old?.checks?.hazards,old?.sheet?.clearedGas])
   ))dialog('九层剖面图',view.mapPage(s,phone),'map');
 }
 function confirm(title,msg,act,label,id=''){
@@ -502,7 +502,7 @@ async function sheet(d){
   if(d.op==='draw'&&state.sheet.lastDraw?.round===state.round){
     dialog('抽取结果',reveal(state),'draw');return;
   }
-  if(['draw','keep','pick','recycle','air','take','skill','discard','juice','use','move'].includes(d.op)){
+  if(['draw','keep','gold','pick','recycle','air','take','skill','discard','juice','use','move'].includes(d.op)){
     if(state.sheet.over||state.sheet.loot.choose||state.sheet.loot.gold){
       const [title,body]=play.panes('bag',state);
       dialog(title,body,'sheet');drafts.mark('bag');return
@@ -644,7 +644,7 @@ async function click({act,id,seat,tab,tradeId}){
     case 'ground':return sheet({op:'take',item:id});
     case 'discard':return confirm('确认丢弃','将 1 张'+id+'留在当前房间？','discardOK','确认丢弃',id);
     case 'discardOK':return sheet({op:'discard',item:id});
-    case 'gold':return confirm('使用金条','消耗 1 金条，检视库存并额外挑选 1 张非金条道具。','goldOK','确认使用');
+    case 'gold':return confirm('使用金条','消耗 1 金条，查看库存并挑选 1 张非金条道具。不占普通抽卡次数。','goldOK','确认使用');
     case 'goldOK':return sheet({op:'gold'});
     case 'reload':return location.reload();
     case 'create':{

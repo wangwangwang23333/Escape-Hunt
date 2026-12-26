@@ -78,7 +78,7 @@
 .mobile #modal .vote-grid .primary{box-shadow:inset 0 0 0 2px #ffd8b6}
 .mobile #modal{--form-base:max(8px,var(--safe));scroll-padding-bottom:calc(var(--form-base) + 65px)}
 .mobile #modal[data-hub=skill]{--form-base:calc(var(--dock) + 8px)}
-.mobile #modal :is(.fd-action,#keep>.primary,#build>.primary,#juice>.primary,.fd-reveal>[data-act=collect]){
+.mobile #modal :is(.fd-action,#keep>.primary,#pick>.primary,#build>.primary,#juice>.primary,.fd-reveal>[data-act=collect]){
   position:sticky;z-index:3;bottom:var(--form-base);box-shadow:0 0 0 6px #121f35,0 -7px 14px #081527a6
 }
 .mobile #modal :is(#keep,#build,#skill,#juice,#offer)>.primary:disabled{opacity:1;color:#b1c6dd;background:#344965}

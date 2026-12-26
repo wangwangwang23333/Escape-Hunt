@@ -239,13 +239,15 @@ test('逐人公开只展示开局发牌，手动修改和私人笔记不外发�
 
 test('逐人公开覆盖九人演示和混合房，按玩家身份匹配实际发牌', async t => {
   const api = await setup(t);
-  const options = {guided:true, rounds:6, showJobs:true, showJobSeats:true};
-  const demo = await api.run('demo', options);
+  const {defaults,startOptions}=require('../public/match-settings.js');
+  const demo = await api.run('demo', startOptions(defaults,true));
   assert.deepEqual(demo.players.map(p => p.job).sort(), demo.publicJobs);
+  assert.deepEqual(demo.publicJobs,[...defaults.jobs].sort());
   await api.run('reset');
   const a = await api.joinSeat(7);
   await api.run('fillBots');
-  const game = await api.run('start', options);
+  const game = await api.run('start', startOptions(defaults,false));
+  assert.deepEqual(game.publicJobs,[...defaults.jobs].sort());
   assert.equal(game.players.filter(p => p.bot).length, 8);
   assert.deepEqual(game.players.map(p => p.job).sort(), game.publicJobs);
   assert.equal(game.players.find(p => p.seat === 7).job, (await api.state(a.token)).sheet.job);

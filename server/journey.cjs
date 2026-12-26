@@ -12,6 +12,7 @@ const site = id => ids.includes(id);
 const pile = items => Array.isArray(items) && items.length && items.every(item => cards.has(item));
 const validFloor = level => typeof level === 'string' && Object.hasOwn(byFloor,level);
 const rolls = ['丢弃全部道具','无事发生','武力 +1','速度 +1','负重 +1','生命 +2'];
+const detox = '使用控制室解毒';
 
 // Each event is emitted only after the corresponding action succeeds. Only
 // fixed vocabulary, numeric outcomes and validated game identifiers fit here.
@@ -29,7 +30,7 @@ function description(type, a, b, c) {
     case 'hit': return count(a) && '预告命中 ' + a + ' 人';
     case 'block': return site(a) && '关闭 ' + a + ' 的功能';
     case 'chem': return a === 'plus' ? '提高新增楼层毒气伤害' : site(a) && '降低 ' + a + ' 的毒气伤害';
-    case 'detox': return site(a) && '为 ' + a + ' 解毒';
+    case 'detox': return site(a) && detox;
     case 'votes': return '启动 B101 · 获得额外票数';
     case 'boost': return '启动 201 · 三项基因各 +1';
     case 'redistribute': return '启动 B304 · 重新分配基因';
@@ -183,6 +184,14 @@ function recoverRound(room, round, {start,end,review}) {
   return {round,legacy:true,gas:[...review.hazards],turns:order.map(n => turns.get(n))};
 }
 
+// Older saved replays included the target in a public action. Mask the
+// exact former format without mutating history shared with undo checkpoints.
+function publicRound(row) {
+  return {...row, turns:row.turns.map(turn=>({...turn,
+    actions:turn.actions.map(text=>/^为 B?\d{3} 解毒$/.test(text) ? detox : text)
+  }))};
+}
+
 function view(room) {
   if (!room.guided || room.phase !== 'ended') return;
   const complete = new Map((room.game.journeys || []).map(row => [row.round,row]));
@@ -200,7 +209,7 @@ function view(room) {
       if (row) complete.set(round,row);
     }
   }
-  if (complete.size) return [...complete.values()].sort((a,b) => a.round-b.round);
+  if (complete.size) return [...complete.values()].sort((a,b) => a.round-b.round).map(publicRound);
 }
 
 module.exports = {begin, depart, lockRoutes, note, finish, view};

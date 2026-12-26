@@ -166,6 +166,9 @@ function view(room, s) {
   const pad = here && location === '202';
   const choosing = s.choices?.length > 0;
   const taking = here && s.goldOpen && s.goldAt === location;
+  // §15.1 shows the complete pile, but bars cannot be selected. Keep the
+  // existing list of legal picks separate from the inspection-only count.
+  const goldCount = taking ? count(stock[location], '金条') : 0;
   const canSearch = here && !choosing && !s.goldOpen && !over(s) && limit > 0;
   const deckSize = canSearch && !s.drew ? Math.min(MAX_BACKS, stock[location].length) : 0;
   const canDiscard = !s.shadow && bag.length > 0 &&
@@ -190,6 +193,7 @@ function view(room, s) {
     canGold: !!(canSearch && !['B206','B503'].includes(location) &&
       free(room, s, '金条') && stock[location].some(item => item !== '金条')),
     gold: taking ? stock[location].filter(item => item !== '金条').sort() : null,
+    ...(goldCount ? {goldCount} : {}),
     choose: choosing ? [...s.choices] : null,
     drops: pad && !s.claimed ? drops.map(({round, items}) => ({round, items:[...items]})) : [],
     ground: pad ? [...stock['202']] : [],

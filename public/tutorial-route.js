@@ -1,4 +1,4 @@
-import {spawn, name, neighbors} from './routes.mjs';
+import {ids, spawn, name, neighbors, pathTo} from './routes.mjs';
 import {W, H, diagram, box} from './schematic.js';
 
 const stats = [
@@ -57,25 +57,31 @@ function mapButton(id, done) {
   return button('map-'+id, '', done, `class="tr-hit" aria-label="地图上选 ${id} ${name(id)}" style="left:${100*x/W}%;top:${100*t/H}%;width:${100*w/W}%;height:${100*h/H}%"`);
 }
 
-// Show just the next legal steps. The demonstration follows the same buttons as the player.
+// Only map taps may extend a route by more than a single step.
 function routeScene(start, example, budget, rope=false) {
   const target=example.at(-1);
   const adjacent=s=>s.path.length<budget ? neighbors(s.path.at(-1)||start,{rope}) : [];
+  function leg(s,id) {
+    if(s.path.length>=budget)return [];
+    const steps=pathTo(s.path.at(-1)||start,id,{rope});
+    return steps && steps.length<=budget-s.path.length ? steps : [];
+  }
   return {
     init:()=>({path:[]}),
     view(s, done) {
       const route=[start,...s.path], focus=route.at(-1), options=adjacent(s);
       const arrived=focus===target, remaining=budget-s.path.length;
+      const reachable=ids.filter(id=>leg(s,id).length);
       const map=diagram({route,focus,adjacent:options});
       const choices=options.map(id=>button('go-'+id, `<b>${id}</b><span>${name(id)||'普通房'}</span>`, done)).join('');
       const status=arrived?'已到武器库，可以确认':remaining?'点亮色房间或下方按钮':'步数已用完，退一步再试';
       return {
-        glyph:'map', title:rope?'绳索跨层':'逐间移动',
+        glyph:'map', title:rope?'绳索跨层':'选择路线',
         submit:rope?'确认沿绳索下楼':'确认到 B107 武器库', disabled:!arrived,
         result:`已抵达 B107 武器库，用了 ${s.path.length} 步`,
         html:`<div class="tr-lab">
           <div class="tr-caption">${rope?'持绳下楼':'目的地'} · B107 武器库 <span>剩 ${remaining} 步</span></div>
-          <div class="tr-chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${map}</svg>${options.map(id=>mapButton(id,done)).join('')}</div>
+          <div class="tr-chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${map}</svg>${reachable.map(id=>mapButton(id,done)).join('')}</div>
           <div class="tr-trail"><b>${route.join(' → ')}</b>${button('undo','退一步',done||!s.path.length)}</div>
           ${choices?`<div class="tr-choices">${choices}</div>`:`<div class="tr-status">${status}</div>`}
         </div>`
@@ -83,10 +89,8 @@ function routeScene(start, example, budget, rope=false) {
     },
     act(s, key) {
       if (key==='undo') s.path.pop();
-      else {
-        const id=key.replace(/^(go|map)-/,'');
-        if (id!==key && adjacent(s).includes(id)) s.path.push(id);
-      }
+      else if(key.startsWith('map-')) s.path.push(...leg(s,key.slice(4)));
+      else if(key.startsWith('go-') && adjacent(s).includes(key.slice(3))) s.path.push(key.slice(3));
     },
     next(s) {
       if (s.path.at(-1)===target) return ['submit','确认到达武器库'];

@@ -1,4 +1,5 @@
 import {box,diagram} from './schematic.js';
+import {pathTo} from './routes.mjs';
 import {thumbnail} from './cards.js';
 
 const example=(key,label,html,why)=>({key,label,html:'<div class="tex-example">'+html+'</div>',why});
@@ -8,12 +9,17 @@ const card=(tag,title,text,art='')=>`<div class="tex-card"><span class="tex-tag"
 const items=(...names)=>`<div class="tex-items" role="img" aria-label="${names.join('、')}">${names.map(thumbnail).join('')}</div>`;
 
 // Crop the same floor diagram used during play, keeping the room numbers legible.
-function floorMap(route,at=route.length-1) {
+function floorMap(route,at=route.length-1,interactive=false) {
   const rooms=route.map(box);
   const x=Math.min(...rooms.map(r=>r.x))-17, y=Math.min(...rooms.map(r=>r.t))-17;
   const w=Math.max(...rooms.map(r=>r.r))-x+17, h=Math.max(...rooms.map(r=>r.b))-y+17;
   const path=route.slice(0,at+1);
-  return `<div class="tex-map"><svg viewBox="${x} ${y} ${w} ${h}" role="img" aria-label="${path.join(' 到 ')}">${diagram({route:path,focus:path.at(-1)})}</svg></div>`;
+  // Keep the touch targets in SVG coordinates as the cropped map resizes.
+  const hits=interactive?route.slice(at+1).map(id=>{
+    const r=box(id);
+    return `<foreignObject x="${r.x}" y="${r.t}" width="${r.w}" height="${r.h}"><button type="button" data-example="map-${id}" aria-label="地图上选 ${id}" style="width:100%;height:100%"></button></foreignObject>`;
+  }).join(''):'';
+  return `<div class="tex-map"><svg viewBox="${x} ${y} ${w} ${h}" role="${hits?'group':'img'}" aria-label="${path.join(' 到 ')}">${diagram({route:path,focus:path.at(-1)})}${hits}</svg></div>`;
 }
 function trail(route,lines) {
   const nodes=lines.map(([label,detail],i)=>
@@ -118,10 +124,10 @@ function walk(route,labels,laser=false) {
       let effect,why;
       if(laser) {
         effect=!at?'武力 3 · 速度 3 · 负重 4':stopped&&last?'基因强化后，武力 4 · 速度 4 · 负重 5':'经过 102 立即扣 1 血，继续走也不会返还。';
-        why=!at?'沿楼梯进入激光室，看看只路过会不会扣血。':!last?'停在激光室和路过都扣 1 血。暗影不受影响。':
+        why=!at?'试着直接点地图上的 201。自动补全的路线也会经过 102 激光室。':!last?'停在激光室和路过都扣 1 血。暗影不受影响。':
           stopped?'停在基因库，三项属性永久各加 1，还可查看全员属性。餐厅免水粮也要停留才生效。':'到达 201。选择在这里结束移动，才能使用基因库。';
       }else{
-        effect=!at?'103 和 B107 没有直通楼梯。':!last?'已经下到 B1。向右再走 1 步就是武器库。':
+        effect=!at?'点地图上的 B107，自动经 B106 下楼。也可以逐步点选。':!last?'已经下到 B1。向右再走 1 步就是武器库。':
           stopped?'本轮走了 2 步，可在武器库抽最多 2 张牌。':'还剩 1 步。要在这里抽牌，就在这里停下。';
         why=stopped?'本轮没有用完的 '+(3-at)+' 步不会累积到下一轮。':'速度 3 最多走 3 步。通常每轮都要移动，终点不能是起点。';
       }
@@ -131,12 +137,17 @@ function walk(route,labels,laser=false) {
         pick('stop',stopped?'已停在 '+room:'停在 '+room,'tex-hot',!at||stopped));
       return render(laser?'穿过激光室去基因库':'从 103 去武器库',
         (laser?'生命 '+(at?'10 → 9':'10'):'速度 3')+' · 剩 '+(3-at)+' 步',
-        `<div class="tex-trail">${floorMap(route,at)}<div class="tex-road">
+        `<div class="tex-trail">${floorMap(route,at,!stopped)}<div class="tex-road">
           ${row(...path)}<div class="tex-detail">${effect}</div>${controls}
         </div></div>`,why);
     },
     act(s,key) {
       if(key==='undo'&&s.at) {if(s.stopped)s.stopped=false;else s.at--;}
+      else if(!s.stopped&&key.startsWith('map-')) {
+        const to=route.indexOf(key.slice(4));
+        const leg=to>s.at && pathTo(route[s.at],route[to]);
+        if(leg && leg.length===to-s.at && leg.every((room,i)=>room===route[s.at+i+1])) s.at=to;
+      }
       else if(!s.stopped&&s.at<2&&key===id(s.at+1)) s.at++;
       else if(s.at&&key==='stop') s.stopped=true;
     },

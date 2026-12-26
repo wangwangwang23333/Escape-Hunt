@@ -78,6 +78,25 @@
 .fd-keep input:checked+span .ico{opacity:1}
 .fd-keep input:disabled+span{opacity:.5}
 .fd-keep input:focus-visible+span{outline:2px solid #a2ccff}
+.gold-search{
+  display:flex;align-items:center;gap:9px;padding:5px 10px;min-height:48px;
+  background:#3e3024;border:1px solid #916835;border-radius:12px;color:#ffda94;font-size:15px;font-weight:650
+}
+.gold-search .fd-thumb{width:33px}
+.gold-search .ico,#pick small{margin-left:auto}
+#pick .gold-locked,#pick .fd-keep label>span{
+  height:100%;display:flex;align-items:center;gap:5px;padding:6px;border-radius:10px;font-size:14px
+}
+#pick .gold-locked{border:1px dashed #51617a;color:#a7b9cf}
+#pick small{font-size:12px;white-space:nowrap;color:inherit}
+#pick .fd-keep b{font-weight:600;overflow-wrap:anywhere}
+#pick .fd-keep input{-webkit-tap-highlight-color:transparent}
+#pick input:checked+span{box-shadow:inset 0 0 0 1px #75f0db}
+#pick .fd-thumb{width:32px;flex:none}
+@media(max-width:359px){
+  #pick .fd-keep label>span,#pick .gold-locked{gap:4px;font-size:13px;padding:5px}
+  #pick .fd-thumb{width:27px}
+}
 .fd-deal,.fd-reveal {
   display:flex;flex-direction:column;gap:10px;
   min-width:0;width:100%;isolation:isolate;
