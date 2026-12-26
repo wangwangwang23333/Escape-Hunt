@@ -3,7 +3,7 @@ import {highlights,honorsHTML} from './highlights.js';
 import {avatar} from './avatars.js';
 import {effectHTML} from './effects.js';
 import {roomLine,personalRecap,mapFrame,recapMap} from './recap-map.js';
-import {hpGrid} from './settlement.js';
+import {hpGrid,stepNames} from './settlement.js';
 import {leaderboard} from './standings.js';
 
 const titles=['房间效果','战斗','暗影','火箭筒','毒气','水粮','道具与状态','死亡与复活'];
@@ -88,7 +88,7 @@ function publicResult(frame,i){
   if(frame.awards)return honorsHTML(frame.awards);
   if(frame.rows)return '<div class="rc-places">'+frame.rows.map(({seat,name,hp,score,face,shadow})=>
     '<div>'+avatar(seat,shadow,face)+'<b><span class="rc-seat">'+num(seat)+'</span> '+esc(name)+'</b><span>'+hp+' 血</span><strong>'+score+' 分</strong></div>').join('')+'</div>';
-  const lines=text.split('；');
+  const lines=compactLine(text).split('；');
   if(i===5){
     const groups={交水和粮食:[],交水:[],交粮食:[],免交:[],未交:[]};
     const parsed=lines.map(line=>/^([1-9]) 号(交水和粮食|交水|交粮食|免交|未交)$/.exec(line));
@@ -102,7 +102,6 @@ function publicResult(frame,i){
   return '<div class="rc-lines">'+lines.map(line=>'<span>'+esc(line).replace(/果汁（([1-6]) 点）/g,'果汁 <b class="rc-roll">$1 点</b>')+'</span>').join('')+'</div>';
 }
 
-const stepNames=['房间','战斗','暗影','轰炸','毒气','水粮','道具','生死'];
 function progressLabels(index,count){
   return '<div class="rc-labels">'+stepNames.map((name,i)=>i>=count?'<span class="pending">'+name+'</span>':
     '<button type="button" data-recap="step-'+i+'" class="'+(i===index?'current':i<index?'past':'ready')+'"'+
@@ -112,8 +111,8 @@ function explanation(index,round,text){
   const note=[
     '',
     '',
-    text==='未发生暗影吸血'?'':'每名暗影从同房可被吸血的玩家身上各吸 1 血。',
-    text==='无火箭筒袭击'?'':'每次命中，房内存活玩家各扣 4 血。暗影免伤。',
+    text==='未发生暗影吸血'?'':'每名暗影从同房存活者各吸 1 血，暗影使者免疫。',
+    text==='无火箭筒袭击'?'':'每次命中，房内存活玩家各扣 4 血。',
     '本轮毒气基础伤害 '+[1,2,2,3,3,4][Math.min(5,Math.max(0,round-1))]+' 点。已有毒气的楼层也会结算。',
     round===1||!/(未交|交水(?!和)|交粮食)/.test(text)?'':'每缺一项扣 1 血。',
     [text.includes('使用药片')?'药片每张 +2 血':'',text.includes('使用肾上腺素')?'肾上腺素下轮速度 10，生命保底 1':''].filter(Boolean).join(' · '),
@@ -144,11 +143,15 @@ export function moveRecap(size,at,action){
 
 const control=(key,label,disabled=false)=>'<button type="button" data-recap="'+key+'"'+(disabled?' disabled':'')+'>'+label+'</button>';
 const shortResults=new Map([
-  ['未发生战斗','无'],['未发生暗影吸血','未吸血'],
-  ['无火箭筒袭击','未发射'],['没有新增毒气楼层','无新增'],['首轮免交水粮','首轮免交'],['无需上交水粮','免交']
+  ['未发生战斗','无战斗'],['未发生暗影吸血','无人被吸血'],
+  ['无火箭筒袭击','无人发射'],['没有新增毒气楼层','无新增'],['首轮免交水粮','首轮免交'],['无需上交水粮','免交'],
+  ['没有使用公开结算道具','无人使用结算道具']
 ]);
+function compactLine(text){
+  return shortResults.get(text)||text.replace(/^房间效果 · /,'').replace(/^发生暗影吸血 · /,'吸血房间 · ');
+}
 function priorLine(text){
-  return shortResults.get(text)||text.replace(/^房间效果 · /,'').replace(/^发生暗影吸血 · /,'吸血 · ').replace(/^火箭筒袭击 · /,'袭击 · ').replace(/^新增毒气楼层 · /,'新增 · ');
+  return compactLine(text).replace(/^火箭筒袭击 · /,'袭击 · ').replace(/^新增毒气楼层 · /,'新增 · ');
 }
 export function recapHTML(data,at,elapsed=0){
   const {kind,frames,round}=data;
@@ -159,7 +162,9 @@ export function recapHTML(data,at,elapsed=0){
   const {index,paused}=at;
   const frame=frames[index], n=frames.length;
   if(!frame){
-    const summary=hpGrid(data.total,frames.at(-1)?.me);
+    const heading=kind==='playback'?'截至第 '+n+' 步':'本轮结算';
+    const grid=hpGrid(data.total,frames.at(-1)?.me,heading+'后的生命和本轮累计变化');
+    const summary=grid?'<div class="rc-total">'+heading+'<span>本轮累计变化</span></div>'+grid:'';
     return summary+'<div class="rc-complete"><b>'+(kind==='ended'?'完整排名':kind==='playback'?'已结算 '+n+' 步':'八步明细')+'</b>'+
       control('prev','上一步')+control('replay','重播')+'</div>';
   }
@@ -170,7 +175,7 @@ export function recapHTML(data,at,elapsed=0){
     '<div class="rc-title">'+icon(frame.rank||frame.awards?trophy:symbols[index])+'<strong>'+esc(frame.title)+'</strong></div>'+
     (settlement?effectHTML(index,frame.text):'')+publicResult(frame,index)+(settlement?explanation(index,round,frame.text):'');
   return '<div class="rc-stage rc-'+tone+(paused?' rc-held':'')+'" style="--rc-time:'+time+'ms;--rc-delay:-'+elapsed+'ms">'+
-    '<div class="rc-meta"><b>'+(frame.awards?'特别表彰':frame.rank?'名次揭晓':'第 '+esc(round)+(kind==='playback'?' 轮结算':' 轮回顾'))+'</b>'+
+    '<div class="rc-meta">'+(settlement?'<b>第 '+esc(round)+(kind==='playback'?' 轮结算':' 轮回顾')+'</b>':'')+
     (paused?'<span>已暂停</span>':'<span role="status" aria-label="自动播放"></span>')+'<strong>'+num(index+1)+' / '+num(settlement?8:n)+'</strong></div>'+
     (settlement?progressLabels(index,n):'')+
     '<div class="rc-progress" aria-hidden="true">'+(settlement?stepNames:frames).map((_,i)=>'<i class="'+(i<index?'rc-past':i===index?'rc-active':'')+'"></i>').join('')+'</div>'+
@@ -178,7 +183,7 @@ export function recapHTML(data,at,elapsed=0){
     (frame.lastRound?'<div class="rc-explain">存活者每根金条补 1 血，最多 10 血。积分按名次发放。</div>':'')+'</div>'+
     (frame.me?hpGrid(frame.hp,frame.me):'')+
     '<div class="rc-nav">'+control('prev','上一步',index===0)+control('toggle',paused?'继续':'暂停')+
-    control('next','下一步')+control('all','查看全部')+'</div></div>';
+    (index+1<n?control('next','下一步'):'')+control('all','查看全部')+'</div></div>';
 }
 
 // Keep local reading progress through re-renders and reloads. No result text,

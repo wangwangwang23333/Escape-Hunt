@@ -120,3 +120,12 @@
  .mobile #modal .dialog-head{min-height:48px;padding-block:2px}
  .mobile .pocket-bar{position:relative}
 }
+
+/* The first control on mixed menus is a full action, never a room number. */
+.mobile #touch-picker .room-pick .pick-special{
+  grid-column:1/-1;background:#2b3850;color:#ffcb9b;font-weight:650;border-color:#855d47
+}
+.mobile #touch-picker .room-pick .pick-special[aria-pressed=true]{border-color:#8ef9ea;color:#8ef9ea;background:#15404a}
+.mobile #touch-picker .pick-list button[aria-pressed=true] .ico{flex:none;width:16px}
+.mobile #touch-picker .pick-empty{text-align:center;padding:18px 0;color:#bdd4e7}
+.mobile #touch-picker .pick-list button{touch-action:manipulation}

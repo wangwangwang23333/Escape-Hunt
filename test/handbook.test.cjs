@@ -40,6 +40,31 @@ test('速查定位单表，房号精确匹配，果汁可查到手册中的酒',
   assert.match(lookup('药片'),/不超过生命值上限/);
 });
 
+test('按节目名搜到手册职业，显示本版对应关系，保留原职业技能',async()=>{
+  const {readManual,chapters,guide}=await source;
+  const book=readManual(text);
+  for(const [query,job] of [['调酒师','饮品师'],['暗影猎人','暗影使者'],['霸道总裁','富豪'],['武器专家','雇佣兵']]){
+    const result=chapters(book,'',query);
+    assert.ok(result.includes('「'+query+'」在本版按「'+job+'」查阅'));
+    assert.ok(result.includes('<mark>'+job+'</mark>'));
+    assert.ok(guide(1,true).includes(query));
+  }
+  assert.doesNotMatch(chapters(book,'','黑客'),/rule-alias/);
+});
+
+test('说明书按阶段展开对应指引，12 个速查入口均可直达手册原文',async()=>{
+  const {readManual,chapters,guide}=await source;
+  const book=readManual(text);
+  for(const phase of ['talk','turn','playback','rations','items','dice','review','ended']){
+    const html=guide(0,true,{phase});
+    const sections=[...html.matchAll(/<details class="guide-block" open><summary>([^<]+)/g)];
+    assert.deepEqual(sections.map(m=>m[1]),[['talk','turn'].includes(phase)?'开局与行动':'八步结算']);
+    const links=[...html.matchAll(/data-act="book" class="rule-link" data-id="([^"]+)"/g)];
+    assert.equal(links.length,12);
+    for(const [,id] of links)assert.match(chapters(book,id),/data-chapter=/);
+  }
+});
+
 test('帮助内容及搜索词仅按文本展示，三栏操作指引提供对照表',async()=>{
   const {readManual,chapters,guide}=await source;
   for(const tab of [0,1,2])assert.match(guide(tab),/<table .*?<thead>/);

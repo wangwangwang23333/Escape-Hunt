@@ -1,4 +1,4 @@
-import {restorePrefs,settings,bindSettings,readSettings,startOptions,visibilityTitle} from './match-settings.js';
+import {restorePrefs,settings,bindSettings,readSettings,startOptions,startSummary} from './match-settings.js';
 import {skills,skillReceipt} from './skill-card.js';
 import {endChoices} from './player-turn.js';
 import {paneMemory} from './pane-memory.js';
@@ -36,7 +36,7 @@ let robotTimer,likeAfter=0,showFinalMap=location.hash==='#journey';
 let tabPrefs;
 if(host)try{tabPrefs=JSON.parse(sessionStorage.getItem(key+':settings'))}catch{}
 const legacyPrefs=restorePrefs(tabPrefs);
-let prefs=legacyPrefs;
+let prefs=legacyPrefs,refreshSeats;
 const now=()=>Date.now()+skew;
 const invite=()=>cfg.base+'/join/'+code;
 const me=()=>state?.players.find(p=>p.id===state.me);
@@ -251,7 +251,7 @@ function paint(s){
         modal.close();notify('对局设置已更新，请重新打开核对。');
       }else{
         // New arrivals may rule out a smaller capacity without changing the host's draft.
-        for(const o of modal.querySelectorAll('[name=capacity] option'))o.disabled=+o.value<s.players.length;
+        refreshSeats?.(s.players.length);
         editVersion=s.version;
       }
     }
@@ -458,7 +458,7 @@ async function archives(){
     }));
   }
   rooms.sort((a,b)=>(b.savedAt||0)-(a.savedAt||0));
-  dialog('本机存档','<p>此浏览器可继续主持的房间</p>'+
+  dialog('本机存档',
     (rooms.length?rooms.map(r=>'<a class="archive" href="/host/'+r.code+'"><span><b>'+r.code+'</b>　'+(r.demo?'演示 · ':'')+(r.round?'第 '+r.round+' 轮 · ':'')+stages[r.phase]+'<small>'+r.players.length+' 人　'+(r.savedAt?new Date(r.savedAt).toLocaleString('zh-CN'):'')+'</small></span>'+icon('next')+'</a>').join(''):'<p>暂无可继续的房间</p>'),'archives');
 }
 function draftKey(s){return key+':draft:'+s.me}
@@ -699,7 +699,7 @@ async function click({act,id,seat,tab,tradeId}){
       el.close();
       return;
     }
-    case 'guide':return dialog(phone?'说明书':'主持台说明书',guide(Number(id)||0,phone,phone?s:null),'guide');
+    case 'guide':return dialog(phone?'说明书':'主持台说明书',guide(Number(id)||0,phone,s),'guide');
     case 'map':{
       dialog('九层剖面图',view.mapPage(s,phone),'map');
       if(id)reference.querySelector('[data-map-room="'+id+'"]')?.click();
@@ -734,7 +734,11 @@ async function click({act,id,seat,tab,tradeId}){
     case 'deny':return perform('recovery',{id,approve:false});
     case 'seat':return perform('seat',{seat:Number(id)});
     case 'ready':return perform('ready',{ready:!me().ready});
-    case 'remove':return confirm('管理座位','移出 '+s.players.find(p=>p.id===id).name+' 并取消其回座凭证？','removeOK','移出',id);
+    case 'remove':{
+      const player=s.players.find(p=>p.id===id);
+      if(!player)return;
+      return confirm('移出 '+num(player.seat)+' 号 · '+player.name+'？',player.bot?'将空出这个座位。':'该玩家的笔记会被删除，原回座码也会失效。','removeOK','确认移出',id);
+    }
     case 'removeOK':return perform('remove',{id});
     case 'leave':return confirm('离开房间','离开后会释放你的座位并删除你的私人笔记。','leaveOK','离开');
     case 'leaveOK':return perform('leave');
@@ -770,14 +774,9 @@ async function click({act,id,seat,tab,tradeId}){
     case 'history':return dialog('回合记录',view.history(s,true),'history');
     case 'settings':
       dialog('对局设置',settings(prefs,s),'settings');
-      return bindSettings(modal.querySelector('#settings'));
+      refreshSeats=bindSettings(modal.querySelector('#settings'));return;
     case 'start':case 'demo':{
-      const n=s.players.length;
-      const mode=n?(prefs.guided?(n===9&&prefs.rounds===6?'职业版':'练习局'):'手动模式')+' · '+n+' 人':'演示 · 9 人';
-      const visibility=(prefs.guided||n&&prefs.jobs.length)?visibilityTitle(prefs)+'。':'';
-      const counts=n&&s.players.some(p=>!p.ready)?s.players.filter(p=>!p.ready).length+' 人尚未准备。':'';
-      const prompt=mode+' · '+prefs.rounds+' 轮。'+counts+(prefs.guided&&n?'开局准备 '+time(prefs.opening)+'，':'')+'每轮讨论 '+time(prefs.talk)+'。'+visibility;
-      return confirm(n?'确认人员已到齐':'体验主持流程',prompt,'begin',n?'确认开始':'开始演示',act);
+      return dialog(act==='demo'?'体验主持流程':'确认开局',startSummary(prefs,s.players,act==='demo'),'confirm');
     }
     case 'begin':return perform(id,startOptions(prefs,id==='demo'));
     case 'publish':return dialog('编辑公示',view.publish(s),'publish');
@@ -799,29 +798,29 @@ async function click({act,id,seat,tab,tradeId}){
     case 'doneOK':return perform('done',{...confirmPos,expectedVersion:editVersion});
     case 'advance':
       if(s.phase==='playback'){
-        if($('.rc-reader .rc-stage'))return confirm('提前结束本段播放？','全场将进入手机操作，届时才开始计时。已经结算的结果仍可回看。','advanceOK',advanceText(s));
+        if($('.rc-reader .rc-stage'))return confirm('提前结束本段播放？','手机操作将开始计时。已播结果可回看。','advanceOK',advanceText(s));
         return perform('advance',pos);
       }
       if(s.phase==='items'){
         const c=s.checks.items,missing=c.required.filter(n=>!c.confirmed.includes(n));
-        return missing.length?confirm('还有人未确认道具',missing.join('、')+' 号尚未确认。强制继续会沿用他们在行动时的预选，没有预选就不使用。生命为 0 的玩家可能因此变成暗影。','force','按预选结算'):
+        return missing.length?confirm(missing.join('、')+' 号未确认道具','将按预选结算，没选就不使用。0 血玩家可能因此变成暗影。','force','按预选结算'):
           confirm('确认使用道具','按本次选择消耗道具。有果汁时请逐瓶投骰，再检查生死。','advanceOK','结算道具');
       }
       if(s.phase==='rations'){
         const c=s.checks.rations,missing=c.required.filter(n=>!c.confirmed.includes(n));
-        return missing.length?confirm('还有人未交水粮',missing.join('、')+' 号尚未确认。代交会从这些玩家的背包中各取最多 1 水、1 粮，已确认的选择保持不变。','force','按背包代交并结算'):
-          confirm('确认水粮','全员已确认，按本次选择消耗水粮并继续结算。','advanceOK','结算水粮');
+        return missing.length?confirm(missing.join('、')+' 号未确认水粮','仅为这些玩家代交，每人从背包取最多 1 水、1 粮。','force','代交并结算'):
+          confirm('结算水粮？','全员已确认，将按各自选择消耗水粮。','advanceOK','结算水粮');
       }
       if(s.phase==='dice'){
         if($('.rt-rolling')?.getAnimations({subtree:true}).some(a=>a.playState==='running'&&a.effect.getTiming().iterations!==Infinity))return notify('请等骰子落定');
         return perform('advance',pos);
       }
       if(s.guided&&s.phase==='talk'&&s.checks.warning)return confirm('还有玩家未就绪',s.checks.warning+'建议取消后等待。强制推进会让未加点玩家使用 3 / 3 / 4 和 103 房，未处理的超重仍需在手机处理。','force','仍要推进');
-      if(s.checks?.openingPending)return confirm('结算出生战斗','确定锁定初始加点和出生房吗？同房的玩家先进行战斗或乱斗，公示后抽取第 1 轮顺位卡。','advanceOK','结算并公示');
+      if(s.checks?.openingPending)return confirm('锁定加点和出生房？','先结算同房战斗，再抽第 1 轮顺位卡。','advanceOK','结算并公示');
       if(s.guided&&s.phase==='turn'&&done(s)&&s.checks.warning)return confirm('仍有玩家未确认',s.checks.warning+'强制结算将取消未确认的赠礼。','force','取消未确认赠礼并结算');
       if(s.guided&&s.phase==='turn'&&done(s))return confirm('开始八步结算',s.checks.interactive?'先播房间、战斗、暗影、火箭筒和毒气。看完后由房主开启手机操作，播放期间不计时。':'结算结果会显示在大屏，可撤销和重做。','advanceOK','开始结算');
-      if(s.phase==='turn'&&!done(s)&&!s.demo)return confirm('该座位尚未确认',s.current+' 号还没有点「我已完成」。请当面核对，继续后将结束该座位的本次行动。','force','代为确认');
-      if(s.phase==='review')return confirm('确认本轮结算','请核对楼层和公开数值。确认后将保存本轮记录。','advanceOK',advanceText(s));
+      if(s.phase==='turn'&&!done(s)&&!s.demo)return confirm(num(s.current)+' 号尚未确认','请先与玩家核对。代为确认会结束本次行动。','force','代为确认');
+      if(s.phase==='review')return confirm('确认第 '+s.round+' 轮结算','请核对'+(s.guided?'全员血量和毒气楼层':'公示内容和分数')+'，确认后保存本轮记录。','advanceOK',advanceText(s));
       return perform('advance',{...pos,force:s.demo});
     case 'force':case 'advanceOK':return perform('advance',{...confirmPos,force:act==='force'});
     case 'reset':return confirm('返回大厅','真人座位会保留。换座、增删成员或开新局前，可撤销这次返回并恢复本局。','resetOK','确认返回');
@@ -861,7 +860,7 @@ document.addEventListener('submit',e=>{
       await perform('settings',data);
       notify('对局设置已保存');
     }else if(f.id==='publish'){
-      await perform('publish',{...locationFields(state),notice:d.notice,flags:fd.getAll('flag'),scores:state.players.map(p=>({seat:p.seat,score:Number(d['score'+p.seat])}))});
+      await perform('publish',{...locationFields(state),notice:d.notice,flags:fd.getAll('flag'),scores:state.guided?[]:state.players.map(p=>({seat:p.seat,score:Number(d['score'+p.seat])}))});
       notify('公示已同步');
     }
   });
@@ -877,7 +876,7 @@ document.addEventListener('input',e=>{
   }
 });
 modal.addEventListener('cancel',()=>{if(phone)drafts.hold()});
-modal.addEventListener('close',()=>{if(!modal.open){picker.close();showOpeningAdvice()}});
+modal.addEventListener('close',()=>{if(!modal.open){refreshSeats=null;picker.close();showOpeningAdvice()}});
 reference.addEventListener('close',()=>{
   if(reference.open)return;
   reference.replaceChildren();

@@ -128,7 +128,7 @@
 .mobile .role-effect{font-size:16px;text-wrap:pretty}
 .mobile .role-limit{font-size:14px;color:#c5d8ee;text-wrap:pretty}
 .mobile :is(#modal,#job-info) .role-rules{border:0;border-top:1px solid #90c7f52e;margin:2px 0 0;background:none;padding:0}
-.mobile .role-rules summary{display:flex;align-items:center;justify-content:space-between;list-style:none;min-height:42px;color:#8ce5e2;font-size:14px;font-weight:600}
+.mobile .role-rules summary{display:flex;align-items:center;justify-content:space-between;list-style:none;min-height:44px;color:#8ce5e2;font-size:14px;font-weight:600}
 .mobile .role-rules summary::-webkit-details-marker{display:none}
 .mobile .role-rules[open] .ico{transform:rotate(180deg)}
 .mobile .role-rules p{font-size:15px;line-height:1.6;padding-bottom:12px;color:#d6e7f9}
@@ -163,10 +163,27 @@
   min-height:44px;padding-block:4px;border-radius:10px 10px 0 0
 }
 .mobile #modal .job-target>.seat-job{
-  border-radius:0 0 10px 10px;border-top:0;font-size:13px;min-height:34px
+  border-radius:0 0 10px 10px;border-top:0;font-size:13px;min-height:40px
 }
 .mobile #modal .job-target>:focus-visible{outline-offset:-3px}
 @media(max-width:360px){
   .mobile #modal .pa-forecasts .job-target label{padding-inline:5px;gap:4px}
   .mobile #modal .pa-forecasts .job-target .avatar{width:23px}
 }
+
+.mobile .skill-intro>span:first-child{flex-wrap:wrap}
+.mobile .skill-intro small{gap:3px}
+.mobile .skill-intro small .ico{width:15px}
+.mobile .role-when>span{
+  background:#123548;color:#a6ffed;font-size:13px;line-height:1.45;
+  padding:3px 7px;border-radius:6px
+}
+.mobile #modal .job-target:has([aria-pressed=true],:checked)>.seat-job{
+  background:#145259;border-color:#7be5d6;color:#e1fff7
+}
+.mobile #modal .job-target :is(.seat-job,[data-target-seat]):focus-visible{outline:2px solid #b5f5ff}
+.mobile #modal .seat-picks [data-target-seat][aria-pressed=true] .avatar{outline:2px solid #8cf4d7}
+.mobile #modal .seat-picks:not(:has(>button:only-child)) [data-target-seat][aria-pressed=true]::after{
+  content:'✓';margin-left:auto;font-weight:700;line-height:1
+}
+.mobile #modal .role-when em{font-variant-numeric:tabular-nums}

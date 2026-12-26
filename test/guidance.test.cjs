@@ -58,7 +58,7 @@ test('手机公示可查看 14 个职业的技能与原文，只展示每局上�
     assert.ok(card.includes(info.when)&&card.includes(info.effect),job);
     assert.ok(card.includes('<p>'+description+'</p>'),job);
     if(info.limit)assert.ok(card.includes('每局 '+info.limit+' 次'),job);
-    assert.doesNotMatch(card,/秘密目标|剩 .*次|次数已满|暗影 · 暂停|<form|<button|data-act=/);
+    assert.doesNotMatch(card,/秘密目标|剩 .*次|次数用完|暗影 · 暂停|<form|<button|data-act=/);
     assert.ok(publicInfo(s).includes('aria-label="查看'+job+'技能"'),job);
   }
   assert.equal(play.publicSkill({...s,phase:'lobby'},s.publicJobs[0]),'');
@@ -182,9 +182,9 @@ test('十四职业 × 十五种道具，背包与翻牌说明一致，职业免�
 
 const prompts={
   驯兽师:/派出猎犬/,催眠师:/尝试催眠/,黑客:/秘密关闭.*远程执行/,
-  意见领袖:/本轮毒气票 · 5 票/,饮品师:/安排果汁效果卡/,
+  意见领袖:/本轮毒气票 · 5 票/,饮品师:/安排果汁/,
   私家侦探:/放弃移动并跟踪/,预言家:/提交死亡预告/,
-  慈善家:/垃圾 · 可赠 1 张.*预订结算赠送/,化学家:/新增毒气楼层伤害 \+2.*伤害 −2/
+  慈善家:/垃圾 · 可赠 1 张.*安排赠送/,化学家:/新增毒气楼层伤害 \+2.*伤害 −2/
 };
 test('开局展示每种职业简介，技能页保留原表完整说明，行动中明确主动入口或自动效果',()=>{
   for(const [job,description] of jobs){
@@ -217,7 +217,7 @@ test('技能次数、顺位调整时点与受限目标会影响按钮和提示',
     s.sheet.plan[key]=true;
     assert.doesNotMatch(pane(s),/<form/,job);
     s.sheet.plan[key]=false;s.sheet.used[key]=max;
-    assert.match(pane(s),/次数已满/,job);
+    assert.match(pane(s),/次数用完/,job);
     assert.doesNotMatch(pane(s),/<form/,job);
   }
   for(const job of ['意见领袖','预言家']){
@@ -375,4 +375,23 @@ test('技能可直接进入唯一可用的调节、加票与结算果汁选择�
   assert.match(pane(s),/data-act="stageDrinks"/);
   s.sheet.shadow=true;
   assert.doesNotMatch(pane(s),/data-act="stageDrinks"/);
+});
+
+test('开局技能直接说明使用时机，控制室和火箭筒只提供当前可选的操作',()=>{
+  const s=player('驯兽师');
+  const x=s.sheet;
+  const opening=play.dashboard({...s,phase:'talk',round:1});
+  assert.match(opening,/skill-intro.*自己行动时 · 每局 4 次.*派猎犬/);
+  assert.doesNotMatch(pane(s,'rocket'),/取消袭击/);
+  x.plan.rocket='B103';
+  assert.match(pane(s,'rocket'),/取消袭击.*value="B103" selected/);
+  x.location='B101';x.gas=[];
+  assert.match(play.dashboard(s),/控制室 · 加票</);
+  x.plan.bonusVotes=true;x.plan.weight=10;
+  assert.doesNotMatch(play.dashboard(s),/data-act="effect"/);
+  assert.match(play.dashboard(s),/本轮毒气票 · 10 票/);
+  x.gas=['B203'];
+  assert.match(play.dashboard(s),/控制室 · 解毒</);
+  x.plan.effect=true;x.plan.control='B203';x.gas=[];
+  assert.match(play.dashboard(s),/B203 · 已解毒/);
 });

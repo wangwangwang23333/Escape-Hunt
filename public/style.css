@@ -52,8 +52,8 @@ nav{gap:clamp(10px,1.2vw,24px);font-size:clamp(14px,1vw,19px)}
 .home .hero{min-height:480px}
 .startbox,.ticket,.end-left,.finish{display:flex;flex-direction:column;text-align:center;padding:clamp(20px,2.2vw,42px);align-items:center;justify-content:center;gap:15px}
 .startbox h2{font-size:clamp(26px,2.1vw,36px)}
-.startbox p{margin:0 auto 15px}
-.startbox .muted{margin-top:14px}
+.start-intro small{display:block;margin:6px auto 12px}
+.start-history{display:flex;justify-content:space-evenly;width:100%;margin-top:7px;padding-top:12px;border-top:1px solid var(--line);gap:7px;flex-wrap:wrap}
 .left{display:grid;gap:var(--gap);min-width:0;grid-template-rows:1fr auto}
 .hero{overflow:hidden;isolation:isolate;position:relative;display:flex;align-items:center;background:#7db6ea;min-height:clamp(310px,min(31vw,48svh),630px);border:1px solid #527999;container-type:inline-size}
 .art,.art:after{position:absolute;inset:0;z-index:-1}
@@ -175,6 +175,7 @@ details p{margin:6px 0}
 .chairs button:disabled:not(.mine){opacity:.55;border-color:transparent}
 .chairs button.mine{border:2px solid var(--hot);color:#ffa877;background:#f278431d;padding:5px}
 .chairs button:enabled:hover,.return-grid button:hover{border-color:#7eb5f6;background:#30466e}
+.chairs .vacant{display:grid;place-items:center;border:1px dashed #59758f;color:#9ebad6;border-radius:50%;width:clamp(32px,6svh,44px);aspect-ratio:1}
 .mobile-clock{text-align:center;margin:18px 0}
 .mobile-clock .countdown{font-size:72px}
 .phone .call{text-align:center;line-height:1.55;margin:13px auto;overflow-wrap:anywhere}
@@ -340,7 +341,10 @@ dialog .err{margin:0 16px 16px;padding:10px 15px;border-radius:7px;background:#7
 .archive small{display:block;margin-top:5px}
 .redo .ico{transform:scaleX(-1)}
 .undo,.redo{color:#9eddf4}
-.preview{position:absolute;bottom:5px;left:3.5%;font-size:12px;color:#9db9da}
+.preview{position:static;text-align:center;padding-bottom:4px;font-size:12px;color:#9db9da}
+@media(min-width:951px){
+  #root:has(.preview) :is(.lobby.df-lobby,.live.board-view){height:calc(100svh - clamp(56px,7.5svh,84px) - 23px)}
+}
 .mobile .preview{display:none}
 .draft-hint{color:var(--cyan);font-size:13px}
 @media(max-width:1200px){

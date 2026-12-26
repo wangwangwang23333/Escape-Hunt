@@ -1,4 +1,4 @@
-import {visibilityTitle} from './match-settings.js';
+import {poolTitle,visibilityTitle} from './match-settings.js';
 import {actionBar} from './player-turn.js';
 import {stage,dock,playerTimer,publicNow} from './handset.js';
 import {journeyLink} from './journey.js';
@@ -48,12 +48,12 @@ const hero=(intro=false)=>'<section class="hero box"><div class="art"></div><img
   (intro?'<div class="comic-tag"><i></i>职业版 · 客厅主持台</div>':'')+'<h1>禁闭<span>逃杀</span></h1>'+
   (intro?'<div class="ribbon">手机行动 · 自动结算</div>':'')+'</div></section>';
 export function home(last,persistent){
-  return '<main class="home">'+hero(true)+'<div class="box startbox"><h2>准备开局</h2>'+
-    btn('create','创建房间'+icon('next'),'primary jumbo','screen')+'<a class="secondary" href="/join">'+icon('phone')+'手机加入</a>'+
-    '<a class="secondary tutorial-entry" href="/tutorial.html">'+icon('book')+'说明模式'+icon('next')+'</a>'+
-    (last?'<a class="text" href="/host/'+last+'">返回上次的房间 '+last+'</a>':'')+
-    (persistent?btn('archives','本机存档','text','history'):'')+
-    '<div class="muted">同一 Wi-Fi · 最多 9 人</div></div></main>';
+  return '<main class="home">'+hero(true)+'<div class="box startbox"><div class="start-intro"><h2>开始游戏</h2>'+
+    '<small>同一 Wi-Fi · 最多 9 人</small></div>'+
+    btn('create','创建房间'+icon('next'),'primary jumbo','screen')+'<a class="secondary" href="/join">'+icon('phone')+'加入房间</a>'+
+    '<a class="secondary tutorial-entry" href="/tutorial.html">'+icon('book')+'规则与演示</a>'+
+    (last||persistent?'<div class="start-history">'+(last?'<a class="text" href="/host/'+last+'">'+icon('back')+'返回 '+last+'</a>':'')+
+    (persistent?btn('archives','本机存档','text','history'):'')+'</div>':'')+'</div></main>';
 }
 export function entry(code,name,face){
   const room=code?'<div class="joined-room"><span>房间 <b>'+esc(code)+'</b></span>'+btn('changeRoom','换房间','text')+'</div>'+
@@ -61,7 +61,7 @@ export function entry(code,name,face){
     '<label>房间号<input type="text" inputmode="numeric" name="code" placeholder="4 位数字" minlength="4" maxlength="4" pattern="[0-9]{4}" enterkeyhint="next" required></label>';
   return '<main class="phone"><section class="box launch"><div class="join-art"><img src="/team.png" alt=""></div>'+
     (code?'':'<h1>手机入座</h1>')+'<form id="join">'+room+
-    '<div class="join-profile"><div class="join-portrait">'+joinFace(face)+'</div><label>昵称<input name="name" maxlength="12" required placeholder="怎么称呼你？" enterkeyhint="go" autocomplete="nickname" value="'+esc(name)+'"></label></div>'+
+    '<div class="join-profile"><div class="join-portrait">'+joinFace(face)+'</div><label>昵称<input name="name" maxlength="12" required placeholder="输入昵称" enterkeyhint="go" autocomplete="nickname" value="'+esc(name)+'"></label></div>'+
     '<button class="primary">加入房间'+icon('next')+'</button></form>'+btn('recover','找回原座','secondary','back')+'</section></main>';
 }
 const qr=invite=>'<img class="qr" alt="扫码入座" src="/qr.svg?link='+encodeURIComponent(invite)+'">';
@@ -73,21 +73,25 @@ function lobby(s,host,cfg,invite,prefs){
     const p=seat(s,i+1),number=num(i+1);
     const name=p?.bot?p.name.replace(/^人机[·\s]+/,''):p?.name;
     const state=!p?'':p.bot?'人机':p.ready?'已准备':'待准备';
-    const inside=avatar(i+1,false,p?.avatar)+'<b>'+number+'</b><span class="df-name">'+esc(name)+'</span>'+
+    const inside=(p?avatar(i+1,false,p.avatar):'')+'<b>'+number+'</b><span class="df-name">'+(p?esc(name):'空座')+'</span>'+
       (p?'<em class="'+(p.ready?'df-ready':'df-wait')+'">'+(p.ready?icon('check'):'')+state+'</em>':'');
     return p&&host?btn('remove',inside,'person filled','','data-id="'+p.id+'" title="管理 '+number+' 号座位"'):
       '<div class="person'+(p?' filled':'')+'"'+(p?'':' aria-label="'+number+' 号空座"')+'>'+inside+'</div>';
   }).join('');
   const tools=host?'<div class="bot-tools">'+btn('settings','对局设置','secondary','settings')+
     (n&&n<cap&&prefs.guided?btn('addBot','添加人机','secondary','plus')+
-    (n+1<cap?btn('fillBots','补满剩余 '+(cap-n)+' 席','secondary','people'):''):'')+'</div>':'';
+    (n+1<cap?btn('fillBots','补满 '+(cap-n)+' 席','secondary','people'):''):'')+'</div>':'';
   const settings=host?'<div class="settings-line"><span>'+icon('clock')+prefs.rounds+' 轮</span>'+
     (prefs.guided?'<span>开局 '+time(prefs.opening)+'</span>':'')+
     '<span>讨论 '+time(prefs.talk)+'</span><span>行动 '+time(prefs.turn)+'</span><span>结算 '+time(prefs.review)+'</span>'+
-    (prefs.guided||prefs.jobs?.length?'<span class="visibility-hint">'+visibilityTitle(prefs)+'</span>':'')+'</div>':'';
+    (prefs.guided||prefs.jobs?.length?'<span class="visibility-hint">'+poolTitle(prefs)+' · '+visibilityTitle(prefs)+'</span>':'')+'</div>':'';
   const status=waiting?'<span class="df-wait">'+waiting+' 人待准备</span>':n?'<span class="df-ready">'+(n===cap?'全员就绪':n+' 人已准备')+'</span>':'';
   const full=n===cap;
-  const mode=!host?'':prefs.guided?(n===9&&prefs.rounds===6?'职业版 · 自动结算':'练习局 · 正式局为 9 人 6 轮'):'手动计时与公示';
+  const shortfall=host&&prefs.jobs?.length?n-prefs.jobs.length:0;
+  const start=shortfall>0?btn('settings','还需选 '+shortfall+' 个职业','primary jumbo','settings'):
+    btn('start','开始游戏'+icon('next'),'primary jumbo');
+  const mode=!host?'':prefs.guided?(n===9&&prefs.rounds===6?'':'练习局 · 标准局为 9 人 6 轮'):'手动计时与公示';
+  const playerLink='<a class="text solo-link" href="/join/'+s.code+'" target="_blank" rel="noopener">'+icon('phone')+'在本机打开玩家页</a>';
   return '<main class="lobby df-lobby"><div class="left">'+hero()+
     '<section class="box crew"><div class="row"><h2>'+icon('people')+'入座 <em>'+n+' / '+cap+'</em></h2>'+status+tools+'</div>'+
     '<div class="slots">'+slots+'</div>'+settings+'</section></div>'+
@@ -96,9 +100,9 @@ function lobby(s,host,cfg,invite,prefs){
     '<h2>'+(full?'已满员 · 扫码回座':'手机扫码入座')+'</h2>'+
     (cfg.lan?'<p>连接同一 Wi-Fi</p>'+btn('copy',esc(cfg.base.replace(/^https?:\/\//,''))+'/join','address','copy','title="复制入座链接"'):'<p class="df-wait">未检测到局域网，请连接 Wi-Fi</p>')+
     '<div class="tear"></div>'+(host?
-      (n?btn('start','开始游戏'+icon('next'),'primary jumbo')+'<small>'+mode+'</small>':
-       btn('demo','体验 9 人演示','secondary jumbo','play')+'<a class="text solo-link" href="/join/'+s.code+'" target="_blank" rel="noopener">'+icon('phone')+'在本机打开玩家页</a>'+
-       (prefs.guided?'<small>真人入座后可添加人机</small>':'')):
+      (n?start+playerLink+(mode?'<small>'+mode+'</small>':''):
+       btn('demo','体验 9 人演示','secondary jumbo','play')+playerLink+
+       (prefs.guided?'<small>入座后可添加人机</small>':'')):
       '<p>'+(waiting?'入座后在手机点「我准备好了」':n?'等待房主开局':'扫码后输入昵称')+'</p>')+'</aside></main>';
 }
 export function levels(flags=[],large=false){
@@ -220,9 +224,10 @@ export function phoneView(s){
   const news=s.phase!=='ended'&&(s.notice||s.checks?.news?.at(-1));
   const loss=s.checks?.opening?.scores?.find(r=>r.seat===p.seat)?.loss;
   if(s.phase==='lobby'){
-    mid='<div class="row"><h2>点空座换位</h2><span class="pill">'+s.players.length+' / '+(s.capacity||9)+'</span></div><div class="chairs">'+Array.from({length:9},(_,j)=>{
+    const caption=p.ready?'已准备，等待开局':s.players.length===9?'全员已入座':'点空座换位';
+    mid='<div class="row"><h2>'+caption+'</h2><span class="pill">'+s.players.length+' / '+(s.capacity||9)+'</span></div><div class="chairs">'+Array.from({length:9},(_,j)=>{
       const old=seat(s,j+1);
-      return btn('seat',avatar(j+1,false,old?.avatar)+'<span>'+num(j+1)+(old?' · '+(old===p?'我':esc(old.name)):'')+'</span>'+(old?.ready?icon('check'):''),old===p?'mine':'','','data-id="'+(j+1)+'" aria-label="'+num(j+1)+' 号'+(old?(old===p?'我的座位':esc(old.name))+(old.ready?' 已准备':''):'空座')+'" '+(old?'disabled':''));
+      return btn('seat',(old?avatar(j+1,false,old.avatar):'<span class="vacant">'+icon('plus')+'</span>')+'<span>'+num(j+1)+' · '+(old?(old===p?'我':esc(old.name)):'空座')+'</span>'+(old?.ready?icon('check'):''),old===p?'mine':'','','data-id="'+(j+1)+'" aria-label="'+num(j+1)+' 号'+(old?(old===p?'我的座位':esc(old.name))+(old.ready?' 已准备':''):'空座')+'" '+(old?'disabled':''));
     }).join('')+'</div>'+btn('ready',p.ready?'取消准备':'我准备好了',p.ready?'secondary':'primary',p.ready?'':'check');
   }else if(s.phase==='ended'){
     mid='<div class="row"><h2>本局结束！</h2>'+journeyLink(s)+'</div>'+(s.guided?ranking(s,true):'')+history(s);
@@ -255,9 +260,10 @@ export function history(s,dialog=false){
 }
 export function personal(s){return notebook(s)}
 export function publish(s){
-  return '<form id="publish"><p>此处填写的内容全场可见，请勿填写私人身份、位置或手牌。</p><h3>标记楼层</h3><div class="floor-check">'+floors.map(f=>'<label><input name="flag" type="checkbox" value="'+f+'" '+(s.flags.includes(f)?'checked':'')+'><b>'+f+'</b></label>').join('')+'</div>'+
-    '<label>本轮公示<textarea name="notice" rows="3" maxlength="240" placeholder="输入已共同确认的结果">'+esc(s.phase==='ended'?s.history.at(-1)?.notice:s.notice)+'</textarea></label>'+
-    '<h3>公开数值</h3><div class="score-edit">'+s.players.map(p=>'<label><span>'+num(p.seat)+' '+esc(p.name)+'</span><input type="number" step="any" '+(s.guided?'readonly':'')+' name="score'+p.seat+'" required value="'+p.score+'"></label>').join('')+'</div><button class="primary">更新公示</button></form>';
+  return '<form id="publish"><label>本轮公示<textarea name="notice" rows="3" maxlength="240" placeholder="全场可见，请勿填写私密信息">'+esc(s.phase==='ended'?s.history.at(-1)?.notice:s.notice)+'</textarea></label>'+
+    '<h3>标记楼层</h3><div class="floor-check">'+floors.map(f=>'<label><input name="flag" type="checkbox" value="'+f+'" '+(s.flags.includes(f)?'checked':'')+'><b>'+f+'</b></label>').join('')+'</div>'+
+    (s.guided?'':'<h3>公开数值</h3><div class="score-edit">'+s.players.map(p=>'<label><span>'+num(p.seat)+' '+esc(p.name)+'</span><input type="number" step="any" name="score'+p.seat+'" required value="'+p.score+'"></label>').join('')+'</div>')+
+    '<button class="primary">更新公示</button></form>';
 }
 export function editOrder(s,order){
   return '<div class="order-edit">'+order.map((n,i)=>'<div>'+avatar(n,isShadow(s,n),seat(s,n)?.avatar)+'<b>'+who(s,n)+statusBadges(s,n)+'</b>'+btn('up','','secondary','up','aria-label="向前" data-id="'+i+'" '+(!i?'disabled':''))+btn('down','','secondary','down','aria-label="向后" data-id="'+i+'" '+(i===order.length-1?'disabled':''))+'</div>').join('')+'</div>'+btn('reorder','确认顺序','primary');

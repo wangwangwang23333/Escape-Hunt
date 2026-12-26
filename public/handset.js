@@ -1,4 +1,4 @@
-import {btn,icon,num,esc,stages,done,seat,publicJobs,publicJobTag,seatJob} from './shared.js';
+import {btn,icon,num,esc,stages,done,seat,publicJobs,publicJobTag,seatJob,hpTone} from './shared.js';
 import {jobButton,jobTarget} from './skill-card.js';
 import {floor,name} from './routes.mjs';
 import {avatar,isShadow,statusBadges} from './avatars.js';
@@ -41,7 +41,7 @@ function roster(s,annotate) {
   const shadows=!inLobby&&s.guided!==false?s.checks?.shadows||[]:[];
   const portraits=annotate||shadows.length>0;
   const draw=s.initiative?.pending, c=s.checks;
-  const title=showRank?'行动顺序':draw?'抽签进度':'玩家';
+  const title=showRank?'行动顺序':draw?'抽顺位':'玩家';
   const guide=annotate?'<small>'+icon('edit')+'点昵称记笔记</small>':'';
   const head='<div class="pi-heading"><strong>'+title+'</strong>'+guide+'</div>';
   return head+'<div class="public-list">'+order.map((n,i)=>{
@@ -53,14 +53,15 @@ function roster(s,annotate) {
     let status='';
     if(draw)status=rank?'第 '+rank+' 位':p.bot?'补抽':'待抽';
     else if(inLobby)status=p.ready?'就绪':'待准备';
-    else if(s.phase==='talk'&&s.guided)status=c.ready.includes(n)?'就绪':'准备中';
+    else if(s.phase==='talk'&&s.guided&&!c.ready.includes(n))status='准备中';
     else if(s.phase==='turn')status=live?'行动中':s.finished.includes(n)?'完成':order[s.finished.length+1]===n?'下一位':'';
     else if(s.phase==='items'&&!shadow)status=!c.items.required.includes(n)?'免确认':c.items.confirmed.includes(n)?'已确认':'待确认';
     else if(s.phase==='rations'&&!shadow)status=!c.rations.required.includes(n)?'免交':c.rations.confirmed.includes(n)?'已提交':'待交水粮';
     else if(s.phase==='dice'&&c.dice.seat===n)status=c.dice.result?'已投骰':'待投骰';
     const name='<strong>'+num(n)+' 号 '+esc(p.name)+(mine?' <small>我</small>':'')+'</strong>';
     const nick=annotate?btn('noteSeat',name,'pi-note','','data-id="'+n+'" aria-label="给 '+num(n)+' 号 '+esc(p.name)+' 记笔记"'):name;
-    const score=inLobby?'':shadow?'<b class="sh-label">0 血 · 暗影</b>':'<b class="pi-score">'+esc(p.score)+(s.guided?' 血':'')+'</b>';
+    const tone=s.guided?' data-hp-tone="'+hpTone(p.score)+'"':'';
+    const score=inLobby?'':shadow?'<b class="sh-label">0 血 · 暗影</b>':'<b class="pi-score"'+tone+'>'+esc(p.score)+(s.guided?' 血':'')+'</b>';
     return '<div data-id="'+n+'" class="public-row'+(live?' is-active':'')+(mine?' pi-me':'')+'">'+
       (showRank?'<b class="pi-rank" aria-label="第 '+(i+1)+' 位">'+(i+1)+'</b>':'')+
       (portraits?avatar(n,shadow,p.avatar):'')+'<span class="pi-name">'+nick+
@@ -94,9 +95,13 @@ export function touchFields(panel,picker,s) {
     const intent=form.id==='skill'||form.id==='donate'||form.id==='effect'||
       form.id==='rocket'&&!s.sheet.plan.rocket||form.id==='offer'&&target||form.id==='juice'&&target&&options.length>1;
     const field=el.parentElement;
+    const alternative=room&&options.find(o=>['votes','plus','cancel'].includes(o.value));
+    const roomPrompt=alternative?.value==='votes'?'加票或选房解毒':
+      alternative?.value==='plus'?'增强毒气或选房减伤':'选择房间';
     field.classList.add('field-native');
     if(intent||!options.length){
-      const prompt=new Option(options.length?'请选择'+(target?'玩家':room?'目标':''):'暂无可选目标','',true,true);
+      const promptText={room:roomPrompt,to:'选择玩家',item:'选择道具',stat:'选择基因'}[el.name]||'请选择';
+      const prompt=new Option(options.length?promptText:'暂无可选目标','',true,true);
       prompt.disabled=true;
       el.prepend(prompt);el.selectedIndex=0;
     }
@@ -131,7 +136,7 @@ export function touchFields(panel,picker,s) {
     else el.classList.add('select-key');
     const sync=()=>{
       if(find){
-        const text=el.value?el.selectedOptions[0].textContent:'选择房间';
+        const text=el.value?el.selectedOptions[0].textContent:roomPrompt;
         find.innerHTML='<span>'+esc(text)+'</span>'+icon('down');
         find.setAttribute('aria-label',title+' '+text);
       }
@@ -166,7 +171,10 @@ export function touchFields(panel,picker,s) {
         return el.value;
       }).filter(Boolean);
       if(multi.length&&selected.length)label.push(selected.length<=3?selected.map(el=>num(el.value)).join('、')+' 号':selected.length+' 人');
-      submit.textContent=label.length?caption+' · '+label.join(' → '):caption;
+      const to=form.elements.namedItem('to')?.value,item=form.elements.namedItem('item')?.value;
+      if(to&&item&&form.id==='skill')submit.textContent='送给 '+num(to)+' 号 · '+item;
+      else if(form.id==='rocket'&&fields[0].value==='cancel')submit.textContent='取消袭击';
+      else submit.textContent=label.length?caption+' · '+label.join(' → '):caption;
     };
     form.addEventListener('change',refresh);refresh();
   }
@@ -191,10 +199,11 @@ function choose(picker,el,title){
   const room=el.name==='room';
   picker.innerHTML='<div class="pick-top"><div class="row"><h2 id="pick-title">'+esc(title)+'</h2><span class="panel-time" data-panel-time></span>'+
     '<button type="button" class="text" data-cancel>取消</button></div>'+
-    (many?'<input type="search" placeholder="'+(room?'输入房号或名称':'搜索选项')+'" aria-label="搜索选项">':'')+
+    (many?'<input type="search" enterkeyhint="search" placeholder="'+(room?'搜房号或房名':'搜索选项')+'" aria-label="搜索选项">':'')+
     (levels.length>1?'<div class="pick-levels" data-no-swipe>'+['全部',...levels].map(l=>'<button type="button" data-pick-floor="'+l+'" aria-pressed="'+(l==='全部')+'">'+l+'</button>').join('')+'</div>':'')+
     '</div><div class="pick-list'+(many&&room?' room-pick':'')+'">'+
-    options.map((o,i)=>'<button type="button" data-pick="'+i+'" aria-pressed="'+o.selected+'" '+(o.disabled?'disabled':'')+'><span>'+
+    options.map((o,i)=>'<button type="button" data-pick="'+i+'" aria-pressed="'+o.selected+'" '+
+      (!floor(o.value)?'class="pick-special" ':'')+(o.disabled?'disabled':'')+'><span>'+
       esc(o.textContent)+'</span>'+icon('check')+'</button>').join('')+'</div><p class="pick-empty" hidden>没有符合的选项</p>';
   const accept=i=>{
     if(el.isConnected&&options[i]&&!options[i].disabled){
@@ -223,7 +232,13 @@ function choose(picker,el,title){
   };
   if(search){
     search.oninput=()=>{level='全部';filter()};
-    search.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();search.blur()}};
+    search.onkeydown=e=>{
+      if(e.key!=='Enter'||e.isComposing)return;
+      e.preventDefault();
+      const choices=picker.querySelectorAll('[data-pick]:not([hidden]):enabled');
+      if(normalize(search.value)&&choices.length===1)accept(Number(choices[0].dataset.pick));
+      else search.blur();
+    };
   }
   picker.querySelector('[data-panel-time]').textContent=document.querySelector('#modal [data-panel-time]')?.textContent||'';
   picker.querySelector('[data-cancel]').autofocus=true;

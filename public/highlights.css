@@ -30,6 +30,11 @@
 .hl-winners{display:flex;flex-wrap:wrap;gap:5px;min-width:0}
 .hl-winners span{font-size:15px;font-weight:650;display:flex;align-items:center;gap:5px;border:1px solid #ffffff19;background:#050f214d;padding:3px 8px 3px 5px;border-radius:7px;overflow-wrap:anywhere;line-height:1.42;color:#fff}
 .hl-winners i{font:700 14px var(--num);color:var(--hl-accent)}
+.hl-winners span{max-width:100%}
+.hl-winners bdi{min-width:0;overflow-wrap:anywhere}
+.hl-winners i{flex:none}
+.rc-reader .rc-content:has(.hl-grid,.rc-places){justify-content:safe center}
+.rc-reader .rc-content:has(.hl-grid,.rc-places)>*{flex-shrink:0}
 .rc-places .avatar{width:clamp(33px,10cqi,60px)}
 .rc-places>div>span{white-space:nowrap}
 .rc-reader .hl-prize h4{font-size:clamp(18px,5cqi,26px)}

@@ -110,12 +110,12 @@ export function tally(){
  if(warning){
    const over=Number(warning.dataset.minLoad)-Number(form.elements.load.value);
    warning.hidden=!form.elements.load.validity.valid||over<=0;
-   warning.textContent=warning.hidden?'':'确认后超重 '+over+' 点，需先整理背包。';
+   warning.textContent=warning.hidden?'':'确认后超重 '+over+' 点，需整理背包。';
  }
 }
 function effectForm(s,mode=''){
  const x=s.sheet,body=hidden('mode',mode),id=mode||x.location;
- if(id==='B101'&&!x.gas.length)return x.plan.bonusVotes?hint('已加票，无房间可解毒。'):
+ if(id==='B101'&&!x.gas.length)return x.plan.bonusVotes?hint('已加票，当前没有毒气房间。'):
   f(mode?'skill':'effect',body+hidden('room','votes'),(mode?'远程加票':'加票')+' · 基础票变为 10 票');
  return f(mode?'skill':'effect',body+(id==='B101'?select('room','控制室 · 选一项',[...(x.plan.bonusVotes?[]:['votes']),...x.gas],a=>a==='votes'?'本轮基础票变为 10 票':'秘密解除 '+roomText(a)+' 的毒气'):
  id==='B304'?pointGrid([x.power,x.speed,x.load],sum(x))+loadWarning(x):hint(row('201')[3])),mode?'远程执行 '+name(mode):'使用'+name(id));
@@ -192,7 +192,7 @@ function skill(s,mode){
  if(j==='预言家')return h+f('skill',forecasts(s,people),'提交死亡预告');
  if(j==='化学家'&&!x.gas.length)return h+f('skill',hidden('room','plus'),'新毒区伤害 +2');
  if(j==='化学家')return h+f('skill',select('room','调节目标',['plus',...x.gas],a=>a==='plus'?'新增毒气楼层伤害 +2':roomText(a)+' 伤害 −2'),'确认调节');
- if(j==='慈善家')return h+f('skill',chooseTarget(s,people,'受赠玩家')+select('item','赠送 1 张',stock,item=>item+' · 可赠 '+(x.loot.give?.[item]??count(x.bag,item))+' 张'),'预订结算赠送');
+ if(j==='慈善家')return h+f('skill',chooseTarget(s,people,'受赠玩家')+select('item','赠送 1 张',stock,item=>item+' · 可赠 '+(x.loot.give?.[item]??count(x.bag,item))+' 张'),'安排赠送');
  if(j==='黑客'){
   const stations=['201','B101','B304'];
   if(mode&&stations.includes(mode)&&!u.remote)return h+short('skill','‹ 返回技能','','text skill-back')+effectForm(s,mode);
@@ -201,7 +201,7 @@ function skill(s,mode){
  }
  if(j==='饮品师'){
   const total=available(x,'果汁'),arranged=p.juice?.length||0;
-  const label=action==='stageDrinks'?'安排结算果汁':arranged?'查看安排 · '+arranged+' / '+total+' 瓶':'安排果汁效果卡 · '+total+' 瓶';
+  const label=action==='stageDrinks'?'安排结算果汁':arranged?'查看安排 · '+arranged+' / '+total+' 瓶':'安排果汁 · '+total+' 瓶';
   return h+short(action,label,'','primary');
  }
  return h;
@@ -295,13 +295,14 @@ const leader=x=>x.job==='意见领袖';
 function introduction(s){
  const x=s.sheet;
  const effect=row(x.job)[2]||'';
- const excerpt=skills[x.job]?.effect||effect;
+ const info=skills[x.job],excerpt=info?.effect||effect;
+ const timing=info?(info.when+(info.limit?' · 每局 '+info.limit+' 次':'')):'技能详情';
  return '<button type="button" class="skill-intro" data-act="skill"><span><b>'+icon('skill')+esc(x.job)+'</b>'+
-  '<small>技能详情'+icon('next')+'</small></span><span>'+esc(excerpt)+'</span></button>';
+  '<small>'+esc(timing)+icon('next')+'</small></span><span>'+esc(excerpt)+'</span></button>';
 }
 function attributes(x,s){
  if(x.shadow)return '<div class="pa-shadow">'+avatar(x.seat,true,s.players.find(p=>p.seat===x.seat)?.avatar)+'<b>暗影</b><span>速度 '+x.speed+'</span><span>累计吸血 '+x.blood+' 点</span></div>';
- const hp=x.boost?'生命 ≥ 1':x.revived?'复活保护':'生命';
+ const hp=x.boost?'保底 1 血':x.revived?'复活保护':'生命';
  return '<div class="metrics"><span>'+hp+'<b data-hp>'+x.hp+'</b></span><span>武力<b>'+x.power+'</b></span>'+
    '<span>速度<b>'+(x.boost?10:x.speed)+'</b></span><span'+(x.over?' class="pa-over"':'')+'>负重<b>'+x.weight+'/'+(x.bag.includes('次元口袋')?'∞':x.load)+'</b></span></div>';
 }
@@ -327,11 +328,12 @@ export function dashboard(s){
  if(active&&!x.shadow){
   if(x.loot.blocked)body+=warn('本轮房间功能关闭。');
   else if(['B304','B101'].includes(x.location)){
-    const operation=x.location==='B304'?'重分基因':'加票或解毒';
-    const receipt=x.location==='B101'&&p.control?
-      (p.control==='votes'?'本轮毒气票 · '+p.weight+' 票':esc(roomText(p.control))+' · 已解毒'):
-      name(x.location)+' · 已用';
-    body+=p.effect?tag(receipt):short('effect',name(x.location)+' · '+operation,'','primary');
+    const control=x.location==='B101';
+    const operation=!control?'重分基因':!x.gas?.length?'加票':p.bonusVotes?'解毒':'加票或解毒';
+    if(control&&p.control&&p.control!=='votes')body+=tag(esc(roomText(p.control))+' · 已解毒');
+    else if(control&&(p.control==='votes'||p.bonusVotes&&!x.gas?.length))body+=tag('本轮毒气票 · '+p.weight+' 票');
+    else if(p.effect)body+=tag(name(x.location)+' · 已用');
+    else body+=short('effect',name(x.location)+' · '+operation,'','primary');
   }else if(['B204','B202','202','102'].includes(x.location)){
     const summary={B204:s.round===1?'':'免交水粮',B202:'恰有两名存活玩家时免战，各回 4 血','202':'免毒，下轮可搭直升机','102':'每次经过扣 1 血'};
     if(summary[x.location])body+='<div class="room-auto">'+icon('check')+summary[x.location]+'</div>';
@@ -393,11 +395,11 @@ export function panes(act,s,id){
  case 'skill':return ['职业技能',skill(s,id)];
  case 'effect':return [roomText(x.location),effectForm(s)];
  case 'trade':return ['自由交易',tradePanel(s)];
- case 'logs':return ['个人记录',x.log.slice().reverse().map(t=>hint(t)).join('')];
+ case 'logs':return ['个人记录',x.log.length?x.log.slice().reverse().map(t=>hint(t)).join(''):hint('还没有行动记录。')];
  case 'scan':return ['201 基因库',genePanel(s,id)];
  case 'use':return ['使用'+id,chooseUse(s,id)];
- case 'rocket':return ['火箭筒',f('rocket',select('room','本轮要袭击的房间',['cancel',...ids],n=>n==='cancel'?'取消袭击':roomText(n),x.plan.rocket),'锁定目标')];
- case 'vote':return ['毒气投票',hint('你有 '+x.plan.weight+' 票。并列最高的楼层都会中毒。')+'<div class="vote-grid">'+floors.map(a=>s.checks.hazards.includes(a)?'<span>'+a+' · 有毒</span>':short('cast',a,a,x.plan.vote===a?'primary':'secondary')).join('')+'</div>'];
+ case 'rocket':return ['火箭筒',f('rocket',select('room','袭击房间',[...(x.plan.rocket?['cancel']:[]),...ids],n=>n==='cancel'?'取消袭击':roomText(n),x.plan.rocket),'锁定目标')];
+ case 'vote':return ['毒气投票',hint('你有 '+x.plan.weight+' 票，只投一层。得票并列最高的楼层都会放毒。')+'<div class="vote-grid">'+floors.map(a=>s.checks.hazards.includes(a)?'<span>'+a+' · 有毒</span>':short('cast',a,a,x.plan.vote===a?'primary':'secondary')).join('')+'</div>'];
  case 'donate':return ['慈善家赠礼',hint('收到 '+x.gift.item+' 后须转移一点基因，结果将公开。')+f('donate',select('stat','转移属性',Object.keys(attrs).filter(a=>x[a]>(a==='speed'?1:0)),a=>attrs[a]),'确认选择')];
  case 'juice':{
   const faces=['丢弃所有道具','无事发生','武力永久 +1','速度永久 +1','负重永久 +1','生命 +2'];
@@ -411,7 +413,7 @@ export function panes(act,s,id){
     (a.length<=2?details:'<details class="pa-bottle-list"><summary>查看逐瓶安排</summary>'+details+'</details>'):'';
   const mode='<div class="juice-mode" role="radiogroup" aria-label="果汁使用方式">'+
     '<label><input type="radio" name="method" value="die" checked>普通投骰 · 1～6</label>'+
-    '<label><input type="radio" name="method" value="skill">技能 · 三选一</label></div>';
+    '<label><input type="radio" name="method" value="skill">技能 · 选 3 抽 1</label></div>';
   const cards='<div class="juice-subset" hidden>'+hint('选 3 张不同的效果卡，结算时随机抽 1 张。')+'<div class="juice-cards">'+faces.map((label,i)=>
     '<label><input type="checkbox" name="faces" value="'+(i+1)+'"><b>'+String.fromCharCode(0x2680+i)+'</b><span>'+label+'</span></label>').join('')+
     '</div><small class="juice-count" role="status">已选 0 / 3</small></div>';

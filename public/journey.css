@@ -113,12 +113,12 @@
  #journey .jr-route{font-size:15px;gap:4px}
  #journey .jr-focus{max-height:calc(100% - 184px)}
  #journey .jr-tags span{padding:3px 7px}
- #journey .jr-share{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1;text-align:right}
- #journey .jr-caption{flex-wrap:nowrap}
+ #journey .jr-share{min-width:0;text-align:right;overflow-wrap:anywhere;margin-left:auto}
+ #journey .jr-caption b{white-space:nowrap}
 }
 @media(max-width:630px) and (orientation:portrait) and (max-height:710px){
  #journey .jr-content:has(.jr-focus){grid-template-rows:minmax(0,43%) minmax(0,1fr)}
- #journey .jr-focus{max-height:47%}
+ #journey .jr-focus{max-height:clamp(65px,calc(100% - 146px),47%)}
  #journey .jr-right:has(.jr-focus) .jr-label{display:none}
  #journey .jr-list button{gap:0 4px;padding:3px 4px;font-size:13px;min-height:44px}
  .jr-right .jr-list{grid-auto-rows:minmax(44px,1fr);gap:4px}

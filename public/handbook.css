@@ -13,7 +13,21 @@ dialog:is([data-kind=guide],[data-kind=book]) .dialog-head{z-index:5}
 .rule-link{border-radius:9px;border:1px solid #395d80;background:#172f4b;min-height:45px;font-size:15px;font-weight:550;color:#c2e3ff}
 .rule-link:hover,.rule-back:hover{border-color:var(--cyan);color:var(--cyan)}
 .rule-sources .ext{margin-top:12px}
-.guide-block h3,.rule h3{color:var(--cyan);margin:0 0 10px;font-size:16px}
+.guide-tabs{position:sticky;top:59px;z-index:2;padding:5px;background:#0d192c;border-radius:11px;box-shadow:0 0 0 4px #121f35}
+.mobile .guide-tabs{top:56px}
+.mobile [data-hub=guide] .guide-tabs{top:var(--tab-top)}
+.guide-tabs button{padding:0 2px}
+.guide-tabs button.on{color:#b0fff1;background:#214952;box-shadow:inset 0 0 0 1px #4b918f}
+.guide-block{border:1px solid #304867;border-radius:12px;background:#132842;padding:0}
+.guide-block>summary{display:flex;align-items:center;justify-content:space-between;padding:9px 13px;min-height:46px;list-style:none;font-weight:650;color:#b7d8fc;scroll-margin-block-start:128px}
+.guide-block>summary::-webkit-details-marker{display:none}
+.guide-block[open]>summary{color:var(--cyan)}
+.guide-block[open]>summary .ico{transform:rotate(180deg)}
+.guide-block>.rule-table{border:0;border-radius:0 0 11px 11px}
+.guide-block .rule-table thead th{padding-block:6px;color:#bacedf;font-size:14px;background:#1d3551}
+.guide-block .rule-table.cols-2 thead th:first-child{width:7.6em}
+.rule-alias{color:var(--cyan);text-wrap:pretty}
+.rule h3{color:var(--cyan);margin:0 0 10px;font-size:16px}
 .rule section{margin-top:20px}
 .rule{padding:0;margin:0}
 .rule>summary{color:#d6e9ff;line-height:1.45;padding:15px 2px;font-weight:620;font-size:17px}
@@ -63,7 +77,11 @@ dialog:is([data-kind=guide],[data-kind=book]) .dialog-head{z-index:5}
 }
 @container manual (max-width:380px){
   .rule-quick{gap:5px}
-  .rule-link,.rule-back{font-size:13px}
+  .rule-link,.rule-back,.guide-tabs button{font-size:13px}
+  .guide-tabs{padding:3px;gap:2px}
+  .guide-block .rule-table.cols-2 thead th:first-child{width:6em}
+  .guide-block .rule-table tbody th{font-size:14px}
+  .rule-link{padding-inline:2px}
   .rule-back{padding:0 7px}
   #find-rule{padding-inline:8px}
   .rule-table :is(th,td){padding:9px 7px}

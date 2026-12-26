@@ -1,4 +1,4 @@
-import {btn,esc,icon,num,done,seat,publicJobs,publicJobTag} from './shared.js';
+import {btn,esc,icon,num,done,seat,publicJobs,publicJobTag,hpTone} from './shared.js';
 import {avatar,infectionLayers,statusBadges} from './avatars.js';
 
 // Mid-game order is by the published score only. Never break ties with
@@ -24,9 +24,9 @@ function stateFor(s,n,shadow){
   const draws=s.initiative;
   if(draws?.pending){
     const card=draws.revealed.find(r=>r.seat===n);
-    return card?['picked','第 '+card.rank+' 位']:['',seat(s,n).bot?'补抽':'待抽'];
+    return card?['picked','第 '+card.rank+' 位']:['',seat(s,n).bot?'待补抽':'待抽'];
   }
-  if(phase==='talk'&&s.guided)return c.ready.includes(n)?['ok','就绪']:['wait','待确认'];
+  if(phase==='talk'&&s.guided)return c.ready.includes(n)?['ok','']:['wait','待确认'];
   if(phase==='turn')return s.finished.includes(n)?['ok','完成']:s.current===n?['acting','行动中']:
     s.order[s.order.indexOf(s.current)+1]===n?['next','下一位']:['',''];
   if(phase==='items'||phase==='rations'){
@@ -50,7 +50,7 @@ function progress(s){
 }
 function life(p,shadow,delta,guided){
   const value=p.score;
-  const color=shadow?'shade':value<=3?'danger':value<=6?'warn':'safe';
+  const color=shadow?'shade':hpTone(value);
   const meter=guided?'<span class="lb-track" aria-hidden="true"><i style="width:'+Math.min(100,Math.max(0,value*10))+'%"></i></span>':'';
   const change='<small class="lb-delta '+(delta>0?'gain':'loss')+'">'+(delta?(delta>0?'+':'−')+Math.abs(delta):'')+'</small>';
   return '<span class="lb-life '+color+'">'+meter+'<strong class="lb-hp" aria-label="'+value+(guided?' 血':' 分')+'">'+value+'</strong>'+change+'</span>';
@@ -91,7 +91,8 @@ export function leaderboard(s,host,frame){
       (ordered?'<span class="lb-order">'+num(order)+'</span>':'')+
       '<span class="lb-state">'+(shadow?'<span class="sh-label">暗影</span>':'')+status+'</span></li>';
   }).join('');
-  const hideState=!['talk','turn','items','rations','dice'].includes(s.phase)&&!rows.some(r=>r.shadow);
+  const waiting=s.phase==='talk'&&s.guided&&s.checks.ready.length<s.players.length;
+  const hideState=!card&&!waiting&&!['turn','items','rations','dice'].includes(s.phase)&&!rows.some(r=>r.shadow);
   return '<section class="box line-up lb-panel'+(ordered?' ordered':'')+(hideState?' df-no-state':'')+'">'+
     '<div class="lb-title"><h2>'+icon('people')+label+'</h2><span class="df-progress">'+progress(s)+'</span>'+
     (host&&s.phase==='talk'&&!card&&!prep?btn('order','调整顺位','text','sort'):'')+'</div>'+

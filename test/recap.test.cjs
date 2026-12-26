@@ -84,10 +84,29 @@ test('九宫格与大屏翻页取同一组逐步生命，0 血可以获救，最
   assert.match(page(5),/01 号 0 血.*02 号 0 血/);
   assert.doesNotMatch(page(5),/hp-seat ghost|存活者每根金条/);
   assert.match(page(7),/积分按名次.*01 号 2 血.*02 号 0 血 暗影/);
-  assert.match(page(8),/01 号 2 血 −7/);
+  assert.match(page(8),/本轮累计变化.*01 号 2 血 −7/);
+  assert.doesNotMatch(page(7),/本轮累计变化/);
   assert.equal((report(s.checks.report,null,s.checks.hpSteps).match(/class="hp-record"/g)||[]).length,8);
   delete s.checks.hpSteps[1];
   assert.doesNotMatch(recapHTML(recapData(s,true),{index:1}),/hp-seat/);
+});
+
+test('回顾最后一页只留一个总览入口，分段结算写清汇总截止步骤',async()=>{
+  const {recapData,recapHTML}=await ui;
+  const s=sample();
+  s.phase='playback';s.playback={from:0,to:5};
+  s.me=s.players[0].id='self';
+  Object.defineProperty(s,'sheet',{value:{},enumerable:false});
+  s.checks.hpSteps=Array.from({length:5},()=>s.players.map(p=>({seat:p.seat,hp:8,delta:0})));
+  s.history=[{round:1,scores:s.players.map(p=>({seat:p.seat,score:10}))}];
+  const data=recapData(s,true);
+  const show=index=>recapHTML(data,{index,paused:true});
+  assert.match(show(2),/无人被吸血/);
+  assert.match(show(3),/无人发射.*data-recap="next"/);
+  assert.doesNotMatch(show(4),/data-recap="next"/);
+  assert.match(show(4),/data-recap="all"/);
+  assert.match(show(5),/截至第 5 步.*本轮累计变化.*01 号 8 血 −2/);
+  assert.doesNotMatch(show(5),/本步结算后生命|本轮结算后/);
 });
 
 test('按名次倒序揭晓，并列玩家同屏，沿用服务端分数、不读取额外字段',async()=>{

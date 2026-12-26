@@ -22,7 +22,7 @@ export function journeyView(s,index=0,seat=0,playing=false){
   if(!r)return '';
   const active=current(r,seat);
   const occupants=active?r.turns.filter(t=>target(t)===target(active)):[];
-  const where=active?room(target(active)):'全员落点';
+  const where=active?room(target(active)):'全员位置';
   const tabs=data.map((q,i)=>'<button data-jr-round="'+q.round+'"'+pressed(i===index)+'>第 '+q.round+' 轮</button>').join('');
   const group=occupants.length>1?'<span class="jr-share">同房 '+occupants.filter(t=>t!==active).map(t=>num(t.seat)).join('、')+' 号</span>':'';
   const header='<div class="jr-head"><h2 id="jr-title">'+icon('map')+'地图复盘</h2>'+
@@ -41,9 +41,9 @@ export function journeyView(s,index=0,seat=0,playing=false){
     (actionText(t)?'<small>'+actionText(t)+'</small>':'')+'</span><span class="jr-stop" data-place="'+esc(target(t))+'">'+esc(room(target(t)))+'<small>'+end(t)+'</small></span></button>').join('');
   return header+strip+'<div class="jr-content"><section class="jr-board"><div class="jr-picture">'+journeyMap(r.turns,active?.seat||0,r.gas||[])+'</div>'+
     '<div class="jr-caption"><b>第 '+r.round+' 轮 · '+esc(where)+'</b>'+group+
-    (!active&&data.length<s.round?'<span>仅展示已记录的回合</span>':'')+'</div></section>'+
+    (!active&&data.length<s.round?'<span>部分回合未记录</span>':'')+'</div></section>'+
     '<section class="jr-right">'+details+'<div class="jr-label"><b>行动顺序</b>'+
-    (active?'<span>第 '+(r.turns.indexOf(active)+1)+' / '+r.turns.length+' 位</span>':'<span>选玩家看路线与操作</span>')+
+    (active?'<span>第 '+(r.turns.indexOf(active)+1)+' 位，共 '+r.turns.length+' 人</span>':'<span>点玩家或房间看路线</span>')+
     '</div><div class="jr-list">'+list+'</div></section></div>';
 }
 let reader;

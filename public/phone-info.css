@@ -64,9 +64,9 @@
 .mobile button.seat-job .ico {width:14px;height:14px;color:inherit}
 .mobile button.seat-job:active {background:#205762}
 .mobile .public-row .pi-name>button.seat-job {
-  display:flex;position:relative;min-height:34px;gap:3px;padding:3px 7px;margin-top:2px
+  display:flex;position:relative;min-height:40px;min-width:44px;gap:3px;padding:3px 7px;font-size:13px
 }
-.public-now .public-row:has(button.seat-job) {padding-block:4px 7px}
+.public-now .public-list .public-row:has(button.seat-job) {padding-block:4px}
 .mobile .hl-board .hl-who small button.seat-job {display:flex;margin:4px 0 0;font-size:13px;padding-inline:5px}
 .mobile #job-info {max-height:88dvh}
 .mobile #job-info::backdrop {background:#030b198a;backdrop-filter:blur(2px)}
@@ -79,3 +79,14 @@
   .public-now .public-row .pi-name strong {font-size:14px}
   .public-now .public-row em {font-size:12px}
 }
+
+/* Keep both touch targets in one row whenever the nickname and job fit. */
+.mobile .public-now .pi-name:has(>button.seat-job){
+  display:flex;flex-wrap:wrap;align-items:center;gap:2px 7px
+}
+.mobile .public-now .pi-name:has(>button.seat-job)>.seat-badges{flex-basis:100%}
+.mobile .public-now .public-row.pi-me:not(.is-active){background:#17364a;box-shadow:inset 3px 0 var(--pi-mint)}
+.public-now .public-list .public-row>.pi-score[data-hp-tone=safe]{color:#86ead6}
+.public-now .public-list .public-row>.pi-score[data-hp-tone=warn]{color:#ffcb83}
+.public-now .public-list .public-row>.pi-score[data-hp-tone=danger]{color:#ff958e}
+.mobile .public-now .pi-name>.pi-note:focus-visible{outline:2px solid var(--pi-mint);border-radius:5px}

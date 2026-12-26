@@ -33,6 +33,17 @@ test('规则讲解先讲目标和一轮流程，案例原文及前后翻页均�
   }
 });
 
+test('职业课按座位公开，介绍 9 名节目阵容与另外 5 个职业的技能',async()=>{
+  const {pages,classHTML}=await import('../public/tutorial-class.js');
+  const {recommendedJobs,programNames}=await import('../public/match-settings.js');
+  const views=pages.filter(p=>p.chapter.id==='jobs').map(p=>classHTML(p)).join('');
+  assert.match(views,/默认按座位公开职业/);
+  assert.doesNotMatch(views,/秘密职业/);
+  assert.equal((views.match(/<small>可选职业<\/small>/g)||[]).length,5);
+  for(const job of recommendedJobs)assert.ok(views.includes('<b>'+job));
+  for(const role of Object.values(programNames))assert.ok(views.includes('节目名 · '+role));
+});
+
 function assertPlayable(html,key,hash){
   const buttons=[...html.matchAll(/<button\b[^>]*\bdata-example="([^"]+)"[^>]*>/g)]
     .filter(m=>m[1]===key);

@@ -2,6 +2,7 @@ export const $=s=>document.querySelector(s);
 export const esc=(s='')=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 export const num=n=>String(n).padStart(2,'0');
 export const time=n=>num(Math.floor(n/60))+':'+num(n%60);
+export const hpTone=value=>value<=3?'danger':value<=6?'warn':'safe';
 export const floors=['2F','1F','B1','B2','B3','B4','B5','B6','B7'];
 export const stages={lobby:'等待入座',talk:'自由讨论',turn:'依次行动',playback:'结算播放',items:'道具确认',rations:'上交水粮',dice:'果汁投骰',review:'结算确认',ended:'本局结束'};
 export const links={

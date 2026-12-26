@@ -1,4 +1,6 @@
 .how-example button{touch-action:manipulation}
+.how-jobs b{display:flex;align-items:center;gap:.6em;flex-wrap:wrap}
+.how-jobs b small{color:#c5d8f0;font-size:.8em;font-weight:500;line-height:1.4}
 .how-example button:not(:disabled):hover{border-color:#92e9d7;filter:brightness(1.08)}
 .how-example :is(.how-order,.how-trio,.how-jobs)>button{text-align:left}
 .how-example :is(.how-order,.how-jobs,.how-trio,.how-spawn)>button[aria-pressed=true],
