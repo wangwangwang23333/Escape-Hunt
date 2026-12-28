@@ -1,5 +1,5 @@
 import {pileLabel} from './cards.js';
-import {roomFacts} from './room-info.js';
+import {roomFacts,priorSupply} from './room-info.js';
 import {esc, icon} from './shared.js';
 import {ids, spawn, floor, name, bounds, passages, neighbors, pathTo, air} from './routes.mjs';
 
@@ -13,27 +13,30 @@ function legend(s={},clearedGas=[]) {
     (clearedGas.length?'<span class="am-cleared">已解毒 '+esc(clearedGas.join('、'))+'</span>':'')+'</div>';
 }
 
-function hotSpots() {
+function hotSpots(lastStock) {
   const pct=(value,max)=>(100*value/max).toFixed(4)+'%';
   return ids.map(id=>{
     const {x,t,w,h}=box(id);
     const [rx,ry,rw,rh]=bounds(id);
-    return '<button type="button" data-map-room="'+id+'" title="'+label(id)+'" aria-label="'+label(id)+
+    const title=esc([label(id),priorSupply(id,lastStock)].filter(Boolean).join(' · '));
+    return '<button type="button" data-map-room="'+id+'" title="'+title+'" aria-label="'+title+
      '" style="--lx:'+pct(x,W)+';--ty:'+pct(t,H)+';--bw:'+pct(w,W)+';--bh:'+pct(h,H)+';--ox:'+pct(rx,1080)+';--oy:'+pct(ry,761)+';--ow:'+pct(rw,1080)+';--oh:'+pct(rh,761)+'"></button>';
   }).join('');
 }
 function picture(options, live) {
   return '<span class="am-picture"><img src="/map.png" width="1080" height="761" alt="禁闭逃杀九层原图" draggable="false">'+
     '<svg class="am-ink" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 1080 894">'+overlay(options)+'</svg>'+
-    (live?hotSpots():'')+'</span>';
+    (live?hotSpots(options.lastStock):'')+'</span>';
 }
 function publicOptions(s) {
   return {flags:s?.flags || [],hazards:s?.checks?.hazards || []};
 }
 function playerOptions(s){
   const options=publicOptions(s);
-  if(s?.me&&s.me!=='host'&&s.me!=='screen'&&s.sheet?.clearedGas?.length)
-    options.clearedGas=s.sheet.clearedGas.filter(hasRoom);
+  if(s?.me&&s.me!=='host'&&s.me!=='screen'){
+    if(s.sheet?.clearedGas?.length)options.clearedGas=s.sheet.clearedGas.filter(hasRoom);
+    if(s.sheet?.job==='黑客'&&!s.sheet.shadow)options.lastStock=s.sheet.loot?.lastStock??null;
+  }
   return options;
 }
 
@@ -88,7 +91,7 @@ function verticalExits(id,route){
   const ordinary=neighbors(id,{basic:true});
   return neighbors(id,{shadow:true}).filter(n=>!ordinary.includes(n));
 }
-function roomInfo(id,back,route) {
+function roomInfo(id,back,route,stock) {
   const refs=passages(id);
   if (!refs) return '';
   const rows=[['同层',refs.same],['上楼',refs.up],['下楼',refs.down],['廊桥',refs.bridge]];
@@ -99,7 +102,7 @@ function roomInfo(id,back,route) {
   return '<div class="am-head"><strong>'+label(id)+'</strong>'+
     (back?'<button type="button" data-am-back>'+icon('back')+'返回</button>':'')+
     '<button type="button" data-act="floor" data-id="'+floor(id)+'">'+floor(id)+' 全层</button></div>'+
-    roomFacts(id)+rows.filter(([,targets])=>targets.length).map(([text,targets])=>'<div class="am-related"><small>'+text+'</small>'+
+    roomFacts(id,false,stock)+rows.filter(([,targets])=>targets.length).map(([text,targets])=>'<div class="am-related"><small>'+text+'</small>'+
       targets.map(other=>'<button type="button" data-am-ref="'+other+'">'+label(other)+'</button>').join('')+'</div>').join('');
 }
 export function atlas(s,f='') {
@@ -110,7 +113,7 @@ export function atlas(s,f='') {
   const locate=me?'<button type="button" class="locate-me" data-am-ref="'+me+'"><i></i>我在 '+label(me)+'<span>'+(pileLabel(s)||'定位自己')+'</span></button>':
     s?.sheet?'<span class="no-position">尚未选择出生房</span>':'';
   return '<div class="am-map" data-atlas'+attrs(options)+'>'+locate+browserMap(options)+legend(s,options.clearedGas)+
-    '<div class="am-info" aria-live="polite">'+roomInfo(focus,false,route)+'</div>'+legendNote()+'</div>';
+    '<div class="am-info" aria-live="polite">'+roomInfo(focus,false,route,options.lastStock)+'</div>'+legendNote()+'</div>';
 }
 
 function planState(options,steps) {
@@ -176,7 +179,7 @@ export function moveForm(s) {
     '<div class="am-scroll">'+picture(board,true).replace('data-map-room="'+p.location+'"','data-map-room="'+p.location+'" class="am-me"')+'</div>'+
     '<button type="button" data-am-zoom="fit" aria-label="还原地图">还原</button>'+
     '<div class="am-dests" role="group" aria-label="下一步能到的房间">'+choices(options,state)+'</div>'+
-    '<div class="am-preview" aria-live="polite">'+roomFacts(p.location,true)+'</div>'+
+    '<div class="am-preview" aria-live="polite">'+roomFacts(p.location,true,options.lastStock)+'</div>'+
     '<div class="am-commit">'+
       '<div class="am-tips" role="status">'+routeTip(options,state)+'</div>'+
       '<div class="am-pathline"><div class="am-itinerary" aria-live="polite">'+itinerary(state)+'</div>'+
@@ -244,7 +247,7 @@ function browse(root,button,options) {
   const adjacent=focus?[...neighbors(focus,{basic:true}),...verticalExits(focus,options.routeInfo)]:[];
   if(focus==='B105'&&!options.routeInfo?.shadow&&!options.routeInfo?.basic)adjacent.push('B503');
   updateMap(root,{...options,focus,adjacent});
-  root.querySelector('.am-info').innerHTML=roomInfo(focus,trail.length>0,options.routeInfo);
+  root.querySelector('.am-info').innerHTML=roomInfo(focus,trail.length>0,options.routeInfo,options.lastStock);
   if (!button.dataset.mapRoom) panToRoom(root,focus);
   revealFacts(root);
 }
@@ -290,7 +293,7 @@ function moveClick(root,button,options) {
   root.querySelector('.am-dests').innerHTML=choices(options,state);
   tips.textContent=routeTip(options,state);
   updateMap(root,{...options,me:options.start,focus:state.end,route:state.route,adjacent:state.adjacent});
-  root.querySelector('.am-preview').innerHTML=roomFacts(state.end,true);
+  root.querySelector('.am-preview').innerHTML=roomFacts(state.end,true,options.lastStock);
   if(!button.dataset.mapRoom&&Number(root.dataset.scale)>1)panToRoom(root,state.end);
 }
 

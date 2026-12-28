@@ -185,10 +185,11 @@ async function play(createRooms,size,seed,summary,rounds){
       // at the revival site. Walk a legal path on the compulsory exit turn.
       if(p.job==='私家侦探'&&target&&!p.revived&&!p.forced&&(p.used.track||0)<3)p=await skill({to:target});
       if(p.job==='催眠师'&&!p.hypnotized&&route.length<=5)p=await skill({to:seat,room:route.at(-1)});
-      if(p.job==='预言家'&&others.length)p=await skill({targets:others});
+      if(p.job==='预言家'&&others.length&&(p.used.predict||0)<3)
+        p=await skill({targets:others.slice(0,3-(p.used.predict||0))});
       if(p.job==='化学家')p=await skill({room:'plus'});
       if(p.job==='黑客'&&!p.used.remote){await skill({mode:'block',room:'B403'});p=await skill({mode:'201'})}
-      if(p.job==='驯兽师'&&(p.used.dog||0)<4){
+      if(p.job==='驯兽师'&&(p.used.dog||0)<2){
         const room=candidates.find(id=>id!==p.location&&distance(p.location,id)<=5);
         if(room)p=await skill({room});
       }

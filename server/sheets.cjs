@@ -3,6 +3,7 @@ const {randomInt,randomUUID}=require('node:crypto');
 const {ids,floor,name,spawn,neighbors,distance,byFloor}=require('../public/routes.mjs');
 const stock=require('./stock.cjs'),settle=require('./settle.cjs');
 const journey=require('./journey.cjs');
+const {forecastsLeft,DOG_LIMIT}=require('../public/role-limits.js');
 const jobs=require('node:fs').readFileSync(require('node:path').join(__dirname,'../public/manual.txt'),'utf8').split('### 3.2')[1].split('## 4.')[0].split('\n').filter(l=>l.startsWith('| ')).slice(1).map(l=>l.split('|')[1].trim());
 const levels=Object.keys(byFloor);
 const steps=()=>['房间效果','战斗','暗影','火箭筒','毒气','水粮','道具与状态','死亡与复活'];
@@ -100,14 +101,17 @@ function blockers(r){
  const n=players(r).filter(s=>!s.ready||stock.over(s)||(!s.shadow&&s.points>0)).length;
  return n?'还有 '+n+' 人需要确认加点、分配奖励或处理超重。':''
 }
-function summary(r){
+function publicAdrenaline(r){
  // Only settled effects are public. An item selection is still editable until
  // spend() consumes the card and sets nextBoost, possibly before a dice pause.
  const living=r.phase==='ended'||r.phase==='lobby'||r.game.ended?[]:players(r).filter(p=>!p.shadow);
- const adrenaline={
+ return {
   active:living.filter(p=>p.boost===true).map(p=>p.seat),
   pending:living.filter(p=>p.nextBoost===true).map(p=>p.seat)
  };
+}
+function summary(r){
+ const adrenaline=publicAdrenaline(r);
  return {ready:players(r).filter(s=>s.ready&&!stock.over(s)&&(s.shadow||!s.points)).map(s=>s.seat),warning:blockers(r),
   openingPending:r.game.openingPending===true,opening:r.game.opening??null,
   itemStage:r.game.itemStage===true,items:settle.itemStatus(r),
@@ -281,7 +285,7 @@ function skill(r,s,d){
  }
  check(!s.shadow,'暗影无法使用职业技能');
  if(k==='驯兽师'){
-  check(s.location!==d.room&&distance(s.location,d.room)<=5,'猎犬只能前往 5 步内的其他房间');spend('dog',4);
+  check(s.location!==d.room&&distance(s.location,d.room)<=5,'猎犬只能前往 5 步内的其他房间');spend('dog',DOG_LIMIT);
   stock.action(r,s,{op:'dog',room:d.room});
  }else if(k==='催眠师'){
   check(t&&!t.shadow&&!t.hypnotized&&!t.plan.moved&&!r.finished.includes(t.seat)&&ids.includes(d.room),'目标必须尚未移动且从未被催眠');
@@ -305,7 +309,11 @@ function skill(r,s,d){
   journey.note(r,s,'track',t.seat);
  }else if(k==='预言家'){
   check(Array.isArray(d.targets)&&d.targets.length&&d.targets.length<r.sheets.size&&d.targets.every(n=>n!==s.seat&&bySeat(r,n)?.shadow===false),'请选择其他存活玩家');
-  spend('predict',6);p.forecast=[...new Set(d.targets)];
+  const targets=[...new Set(d.targets)],left=forecastsLeft(s);
+  check(!p.predict&&!p.forecast?.length,'本轮已预告');
+  check(left>0,'预告名额已用完');
+  check(targets.length<=left,'剩余预告名额 '+left+' 人');
+  p.predict=true;u.predict=(u.predict||0)+targets.length;p.forecast=targets;
   skillResult(s,'predict','已预告 '+p.forecast.map(seatNo).join('、')+' 号');
   journey.note(r,s,'predict',p.forecast);
  }else if(k==='化学家'){
@@ -459,6 +467,7 @@ function modify(r,id,d){
   const t=bySeat(r,d.to);
   check(t&&!t.shadow,'请选择存活玩家');
   check(settle.validJuiceFaces(d.faces),'请选择普通投骰或恰好三张不同的效果卡');
+  check(!p.juice.some(choice=>choice.to===d.to),'每人每轮限安排 1 瓶果汁');
   check(p.juice.length<s.bag.filter(a=>a==='果汁').length,'没有更多果汁');
   p.juice.push({to:d.to,faces:d.faces});p.use.push('果汁');return;
  }
@@ -497,7 +506,7 @@ function resolve(r,force=false){
  return settle.resolve(r)
 }
 module.exports={init,setOrder,prepare,onRound,restoreVotes,modify,reviewMakeup,auto,view,validateDone,blockers,steps,summary,resolve,finish:r=>settle.finish(r),
- knownJob:job=>jobs.includes(job),
+ publicAdrenaline,knownJob:job=>jobs.includes(job),
  openingBattle:settle.openingBattle,
  chooseItems:settle.chooseItems,
  chooseRation:settle.chooseRation,rollDice:settle.rollDice,continueSettlement:settle.continueSettlement};

@@ -3,6 +3,7 @@
 const {randomInt} = require('node:crypto');
 const {spawn, byFloor, floor, pathTo, distance} = require('../public/routes.mjs');
 const sheets = require('./sheets.cjs');
+const {forecastsLeft,DOG_LIMIT} = require('../public/role-limits.js');
 const trades = require('./bot-trade.cjs');
 const {styleFor} = require('./bot-style.cjs');
 const stock = require('./stock.cjs');
@@ -114,6 +115,20 @@ function leadingSeat(room,candidates) {
     .sort((a,b)=>(hp.get(b)??0)-(hp.get(a)??0))[0];
 }
 
+function forecastTargets(room,s,opponents) {
+  const left=forecastsLeft(s);
+  if (!left || s.plan.predict || s.plan.forecast?.length) return [];
+  const protectedSeats=sheets.publicAdrenaline(room).active;
+  const hp=new Map([...room.players.values(),...room.examples].map(p=>[p.seat,p.score]));
+  const ranked=room.order.filter(n=>opponents.includes(n)&&!protectedSeats.includes(n))
+    .sort((a,b)=>hp.get(a)-hp.get(b));
+  // Reserve one target per remaining round, but take an early chance if
+  // somebody is already critical. Unspent slots can be used together later.
+  const due=left-(room.rounds-room.round);
+  const critical=ranked.length&&hp.get(ranked[0])<=2?1:0;
+  return ranked.slice(0,Math.min(left,Math.max(due,critical)));
+}
+
 function move(room, id, act) {
   const s = sheets.view(room, id);
   if (s.plan.moved) return;
@@ -152,15 +167,17 @@ function move(room, id, act) {
 }
 
 function sendDog(room,s,act) {
-  if (s.job!=='驯兽师' || (s.used.dog||0)>=4 || s.plan.dog) return;
+  if (s.job!=='驯兽师' || (s.used.dog||0)>=DOG_LIMIT || s.plan.dog) return;
   // A full pack cannot hold even a single ordinary card; conserve a use.
   if (!s.bag.includes('次元口袋') && stock.weight(s)>=s.load) return;
   const covered = s.revived || (s.location==='B204' && !stock.view(room,s).blocked);
   const final = room.round>=room.rounds;
   const needGun = !s.bag.some(x=>['霰弹枪','手枪'].includes(x));
+  // The dog only brings one card, even from a two-card airdrop.
+  // Prefer a known supply type to gambling on a random helipad card.
   const preferred = [s.hp<7 && 'B301',
     !covered && !s.bag.includes('水') && '101',!covered && !s.bag.includes('粮食') && 'B505',
-    final && 'B206',needGun && 'B107','202','B501','B301','B206','B107','B601'];
+    final && 'B206',needGun && 'B107',room.round>=4 && '202','B501','B301','202','B206','B107','B601'];
   const target = preferred.find(t=>t && t!==s.location && !depleted(room,s.seat,t) && distance(s.location,t)<=5);
   if (target) act('skill',{room:target});
 }
@@ -296,8 +313,9 @@ function skills(room, s, act) {
       if (target && target!==s.location) act('skill',{to,room:target});
     }
   }
-  if (s.job === '预言家' && (s.used.predict || 0) < 6 && opponents.length) {
-    act('skill', {targets:opponents});
+  if (s.job === '预言家' && opponents.length) {
+    const targets=forecastTargets(room,s,opponents);
+    if (targets.length) act('skill',{targets});
   }
   if (s.job === '化学家') {
     if (detox && !s.plan.control) act('skill',{room:s.location});

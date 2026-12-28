@@ -79,7 +79,7 @@ function inspect(glyph,title,choices,content,submit,result,required=null){
 const birth=inspect('swords','103 出生战斗',['01 青空','02 可可'],(i,d)=>
   person(1,'战力 3','无枪')+person(2,'战力 5','无枪')+
   (i<0?tip('选择参战者，查看伤害。'):d?life(10,i?10:8):tip(i?'可可战力最高，本次免伤。':'青空受到差值伤害，5 − 3 = 2。')),
-  '查看战后生命',i=>i?'02 号未受伤':'01 号扣 2 血，感染 1 层');
+  '查看战后生命',i=>i?'02 号未受伤':'01 号扣 2 血');
 const room=inspect('skill','201 基因库',['查看基因强化'],(i,d)=>
   stats(['武力',i<0?3:'3 → 4'],['速度',i<0?3:'3 → 4'],['负重',i<0?4:'4 → 5'])+
   (d?person(2,'5 / 2 / 3')+person(3,'3 / 4 / 3')+person(4,'4 / 2 / 4'):

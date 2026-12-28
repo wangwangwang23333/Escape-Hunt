@@ -6,7 +6,7 @@ const {styleFor}=require('./bot-style.cjs');
 const {destinationValues,pressure,forecastGas}=require('./bot-plan.cjs');
 const {depleted}=require('./bot-memory.cjs');
 const meal=require('./bot-meal.cjs');
-const {surgeryRisk}=require('./bot-combat.cjs');
+const {surgeryRisk,shadowRisk}=require('./bot-combat.cjs');
 const {gasDamage}=require('./settle.cjs');
 
 // One breadth-first pass yields all routes within this seat's real budget.
@@ -122,7 +122,7 @@ function selectPath(room,s) {
       if (id==='B107' && !armed && fresh) points+=29;
     }
     if (id==='B301' && s.hp<9 && fresh && careful) points+=8;
-    if (id==='B601' && s.job==='饮品师' && fresh && s.hp<7) points+=6;
+    if (id==='B601' && s.job==='饮品师' && !s.bag.includes('果汁') && fresh && s.hp<7) points+=6;
     if (id==='B301' && !s.boost && !armed && s.hp>6) points-=rivals*4;
     if (id==='B107' && fresh && !armed && !late) points+=5;
     if (id==='202' && room.round===1 && late<.35) points+=9;
@@ -133,7 +133,7 @@ function selectPath(room,s) {
     if (id==='B503') points-=room.round>2?8:5;
     if (!feeding && id==='B501' && !strong) points-=rivals*(s.hp<=5?9:5);
     if (id==='B701' && !hasDeaths) points-=9;
-    if (strong || s.job==='病毒携带者') points+=activity*.4;
+    if (strong || (s.job==='病毒携带者' && room.round>=2)) points+=activity*.4;
     if (!feeding && !surgery && others.length) {
       if (careful && !strong) points-=activity*.45;
       if (unarmed && id!=='B107' && !s.boost) points-=activity*rivals*.32;
@@ -157,6 +157,7 @@ function selectPath(room,s) {
     // Lethal exposure gets a separate penalty. An unprotected survivor
     // with no safe choice should still try to find treatment.
     const hpValue=hungry ? (careful?13:chase?8:11) : (careful?9:chase?5:7);
+    if (!risk.gas || id==='202') points-=hpValue*shadowRisk(room,s,activity);
     if (hungry && !feeding && id!=='B301') points-=5;
     if (feeding && !armed && !s.boost && s.hp<=6) points-=5*rivals;
     if (surgery) {

@@ -144,7 +144,7 @@ function createServer(env = {}) {
         const local = !req.socket.encrypted && origins.slice(0, 2).includes(current);
         const base = override || (local && origins.length>2 ? origins[2] : current);
         return send(200, {
-          app:'floor-desk', rules:2, build:'home-21', persistent: !!storage,
+          app:'floor-desk', rules:2, build:'home-22', persistent: !!storage,
           ...(localConsole(req)?{localVoice:true,voice:lan.info}:{}),
           base, lan: !!req.socket.encrypted || !origins.slice(0, 2).includes(base), serverTime: Date.now()
         });

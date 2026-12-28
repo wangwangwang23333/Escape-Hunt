@@ -129,6 +129,16 @@ test('现场和远程可秘密解除同一房间，重启、撤销与重做不�
   }
   await host('advance');
   await host('advance');
+  const previous=(await request(b)).sheet.loot.lastStock;
+  assert.equal(previous.round,1);
+  assert.equal(previous.counts.B501,21);
+  assert.equal(previous.air,1);
+  for(const who of ['host',null,a,c])
+    assert.doesNotMatch(JSON.stringify(await request(who)),/hackerStock|lastStock/);
+  await host('undo');
+  assert.equal((await request(b)).sheet.loot.lastStock,undefined);
+  await host('redo');
+  assert.deepEqual((await request(b)).sheet.loot.lastStock,previous);
   await host('order',{order});
   await host('advance');
   const before=await play(a,'move',{path:['B101']});
@@ -156,6 +166,7 @@ test('现场和远程可秘密解除同一房间，重启、撤销与重做不�
   const recovered=await request(null,'/recover',{seat:b,code:success.recoveryCode});
   tokens[b]=recovered.token;
   assert.deepEqual(recovered.state.sheet,success.sheet);
+  assert.deepEqual(recovered.state.sheet.loot.lastStock,previous);
   assert.deepEqual((await request(a)).sheet.clearedGas,['B301']);
   const unchanged=(await request(c)).sheet;
   assert.deepEqual(unchanged.clearedGas,[]);

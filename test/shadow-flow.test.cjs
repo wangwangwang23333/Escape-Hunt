@@ -205,7 +205,7 @@ test('七人四轮 · 乱斗和毒气致死、双暗影同房吸血、停尸间�
   assert.deepEqual(drain.checks.hazards,['B5','2F']);
   assert.match(drain.checks.report[2],/B301/);
   assert.doesNotMatch(drain.checks.report[2],/号|累计/);
-  assert.deepEqual([hp(drain,c),hp(drain,d),hp(drain,m)],[8,8,10]);
+  assert.deepEqual([hp(drain,c),hp(drain,d),hp(drain,m)],[8,8,7]);
   for (const i of shadows) {
     const x = await mine(i);
     assert.deepEqual([x.shadow,x.hp,x.blood,x.location],[true,0,2,'B301']);
@@ -275,7 +275,7 @@ test('七人四轮 · 乱斗和毒气致死、双暗影同房吸血、停尸间�
   await privacy();
 });
 
-test('四人三轮 · 出生战斗转暗影，激光室与基因库无效，跨轮吸血、异地使者恢复、最后吸血地复活',async t=>{
+test('四人三轮 · 出生战斗转暗影，激光室与基因库无效，跨轮吸血、异地使者不跨轮累计、最后吸血地复活',async t=>{
   const {seatOf,seats,mine,op,advance,play,confirm,privacy} = await table(t,[
     ['意见领袖','B402',0,9], ['驯兽师','B402',9,1], ['暗影使者','B402',5,5], ['雇佣兵','B103',5,5]
   ],3);
@@ -294,7 +294,7 @@ test('四人三轮 · 出生战斗转暗影，激光室与基因库无效，跨�
       if (i===s) assert.deepEqual([x.hp,x.speed],[0,9]);
     }
   });
-  assert.equal(hp(first,m),6);
+  assert.equal(hp(first,m),5);
   assert.equal(hp(first,v),8);
   assert.equal((await mine(s)).blood,1);
   assert.doesNotMatch(first.checks.report[1],/201/);
@@ -304,7 +304,7 @@ test('四人三轮 · 出生战斗转暗影，激光室与基因库无效，跨�
   const x = await mine(s);
   assert.deepEqual([x.location,x.shadow,x.blood],['201',true,1]);
   const second = await play('B6',{[s]:'B104',[k]:'B402',[m]:'B304',[v]:'B104'});
-  assert.equal(hp(second,m),7);
+  assert.equal(hp(second,m),5);
   assert.equal(hp(second,v),6);
   assert.equal((await mine(s)).blood,2);
   await confirm('rations',[k,m,v]);

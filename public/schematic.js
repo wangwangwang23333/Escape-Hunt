@@ -83,12 +83,31 @@ function drawEdges(route,focus){
 export function gasAt(id,hazards=[],clearedGas=[]){
  return hazards.includes(floor(id))&&(id!=='B501'||hazards.includes('B4'))&&!clearedGas.includes(id);
 }
-export function diagram({focus='',level='',route=[],adjacent=[],flags=[],hazards=[],clearedGas=[],recap=null}={}){
+// Keep the room number and all exits visible, even on the narrow pharmacy tile.
+const piles=new Set(['101','202','B107','B206','B301','B501','B503','B505','B601','B701']);
+function stockTile(id,title,w,h,stock){
+ const count=stock.counts[id],pad=id==='202',narrow=w<140;
+ const badgeWidth=pad?218:narrow?(count<10?34:44):54;
+ const center=narrow&&!title?w/2:w-badgeWidth/2-(narrow?4:12);
+ const y=narrow?h-20:h/2;
+ const cx=(w-badgeWidth)/2-(narrow?1:3);
+ const badge=pad?'空投 '+stock.air+' · 遗落 '+count:count;
+ return word(narrow?w/2:cx,h/2+(title||narrow?-5:11),id,'sm-number')+
+   (title?word(cx,h/2+25,title,narrow?(title.length>2?'sm-stock-long':'sm-stock-name'):'sm-name'):'')+
+   '<g class="sm-stock'+(!count&&!(pad&&stock.air)?' empty':'')+'">'+
+   '<rect x="'+(center-badgeWidth/2)+'" y="'+(y-(narrow?16:20))+'" width="'+badgeWidth+'" height="'+(narrow?32:40)+'" rx="9"/>'+
+   word(center,y+(narrow?9:10),badge,pad||narrow?'sm-stock-small':'sm-stock-count')+'</g>';
+}
+export function diagram({focus='',level='',route=[],adjacent=[],flags=[],hazards=[],clearedGas=[],recap=null,lastStock}={}){
  let art='';
  for(let i=0;i<9;i++){
   const f=bands[i],y=51+i*99;
   art+='<rect class="sm-band '+(hazards.includes(f)?'danger':level===f?'selected':'')+'" x="1" y="'+(y-43)+'" width="1078" height="86" rx="13"/>'+
    word(34,y+10,f,'sm-floor'+(hazards.includes(f)?' danger':flags.includes(f)?' flag':''));
+ }
+ if(lastStock!==undefined){
+  art+='<g class="sm-stock"><rect x="86" y="27" width="218" height="48" rx="10"/>'+
+    word(195,62,lastStock?'上轮库存':'上轮库存 —','sm-stock-key')+'</g>';
  }
  art+=drawEdges(route,focus);
  for(const id of ids){
@@ -110,10 +129,12 @@ export function diagram({focus='',level='',route=[],adjacent=[],flags=[],hazards
   const klass=[title?'facility':'plain',spawn.includes(id)?'start':'',danger?'gas':cleared?'cleared':'',status].join(' ');
   const offset=tools[id]&&w>=185?22:0;
   const cx=w/2+offset,cy=h/2;
+  const numbered=lastStock&&(piles.has(id)||lastStock.counts[id]>0);
   art+='<g class="am-id sm-node '+klass+'" data-room="'+id+'" transform="translate('+x+' '+t+')">'+
     '<rect class="sm-face" x="0" y="0" width="'+w+'" height="'+h+'" rx="10"/>'+
-    (offset?'<path class="sm-icon" transform="translate('+(w/2-55)+' '+cy+')" d="'+tools[id]+'"/>':'')+
-    word(cx,cy+(title?-5:11),id,'sm-number')+(title?word(cx,cy+25,title,'sm-name'):'')+
+    (numbered?stockTile(id,title,w,h,lastStock):
+      (offset?'<path class="sm-icon" transform="translate('+(w/2-55)+' '+cy+')" d="'+tools[id]+'"/>':'')+
+      word(cx,cy+(title?-5:11),id,'sm-number')+(title?word(cx,cy+25,title,'sm-name'):''))+
     (flags.includes(f)?'<path fill="#c58aff" d="M0 0h24L0 24Z"/>':'')+
     (danger||cleared?'<path fill="'+(danger?'#ff5656':'#36dbab')+'" d="M'+w+' 0h-23l23 23Z"/>':'')+
     (route.length>1&&route.includes(id)?'<circle class="sm-stop" cx="5" cy="5" r="13"/>'+word(5,12,route.indexOf(id)||'起','sm-stop-number'):'')+'</g>';

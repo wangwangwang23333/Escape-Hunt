@@ -93,7 +93,7 @@ function futureCosts(room,s,goal) {
       B301:hp<=6?30:hp<=8?16:3,
       B202:Math.min(4,10-hp)*pair*12,
       B107:s.combat?.gun?0:s.job==='雇佣兵'?21:7,
-      B601:s.job==='饮品师'?18:0,
+      B601:s.job==='饮品师' && count(bag,'果汁')<=turn?18:0,
       B701:relics && (water || food || !s.combat?.gun)?9:0
     };
     if (turn===1 && goal) values[goal]=Math.max(values[goal]||0,44);

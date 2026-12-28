@@ -131,7 +131,9 @@ function updateReference(s,old){
     if(status)status.textContent=pileLabel(s)||'定位自己';
   }
   if(['map','floor'].includes(kind)&&(
-    old?.sheet?.location!==s.sheet?.location||JSON.stringify([s.flags,s.checks?.hazards,s.sheet?.clearedGas])!==JSON.stringify([old?.flags,old?.checks?.hazards,old?.sheet?.clearedGas])
+    old?.sheet?.location!==s.sheet?.location||old?.sheet?.job!==s.sheet?.job||old?.sheet?.shadow!==s.sheet?.shadow||
+    JSON.stringify(s.sheet?.loot?.lastStock)!==JSON.stringify(old?.sheet?.loot?.lastStock)||
+    JSON.stringify([s.flags,s.checks?.hazards,s.sheet?.clearedGas])!==JSON.stringify([old?.flags,old?.checks?.hazards,old?.sheet?.clearedGas])
   ))dialog('九层剖面图',view.mapPage(s,phone),'map');
 }
 function confirm(title,msg,act,label,id=''){
@@ -633,7 +635,7 @@ async function sheet(d){
     if(['air','take','discard'].includes(d.op)&&play.padLoot(state))return click({act:'bag'});
     if(['discard','pick'].includes(d.op)&&state.sheet.loot.canDraw)return click({act:'bag'});
     if(d.op==='move'){window.scrollTo(0,0);return;}
-    if(d.op==='juice'&&!d.cancel&&moreDrinks(state,state.sheet.plan.juice.length))return click({act:'juice'});
+    if(d.op==='juice'&&!d.cancel&&play.moreDrinks(state,state.sheet.plan.juice))return click({act:'juice'});
     if(d.op==='skill'){
       const x=state.sheet;
       const key=x.job==='黑客'?(d.mode==='block'?'block':'remote'):x.job==='化学家'?'chemical':skills[x.job]?.key;
@@ -645,9 +647,6 @@ async function sheet(d){
     window.scrollTo(0,0);
   }else if(['accept','reject'].includes(d.op))notify(state.sheet.plan.tradeReply?.text||'已更新交易');
   else if(!['build','vote','ration','items'].includes(d.op))notify('已确认');
-}
-function moreDrinks(s,count){
-  return s.sheet.job==='饮品师'&&count<s.sheet.bag.filter(c=>c==='果汁').length;
 }
 function swipeBy(direction){
   const panel=topPanel();
@@ -1028,7 +1027,7 @@ document.addEventListener('submit',e=>{
     if((f.dataset.sheet!==undefined||f.id==='move')&&f.querySelector('button.primary')?.disabled)return;
     if(f.id==='juice'&&state.phase==='items'){
       drafts.clear();items.changeDrink(state,play.sheetData(f,fd));modal.close();paint(state);
-      if(moreDrinks(state,items.selection(state).juice))return click({act:'stageDrinks'});
+      if(play.moreDrinks(state,items.selection(state).choices))return click({act:'stageDrinks'});
       return;
     }
     if(f.id==='ration')return perform('ration',{water:fd.has('water'),food:fd.has('food'),expectedVersion:state.version});

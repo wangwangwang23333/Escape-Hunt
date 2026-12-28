@@ -148,10 +148,6 @@ function roomsAndCombat(room, groups) {
 
 function combat(room, groups, {operating=false, opening=false}) {
   const publicEvents = [];
-  const infections = opening ? [] : publicEvents;
-  // Legacy sessions did not have a separate birth encounter. Their first
-  // movement remains the initial, mark-only encounter for compatibility.
-  const marksOnly = opening || (room.round === 1 && !room.game.opening);
   for (const [id, group] of groups) {
     if (group.length < 2) continue;
     if (!(id === 'B202' && operating)) {
@@ -181,37 +177,35 @@ function combat(room, groups, {operating=false, opening=false}) {
       }
       publicEvents.push(id + ' ' + kind);
     }
+    if (opening) continue;
     for (const carrier of group.filter(p => p.job === '病毒携带者')) {
       for (const p of group) {
         if (p === carrier) continue;
         p.infect++;
-        if (!opening) {
-          p.plan.recap.combat += ' · 感染' + (marksOnly ? '仅加标记' : takeDamage(p, group.length - 1, '感染'));
-        }
-        infections.push(p.seat + ' 号感染 ' + p.infect + ' 层');
+        const effect = room.round === 1 ? '仅加标记' : takeDamage(p, group.length - 1, '感染');
+        p.plan.recap.combat += ' · 感染' + effect;
+        publicEvents.push(p.seat + ' 号感染 ' + p.infect + ' 层');
       }
     }
   }
-  // Sort room names independently of seat order. Never interleave private
-  // starting groups with the public list of infection markers.
-  return opening ? [...publicEvents.sort(), ...infections.sort()] : publicEvents;
+  return opening ? publicEvents.sort() : publicEvents;
 }
 
 function drain(room, living, shadows, groups) {
   const sites = new Set();
-  let total = 0;
+  let drained = 0;
   for (const shadow of shadows) {
     const victims = (groups.get(shadow.location) || []).filter(p => p.job !== '暗影使者');
     if (!victims.length) continue;
     sites.add(shadow.location);
-    for (const target of victims) hp(target, -1, '暗影吸血');
+    // Revival counts contacts. The envoy only benefits from HP actually lost.
+    for (const target of victims) drained -= hp(target, -1, '暗影吸血');
     shadow.blood += victims.length;
     journey.note(room, shadow, 'drain', victims.length);
-    total += victims.length;
     log(shadow, '本轮吸取 ' + victims.length + '，累计 ' + shadow.blood);
   }
-  if (total) {
-    for (const p of living) if (p.job === '暗影使者') hp(p, total, '暗影恢复');
+  if (drained >= 2) {
+    for (const p of living) if (p.job === '暗影使者') hp(p, 1, '暗影恢复');
   }
   reportStep(room, sites.size ? '发生暗影吸血 · ' + [...sites].join('、') : '未发生暗影吸血');
 }
@@ -394,19 +388,23 @@ function botItems(room,p,hazardCount=room.hazards.length) {
   const valuable = held('金条') || (!final && (held('药片')>pills ||
     (p.job==='雇佣兵' && held('刀')) || p.bag.some(item=>
       ['手枪','霰弹枪','防毒面具','次元口袋','循环回收装置'].includes(item))));
-  let juice = Math.min(1,bottles);
-  if (mixer || !healed) juice = bottles;
+  // Keep the mixer's other bottles for later turns. Even at zero HP the
+  // same seat may only receive one of this mixer's drinks per round.
+  let juice;
+  if (mixer) juice = Math.min(1,bottles);
+  else if (!healed) juice = bottles;
   else if (valuable) juice = 0;
   else if (final) juice = bottles;
   else if (style==='cautious' && healed>3 && p.bag.length>bottles) juice = 0;
   else if (style==='aggressive') juice = Math.min(2,bottles);
+  else juice = Math.min(1,bottles);
   const danger = healed <= 5 || p.speed < 3 || hazardCount >= 3 ||
     (!held('水') && !held('粮食') && healed <= 7);
   const adrenaline = !final && !!held('肾上腺素') && !!(healed || juice) &&
     (danger || style==='aggressive' || room.round+1 === room.rounds || held('肾上腺素') > 1);
-  const choices = mixer ? Array.from({length:juice},()=>({
+  const choices = mixer && juice ? [{
     to:p.seat,faces:healed < MAX_HP ? [3,p.speed < 4 ? 4 : 5,6] : [3,4,5]
-  })) : [];
+  }] : [];
   return {pills,adrenaline,juice,choices};
 }
 
@@ -443,10 +441,13 @@ function chooseItems(room, me, {pills, adrenaline, juice, choices, expectedVersi
     (!adrenaline || p.bag.includes('肾上腺素')), '背包中没有足够的道具');
   check(choices.length === (p.job === '饮品师' ? juice : 0), '果汁使用数量与选择不一致', 400);
   const targets = new Set(ordered(room).filter(s => !s.shadow).map(s => s.seat));
+  const assigned = new Set();
   const selected = choices.map(choice => {
     const {to, faces} = choice || {};
     check(targets.has(to), '请选择存活玩家');
     check(validJuiceFaces(faces), '请选择普通投骰或三张不同的效果卡', 400);
+    check(!assigned.has(to), '每人每轮限安排 1 瓶果汁');
+    assigned.add(to);
     return {to, faces:faces === null ? null : [...faces]};
   });
   p.plan.items = {pills, adrenaline, juice, choices:selected};

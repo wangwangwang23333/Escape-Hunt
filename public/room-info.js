@@ -57,7 +57,12 @@ function airdrops(){
     '</div><span>负重 '+esc(a.weight)+'</span></div>').join('')+
     '<p>遗落物品可直接捡，能带多少捡多少，不占空投名额。</p></details>';
 }
-export function roomFacts(id,preview=false){
+export function priorSupply(id,stock){
+  const count=stock?.counts[id];
+  if(!Number.isInteger(count))return '';
+  return id==='202'?'上轮空投 '+stock.air+' 份 · 遗落 '+count+' 张':'上轮剩余 '+count+' 张';
+}
+export function roomFacts(id,preview=false,stock){
   if(!ids.includes(id))return '';
   const info=rooms.get(id);
   if(!info&&name(id))return '';
@@ -70,6 +75,9 @@ export function roomFacts(id,preview=false){
     info?info.effect:'不可抽卡，可从传送室抵达。';
   const show=info?.items.length?'<div class="rf-label">初始物资</div><div class="rf-stock">'+info.items.map(chip).join('')+'</div>':
     id==='202'?airdrops():'';
-  return '<section class="room-facts" data-room-facts="'+id+'"><div class="rf-summary">'+title+
+  const prior=priorSupply(id,stock);
+  return '<section class="room-facts" data-room-facts="'+id+'">'+
+    (prior?'<div class="rf-prior">'+esc(prior)+'</div>':'')+
+    '<div class="rf-summary">'+title+
     '<b>'+badge+'</b></div><p>'+esc(description)+'</p>'+show+'</section>';
 }

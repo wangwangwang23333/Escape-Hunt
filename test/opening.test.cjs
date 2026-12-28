@@ -90,7 +90,7 @@ function assertPublic(s) {
     /"(private|job|sheet|sheets|location|log|power|speed|load|bag|plan|stock|recoveryCode)"|意见领袖|富豪|病毒携带者|驯兽师/);
 }
 
-test('准备和第一轮讨论分别计时，出生点保密，病毒仅在出生时不附伤，开局结果跨轮保留',async t=>{
+test('准备和第一轮讨论分别计时，出生点保密，出生无感染、首轮只标记，开局结果跨轮保留',async t=>{
   const {read,act,host,sheet,build,advance,start,roles,restart}=await setup(t,5,true);
   const before=Date.now();
   const ready=await start(['病毒携带者','意见领袖','富豪','雇佣兵','催眠师']);
@@ -126,13 +126,14 @@ test('准备和第一轮讨论分别计时，出生点保密，病毒仅在出�
   assert.ok(opened.deadline<=Date.now()+durations.talk*1000);
   await host('advance',{...position(pending),expectedVersion:pending.version},409);
   const expected={
-    events:['103 战斗','B303 乱斗',...[leader,rich].sort().map(n=>n+' 号感染 1 层')],
+    events:['103 战斗','B303 乱斗'],
     scores:natural(5).map(seat=>{
       const loss=[virus,rich,merc].includes(seat)?2:0;
       return {seat,hp:10-loss,loss};
     })
   };
   assert.deepEqual(opened.checks.opening,expected);
+  assert.deepEqual(opened.checks.infected,[]);
   assert.deepEqual(opened.players.map(p=>p.score),expected.scores.map(p=>p.hp));
   assert.deepEqual((await read(rich)).sheet.bag,cards);
   for (const who of [null,'host']) {
@@ -185,9 +186,9 @@ test('准备和第一轮讨论分别计时，出生点保密，病毒仅在出�
   assert.equal(review.checks.report.length,8);
   assert.deepEqual(review.checks.hazards,['B7']);
   assert.deepEqual(review.checks.opening,expected);
-  assert.deepEqual(review.checks.infected, [leader,rich].sort().map(seat=>[seat,2]));
-  assert.equal((await read(leader)).sheet.hp,8);
-  assert.equal((await read(rich)).sheet.hp,4);
+  assert.deepEqual(review.checks.infected, [leader,rich].sort().map(seat=>[seat,1]));
+  assert.equal((await read(leader)).sheet.hp,10);
+  assert.equal((await read(rich)).sheet.hp,6);
   assert.equal((await read(virus)).sheet.hp,6);
   const own=(await read(virus)).sheet.plan.recap.combat;
   assert.match(own,/乱斗 · 武力 3 · 无枪 · 战力差 2，扣 2 血/);

@@ -135,7 +135,7 @@ const skill={
       submit:!s.to?'请选择目标玩家':pick&&count<3?'还需选 '+(3-count)+' 张效果卡':'给'+people[s.to]+'预选 1 瓶',
       result:'已预选，第 7 步仍需确认',
       html:body(done?row(avatar(s.to),target,'果汁目标','1 瓶')+row(thumbnail('果汁'),pick?'随机获得一项效果':'结算方式',summary,'第 7 步')+
-        hint('下一瓶也可以给同一个人。'):
+        hint('同轮下一瓶要换一个人，也可留到下轮。'):
         caption('第 1 瓶 · 选择目标',s.to?target:'可选自己')+
         `<div class="th-targets">${targets}</div><div class="th-pair">${methods}</div>`+
         (pick?caption('随机抽取其中一张','已选 '+count+' / 3')+`<div class="th-faces">${choices}</div>`:

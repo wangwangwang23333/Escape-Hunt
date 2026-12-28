@@ -2,6 +2,7 @@ import {padLoot,skillOptions} from './play.js';
 import {pileLabel} from './cards.js';
 import {btn,esc,done} from './shared.js';
 import {name} from './routes.mjs';
+import {forecastsLeft} from './role-limits.js';
 
 // Only the player's own screen can offer a skill. Reuse the form's exact
 // eligibility so hidden rooms, other inventories and hidden roles stay hidden.
@@ -33,7 +34,7 @@ export function opportunity(s,step,selection){
     case '慈善家':return prompt('去赠送','可等全员行动后、结算前再送。');
     case '化学家':return prompt('调节毒气','本轮还没调节毒气。');
     case '催眠师':return prompt('去催眠','仍有玩家可以催眠。');
-    case '预言家':return prompt('死亡预告','本轮还没提交死亡预告。');
+    case '预言家':return prompt('死亡预告','剩 '+forecastsLeft(x)+' 人次，'+(s.round===s.rounds?'已是末轮。':'可留到下轮。'));
     case '驯兽师':return prompt('派猎犬','本轮还没派出猎犬。');
     case '黑客':
       if(p.block||p.remote)return;

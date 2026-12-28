@@ -57,7 +57,7 @@ test('手机公示可查看 14 个职业的技能与原文，只展示每局上�
     const card=play.publicSkill(s,job),info=skills[job];
     assert.ok(card.includes(info.when)&&card.includes(info.effect),job);
     assert.ok(card.includes('<p>'+description+'</p>'),job);
-    if(info.limit)assert.ok(card.includes('每局 '+info.limit+' 次'),job);
+    if(info.limit)assert.ok(card.includes('每局 '+info.limit+(job==='预言家'?' 人次':' 次')),job);
     assert.doesNotMatch(card,/秘密目标|剩 .*次|次数用完|暗影 · 暂停|<form|<button|data-act=/);
     assert.ok(publicInfo(s).includes('aria-label="查看'+job+'技能"'),job);
   }
@@ -166,7 +166,7 @@ test('十四职业 × 十五种道具，背包与翻牌说明一致，职业免�
     assert.equal(desc.includes('免负重'),exempt,label);
     assert.equal(x.weight,exempt?0:1,label);
     assert.equal(desc.includes('按枪处理'),mercenary&&item==='刀',label);
-    assert.equal(desc.includes('指定的 3 种效果'),drink,label);
+    assert.equal(desc.includes('每人每轮限 1 瓶，可投骰或选 3 种效果'),drink,label);
     if(item==='果汁'&&!drink)assert.match(desc,/为自己投骰.*1 点丢弃所有道具/,label);
     if(item==='次元口袋')assert.match(desc,/失去后.*负重/,label);
     const expected=({金条:'gold',循环回收装置:'recycle',火箭筒:'rocket',药片:'use',肾上腺素:'use',果汁:drink?'juice':'use'})[item];
@@ -215,14 +215,14 @@ test('开局展示每种职业简介，技能页保留原表完整说明，行�
 });
 
 test('技能次数、顺位调整时点与受限目标会影响按钮和提示',()=>{
-  for(const [job,key,max] of [['驯兽师','dog',4],['私家侦探','track',3],['催眠师','hypnosis',4],['预言家','predict',6]]){
+  for(const [job,key,max] of [['驯兽师','dog',2],['私家侦探','track',3],['催眠师','hypnosis',4],['预言家','predict',3]]){
     const s=player(job,[],false);
     s.sheet.used[key]=1;
-    assert.ok(pane(s).includes('剩 '+(max-1)+' 次'),job);
+    assert.ok(pane(s).includes('剩 '+(max-1)+(key==='predict'?' 人次':' 次')),job);
     s.sheet.plan[key]=true;
     assert.doesNotMatch(pane(s),/<form/,job);
     s.sheet.plan[key]=false;s.sheet.used[key]=max;
-    assert.match(pane(s),/次数用完/,job);
+    assert.match(pane(s),key==='predict'?/名额用完/:/次数用完/,job);
     assert.doesNotMatch(pane(s),/<form/,job);
   }
   for(const job of ['意见领袖','预言家']){
@@ -331,18 +331,48 @@ test('满座时预言家可以多选，排除本人和暗影，不获得排顺�
   const choices=()=>[...pane(s).matchAll(/<input\b[^>]*name="targets"[^>]*value="(\d+)"/g)].map(m=>+m[1]);
   assert.deepEqual(choices(),all.slice(1));
   const fd=new FormData();
-  for(const n of choices())fd.append('targets',String(n));
-  assert.deepEqual(play.sheetData({id:'skill'},fd).targets,all.slice(1));
+  for(const n of [2,3,count])fd.append('targets',String(n));
+  assert.deepEqual(play.sheetData({id:'skill'},fd).targets,[2,3,count]);
   s.sheet.eligible=all.slice(0,-1);s.checks.shadows=[count];
   assert.deepEqual(choices(),all.slice(1,-1));
   s.sheet.eligible=[1];
   assert.doesNotMatch(pane(s),/<form/);
   s.phase='talk';s.round=1;s.current=null;s.checks.openingPending=true;
   const desc=play.row('预言家')[2];
-  assert.match(desc,/任意数量的其他存活玩家/);
-  assert.match(desc,/多人合计 1 次.*6 次/);
+  assert.match(desc,/3 人次/);
+  assert.doesNotMatch(desc,/任意数量|多人合计 1 次|6 次/);
   assert.doesNotMatch(desc+play.dashboard(s),/你决定顺位|可调整顺位|额外毒气票|额外 .*张票/);
   assert.match(play.row('意见领袖')[2],/决定顺位.*额外.*张票/);
+});
+
+test('预告目标显示公开血量，选满禁用其余席位，取消后可改选，回执显示剩余名额',()=>{
+  const {touchFields}=require('../public/handset.js');
+  const {skillReceipt}=require('../public/skill-card.js');
+  const s=player('预言家');
+  s.sheet.used.predict=2;
+  s.players[1].score=3;
+  s.checks.adrenaline={active:[3]};
+  assert.match(pane(s),/剩 1 人次.*最多选 1 人.*3 血.*10 血 · 保底/);
+  const {endChoices}=require('../public/player-turn.js');
+  assert.match(endChoices(s),/剩 1 人次，可留到下轮/);
+  assert.match(endChoices({...s,round:s.rounds}),/剩 1 人次，已是末轮/);
+  const boxes=[{value:'2',checked:false},{value:'3',checked:false}];
+  const button={textContent:'提交死亡预告'};
+  let refresh;
+  const form={id:'skill',elements:{namedItem:()=>null},
+    querySelector:()=>button,querySelectorAll:key=>key==='[name=targets]'?boxes:[],
+    addEventListener:(name,fn)=>{if(name==='change')refresh=fn}};
+  touchFields({querySelectorAll:key=>key==='form[data-sheet]'?[form]:[],querySelector:()=>null},null,s);
+  assert.ok(button.disabled);
+  boxes[0].checked=true;refresh();
+  assert.equal(button.disabled,false);
+  assert.match(button.textContent,/02 号/);
+  assert.deepEqual(boxes.map(b=>b.disabled),[false,true]);
+  boxes[0].checked=false;refresh();
+  assert.deepEqual(boxes.map(b=>b.disabled),[false,false]);
+  assert.ok(button.disabled);
+  s.sheet.plan.skillResults={predict:'已预告 02、03 号'};
+  assert.equal(skillReceipt(s.sheet,'predict'),'已预告 02、03 号 · 剩 1 人次');
 });
 
 test('手机入座、行动页和说明书不含外链，速查涵盖流程、果汁与回座',()=>{
@@ -350,7 +380,7 @@ test('手机入座、行动页和说明书不含外链，速查涵盖流程、�
   for(const html of [entry(s.code,''),header(null,false,true),header(s,false,true),phoneView(s),publicInfo(s),
     guide(0,true),guide(1,true),guide(2,true),play.rulebook()])localOnly(html);
   assert.match(guide(0,true),/抽取顺位.*水粮.*道具.*果汁.*生死/);
-  assert.match(guide(1,true),/果汁.*多瓶.*饮品师.*同一位存活玩家.*三张不同/);
+  assert.match(guide(1,true),/果汁.*普通玩家可自饮多瓶.*饮品师.*每人最多 1 瓶.*可选自己.*三张不同/);
   assert.match(guide(2,true),/回座码.*撤销.*重做/);
 });
 
@@ -449,7 +479,7 @@ test('开局技能直接说明使用时机，控制室和火箭筒只提供当�
   const s=player('驯兽师');
   const x=s.sheet;
   const opening=play.dashboard({...s,phase:'talk',round:1});
-  assert.match(opening,/skill-intro.*自己行动时 · 每局 4 次.*派猎犬/);
+  assert.match(opening,/skill-intro.*自己行动时 · 每局 2 次.*派猎犬/);
   assert.doesNotMatch(pane(s,'rocket'),/取消袭击/);
   x.plan.rocket='B103';
   assert.match(pane(s,'rocket'),/取消袭击.*value="B103" selected/);

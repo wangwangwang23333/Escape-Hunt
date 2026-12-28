@@ -77,7 +77,7 @@ test('旧局没有技能回执时按首次有效操作补记，拒绝、重复�
   assert.deepEqual(view(1).plan.skillResults,{});
 });
 
-test('驯兽师加点只奖励一次，猎犬按普通路径限五步，空投计一格，失败占用轮次，四次封顶',()=>{
+test('驯兽师加点只奖励一次，猎犬按普通路径限五步，空投只取一张，失败也消耗次数，两次封顶',()=>{
   const {room,person,view,build,turn,skill,next}=table('驯兽师','入殓师');
   const s=person(1);
   build(1,'103',4,6,0);
@@ -89,28 +89,38 @@ test('驯兽师加点只奖励一次，猎犬按普通路径限五步，空投�
   assert.equal(s.used.dog,undefined);
   assert.deepEqual(s.plan.skillResults,{});
   skill(1,{room:'202'});
-  assert.equal(view(1).plan.skillResults.dog,'猎犬带回 2 把刀');
-  assert.deepEqual([s.bag,view(1).weight,room.game.drops.length],[['刀','刀'],1,0]);
+  assert.equal(view(1).plan.skillResults.dog,'猎犬带回刀');
+  assert.deepEqual([s.bag,view(1).weight,room.game.drops],[['刀'],1,[{round:1,items:['刀']}]]);
   assert.equal(s.plan.moved,false);
   assert.throws(()=>skill(1,{room:'B107'}),/次数上限/);
   next();turn(1);
   const count=room.game.stock.B107.length;
   skill(1,{room:'B107'});
   assert.equal(room.game.stock.B107.length,count);
-  assert.deepEqual(s.bag,['刀','刀']);
+  assert.deepEqual(s.bag,['刀']);
   assert.match(s.log.join(' '),/没有带回/);
   assert.equal(view(1).plan.skillResults.dog,'猎犬没有带回物资 · 出发时负重已满');
+  assert.equal(s.used.dog,2);
   next();turn(1);
+  assert.throws(()=>skill(1,{room:'B107'}),/次数上限/);
+});
+
+test('猎犬不会触发基因库，恰好五步可取物',()=>{
+  const {room,person,build,turn,skill,next}=table('驯兽师','入殓师');
+  const s=person(1);
+  build(1,'103',4,5,1);
+  turn(1);
   skill(1,{room:'201'});
   assert.equal(s.scan,null);
-  assert.deepEqual(attributes(s),[5,6,1]);
+  assert.deepEqual(attributes(s),[5,5,2]);
   next();turn(1);
   s.location='B402';
   assert.equal(distance(s.location,'B301'),5);
+  const before=room.game.stock.B301.slice().sort();
   skill(1,{room:'B301'});
-  assert.equal(s.used.dog,4);
-  next();turn(1);
-  assert.throws(()=>skill(1,{room:'B503'}),/次数上限/);
+  assert.equal(s.used.dog,2);
+  assert.equal(s.bag.length,1);
+  assert.deepEqual([...room.game.stock.B301,...s.bag].sort(),before);
 });
 
 test('私家侦探以跟踪替代移动，可抽卡、触发基因库和操作室，不能重复跟踪或超过三次',()=>{
@@ -318,7 +328,7 @@ test('化学家减伤只影响指定已中毒房间且不低于零，增伤仅�
   assert.doesNotMatch(JSON.stringify(sheets.summary(room)),/B302|化学家|plus/);
 });
 
-test('预言家不能调整顺位，秘密批量预告只扣一次，按实际命中逐名奖励，下一轮公开分配点数',()=>{
+test('预言家不能调整顺位，秘密批量预告按不同人数扣名额，按实际命中逐名奖励，下一轮公开分配点数',()=>{
   const {room,person,act,turn,skill,resolve,next}=table('预言家','驯兽师','雇佣兵','暗影使者');
   const oracle=person(1);
   oracle.hp=7;
@@ -332,8 +342,8 @@ test('预言家不能调整顺位，秘密批量预告只扣一次，按实际�
   assert.equal(oracle.used.predict,undefined);
   skill(1,{targets:[2,2,3]});
   assert.equal(oracle.plan.skillResults.predict,'已预告 02、03 号');
-  assert.throws(()=>skill(1,{targets:[4]}),/次数上限/);
-  assert.equal(oracle.used.predict,1);
+  assert.throws(()=>skill(1,{targets:[4]}),/本轮已预告/);
+  assert.equal(oracle.used.predict,2);
   assert.deepEqual(oracle.plan.forecast,[2,3]);
   assert.doesNotMatch(JSON.stringify(sheets.summary(room)),/forecast|预告|预言家/);
   act(1,'vote',{level:'B1'});
@@ -351,12 +361,12 @@ test('预言家不能调整顺位，秘密批量预告只扣一次，按实际�
   assert.throws(()=>act(1,'bonus',{power:1,speed:1,load:2}),/没有待分配/);
   turn(1);
   for(const targets of [[2],[4,3]])assert.throws(()=>skill(1,{targets}),{status:409});
-  assert.equal(oracle.used.predict,1);
+  assert.equal(oracle.used.predict,2);
   assert.deepEqual(oracle.plan.forecast,[]);
-  for(let round=2;round<=6;round++){turn(1);skill(1,{targets:[4]});next();}
-  assert.equal(oracle.used.predict,6);
-  turn(1);
-  assert.throws(()=>skill(1,{targets:[4]}),/次数上限/);
+  skill(1,{targets:[4]});
+  assert.equal(oracle.used.predict,3);
+  next();turn(1);
+  assert.throws(()=>skill(1,{targets:[4]}),/预告名额已用完/);
 });
 
 test('预言家只有一票，少数服从多数；正常使用控制室后本轮为十票，下轮还原',()=>{
@@ -485,14 +495,24 @@ test('黑客远程重分导致赠礼基因无效时，保留道具，清除旧�
  assert.deepEqual(person(2).bag,['垃圾']);
 });
 
-test('十人时预言家可一次预告其余九位，座号 10 可作为目标，意见领袖共 19 票',()=>{
-  const {turn,skill,view}=table('预言家','意见领袖','化学家','暗影使者','黑客','雇佣兵','入殓师','富豪','驯兽师','慈善家');
+test('十人预告拒绝超额且不扣名额，猜错也计入，仍可预告 10 号和重复预告上轮目标',()=>{
+  const {turn,skill,view,next,resolve,act}=table('预言家','意见领袖','化学家','暗影使者','黑客','雇佣兵','入殓师','富豪','驯兽师','慈善家');
   assert.equal(view(2).plan.weight,19);
   turn(1);
-  const targets=[2,3,4,5,6,7,8,9,10];
+  const targets=[9,10];
   assert.throws(()=>skill(1,{targets:[...targets,11]}),/请选择其他存活玩家/);
+  assert.throws(()=>skill(1,{targets:[2,3,4,5,6,7,8,9,10]}),/剩余预告名额 3 人/);
+  assert.equal(view(1).used.predict,undefined);
   skill(1,{targets});
   assert.deepEqual(view(1).plan.forecast,targets);
-  assert.equal(view(1).used.predict,1);
+  assert.equal(view(1).used.predict,2);
   assert.match(view(1).plan.skillResults.predict,/09、10 号/);
+  act(1,'vote',{level:'B7'});resolve();
+  assert.equal(view(1).points,0);
+  next();turn(1);
+  assert.throws(()=>skill(1,{targets}),/剩余预告名额 1 人/);
+  assert.deepEqual(view(1).plan.forecast,[]);
+  assert.equal(view(1).used.predict,2);
+  skill(1,{targets:[10]});
+  assert.equal(view(1).used.predict,3);
 });

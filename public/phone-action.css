@@ -59,6 +59,7 @@
 .mobile #modal .pa-forecasts b{font-size:14px}
 .mobile #modal .pa-forecasts bdi{font-size:13px;color:#c8d8ec}
 .mobile #modal .pa-forecasts input{order:1;width:21px;height:21px}
+.mobile #modal .pa-forecasts label:has(:disabled){opacity:.45;cursor:default}
 .mobile #modal .pa-forecasts label:has(:checked){
   border-color:#7ef0dd;background:#14484b;box-shadow:inset 0 0 0 1px #7ef0dd
 }

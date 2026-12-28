@@ -45,7 +45,7 @@ function searchPage(q) {
   if(!ids.length)return '<p class="dir-empty" role="status">未找到房间，试试 B105 或回收站。</p>';
   return '<div class="dir-label" role="status"><b>找到 '+ids.length+' 间</b></div>'+cards(ids);
 }
-export function roomPage(id, back='返回') {
+export function roomPage(id, back='返回',stock) {
   const refs = passages(id);
   if (!refs) return '';
   const level = floor(id);
@@ -56,7 +56,7 @@ export function roomPage(id, back='返回') {
   return '<div class="dir-nav"><button type="button" data-dir-back>'+icon('back')+esc(back)+'</button>'+
     btn('floor','查看 '+level+' 全层','text','','data-id="'+level+'"')+'</div>'+
     '<div class="dir-current" role="heading" aria-level="3" tabindex="-1"><b>'+id+'</b><strong>'+roomName(id)+'</strong><span>'+level+'</span></div>'+
-    roomFacts(id)+details+(extra ? '<section class="dir-links dir-special"><h3>有条件通路</h3><p>'+extra[0]+'</p>'+
+    roomFacts(id,false,stock)+details+(extra ? '<section class="dir-links dir-special"><h3>有条件通路</h3><p>'+extra[0]+'</p>'+
     (extra[1].length ? cards(extra[1]) : '')+'</section>' : '');
 }
 
@@ -84,7 +84,8 @@ function refresh(root) {
   results.hidden = !home.hidden;
   const origin = root.dataset.directory;
   const back = previous || (q ? '搜索结果' : origin ? origin+' 房间' : '楼层图');
-  results.innerHTML = id ? roomPage(id,'返回 '+back) : q ? searchPage(q) : '';
+  const stock=id?JSON.parse(root.querySelector('[data-atlas]')?.dataset?.amOptions||'{}').lastStock:null;
+  results.innerHTML = id ? roomPage(id,'返回 '+back,stock) : q ? searchPage(q) : '';
 }
 if (typeof document !== 'undefined') {
   document.addEventListener('keydown',event=>{

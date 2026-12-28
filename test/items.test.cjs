@@ -217,8 +217,10 @@ test('果汁改选校验目标和点数，强制推进保留未答预设与已�
   await act(owner,'items',{...drink,choices:[]},400);
   await act(owner,'items',{...drink,choices:[{to:10,faces:[1,2,3]}]},409);
   await act(owner,'items',{...drink,choices:[{to:answer,faces:[3,3,5]}]},400);
-  const two=await act(owner,'items',{...drink,juice:2,choices:[choice,choice]});
-  assert.deepEqual(two.sheet.plan.items.choices,[choice,choice]);
+  await act(owner,'items',{...drink,juice:2,choices:[choice,choice]},409);
+  const split=[choice,{...choice,to:owner}];
+  const two=await act(owner,'items',{...drink,juice:2,choices:split});
+  assert.deepEqual(two.sheet.plan.items.choices,split);
   await act(owner,'items',drink);
   await act(answer,'items',none);
   await advance({},409);
@@ -281,44 +283,53 @@ test('手动和演示模式不接入道具确认',async t=>{
   assert.equal((await plain.advance({itemStage:true})).phase,'turn');
 });
 
-test('饮品师可以同轮自饮两瓶，逐瓶生效，重启和撤销后不重复掷骰',async t=>{
-  const {act,host,advance,sheet,turn,read,restart}=await setup(t,['饮品师'],{disk:true});
-  await sheet(1,'build',{location:'103',power:3,speed:3,load:4});
-  const choices=[{to:1,faces:[3,4,5]},{to:1,faces:[4,5,6]}];
-  const ready=await turn({1:['104']},async seat=>{
-    for(const choice of choices)await sheet(seat,'juice',choice);
-    assert.deepEqual((await read(1)).sheet.plan.juice,choices);
+test('饮品师同轮自己和他人各一瓶，重启和撤销后不重复掷骰',async t=>{
+  const {act,host,advance,sheet,turn,read,restart,roles}=await setup(t,['饮品师','雇佣兵'],{disk:true});
+  const me=roles.饮品师,other=roles.雇佣兵;
+  await sheet(me,'build',{location:'103',power:3,speed:3,load:4});
+  await sheet(other,'build',{location:'B103',power:3,speed:3,load:4});
+  const choices=[{to:me,faces:[3,4,5]},{to:other,faces:[4,5,6]}];
+  const ready=await turn({[me]:['104'],[other]:['B102']},async seat=>{
+    if(seat!==me)return;
+    await sheet(me,'juice',choices[0]);
+    await sheet(me,'juice',{to:me,faces:null},409);
+    await sheet(me,'juice',choices[1]);
+    assert.deepEqual((await read(me)).sheet.plan.juice,choices);
   });
   assert.equal(ready.phase,'items');
-  await act(1,'items',{...none,juice:2,choices});
+  await act(me,'items',{...none,juice:2,choices:[choices[0],choices[0]]},409);
+  await act(me,'items',{...none,juice:2,choices});
+  await act(other,'items',none);
   noChoices(await read('host'));
   const first=await advance();
   const dice=t.mock.method(crypto,'randomInt',n=>{assert.equal(n,3);return 0});
-  assert.equal(first.checks.dice.target,1);
-  await act(1,'roll',{id:first.checks.dice.id});
+  assert.equal(first.checks.dice.target,me);
+  await act(me,'roll',{id:first.checks.dice.id});
   const second=await advance();
-  assert.equal(second.checks.dice.target,1);
+  assert.equal(second.checks.dice.target,other);
   assert.equal(second.checks.dice.index,2);
   assert.notEqual(first.checks.dice.id,second.checks.dice.id);
   restart();
-  await act(1,'roll',{id:first.checks.dice.id},409);
-  const half=(await read(1)).sheet;
+  await act(me,'roll',{id:first.checks.dice.id},409);
+  const half=(await read(me)).sheet;
   assert.deepEqual([half.power,half.speed,half.bag.length],[4,3,1]);
-  await act(1,'roll',{id:second.checks.dice.id});
+  await act(me,'roll',{id:second.checks.dice.id});
   assert.equal((await advance()).phase,'review');
-  const full=(await read(1)).sheet;
-  assert.deepEqual([full.power,full.speed,full.bag.length],[4,4,0]);
+  const full=(await read(me)).sheet;
+  assert.deepEqual([full.power,full.speed,full.bag.length],[4,3,0]);
+  assert.equal((await read(other)).sheet.speed,4);
   await host('undo');await host('redo');
-  assert.deepEqual((await read(1)).sheet,full);
+  assert.deepEqual((await read(me)).sheet,full);
+  assert.equal((await read(other)).sheet.speed,4);
   assert.equal(dice.mock.callCount(),2);
   noChoices(await read('host'));
 });
 
-test('自饮第一瓶掷出 1 会丢掉第二瓶，不再出现下一次投骰',async t=>{
-  const {act,advance,sheet,turn,read}=await setup(t,['饮品师']);
+test('普通玩家仍能自饮两瓶，第一瓶掷出 1 会丢掉第二瓶，不再出现下一次投骰',async t=>{
+  const {act,advance,sheet,turn,read}=await setup(t,['雇佣兵'],{cards:{雇佣兵:['果汁','果汁']}});
   await sheet(1,'build',{location:'103',power:3,speed:3,load:4});
   await turn({1:['104']});
-  await act(1,'items',{...none,juice:2,choices:[{to:1,faces:null},{to:1,faces:[3,4,5]}]});
+  await act(1,'items',{...none,juice:2});
   const first=await advance();
   const die=t.mock.method(crypto,'randomInt',()=>1);
   await act(1,'roll',{id:first.checks.dice.id});

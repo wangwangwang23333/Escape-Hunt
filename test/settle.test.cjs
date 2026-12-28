@@ -251,14 +251,14 @@ test('按实际损失回放战斗和毒气，死亡后保留结算时房号，�
   assert.deepEqual(room.sheets,result);
 });
 
-test('暗影分别累计吸血，暗影使者免疫并按有效吸血次数恢复，复活前不参加战斗或投票', () => {
+test('暗影分别累计吸血，暗影使者免疫且全场实际失血至少 2 点时回 1 血，复活前不参加战斗或投票', () => {
   const [room,,envoy,a,b]=make([
     {location:'103'},{location:'103',job:'暗影使者',hp:5},
     {location:'103',shadow:true,hp:0,blood:1,plan:{vote:'B2',weight:99}},
     {location:'103',shadow:true,hp:0}
   ]);
   resolve(room);
-  assert.deepEqual(scores(room),[8,7,2,0]);
+  assert.deepEqual(scores(room),[8,6,2,0]);
   assert.deepEqual([a.blood,b.blood],[0,1]);
   assert.equal(envoy.infect,0);
   assert.deepEqual(room.hazards,[]);

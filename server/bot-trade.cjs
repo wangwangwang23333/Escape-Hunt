@@ -1,6 +1,7 @@
 'use strict';
 
 const sheets = require('./sheets.cjs');
+const {DOG_LIMIT} = require('../public/role-limits.js');
 const stock = require('./stock.cjs');
 const {styleFor} = require('./bot-style.cjs');
 const {safeDining} = require('./bot-meal.cjs');
@@ -35,7 +36,8 @@ function useful(room, s, item) {
   if (item === '垃圾' || (copies && equipment.includes(item))) return false;
   if (item === '肾上腺素' && copies >= future) return false;
   if (item === '火箭筒' && (copies > future || s.eligible.length < 2)) return false;
-  if (item === '果汁' && !wantsJuice(room,s)) return false;
+  if (item === '果汁' && (!wantsJuice(room,s) ||
+      (s.job === '饮品师' && copies >= future+1))) return false;
   const ration = supplies.includes(item);
   if (ration && copies >= future + Number(needsFood(room, s))) return false;
 
@@ -46,7 +48,7 @@ function useful(room, s, item) {
   const slots = s.load - s.weight;
   if (!future && item === '循环回收装置' && slots <= 1) return false;
   const reserve = Math.max(future || needsFood(room,s) ? missing(s) : 0,
-    Number(s.job === '驯兽师' && (s.used.dog || 0) < 4));
+    Number(s.job === '驯兽师' && (s.used.dog || 0) < DOG_LIMIT));
   if (slots <= reserve && reserve > 0) {
     if (copies && (ration || ['肾上腺素','火箭筒'].includes(item))) return false;
     if (item === '绳索' || (item === '刀' && s.combat?.gun && styleFor(room,s.seat) !== 'aggressive')) return false;

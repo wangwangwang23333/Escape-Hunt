@@ -2,7 +2,8 @@ import {skills,skillCard,jobButton,jobTarget} from './skill-card.js';
 import {roomLine} from './recap-map.js';
 import {personalRecords} from './personal-records.js';
 import {hpGrid} from './settlement.js';
-import {$,btn,esc,icon,num,floors,who,tag,done,publicJobTag,seatJob,rankRule} from './shared.js';
+import {$,btn,esc,icon,num,floors,who,tag,done,publicJobTag,rankRule} from './shared.js';
+import {forecastsLeft} from './role-limits.js';
 import {ids,spawn,name,distance} from './routes.mjs';
 import {moveForm,startMap} from './atlas.js';
 import {deck,pileLabel,inventoryHeader,inventoryRow,thumbnail,fitsGround,juiceEffects,juiceMethod,lastRound} from './cards.js';
@@ -55,9 +56,11 @@ const makeup=s=>s.phase==='talk'&&!s.initiative?.pending&&!s.checks.openingPendi
 function targets(s,except=true,excluded=[]){return (s.sheet.eligible||[]).filter(n=>(!except||n!==s.sheet.seat)&&!excluded.includes(n))}
 const chooseTarget=(s,values,label='目标玩家')=>select('to',label,values,n=>num(n)+' 号 · '+(s.sheet.seat===n?'我':s.players.find(p=>p.seat===n).name));
 function forecasts(s,seats){
- return '<div class="checks pa-forecasts" role="group" aria-label="预告目标，可多选">'+seats.map(n=>{
+ const max=forecastsLeft(s.sheet);
+ return '<div class="checks pa-forecasts" role="group" aria-label="预告目标，最多选 '+max+' 人">'+seats.map(n=>{
   const player=s.players.find(p=>p.seat===n);
-  const label=seatJob(s,player)?'<b>'+num(n)+' '+esc(player.name)+'</b>':'<b>'+num(n)+' 号</b><bdi>'+esc(player.name)+'</bdi>';
+  const hp=esc(player.score)+' 血'+(s.checks.adrenaline?.active?.includes(n)?' · 保底':'');
+  const label='<b>'+num(n)+' '+esc(player.name)+'</b><bdi>'+hp+'</bdi>';
   return jobTarget(s,player,'<label><input name="targets" type="checkbox" value="'+n+'">'+avatar(n,false,player?.avatar)+
     '<span>'+label+'</span></label>');
  }).join('')+'</div>';
@@ -247,6 +250,10 @@ function giftStat(x,g,extra){
 }
 // A reserved copy is still carried, but cannot be discarded or spent.
 const available=(x,item)=>x.loot?.free?.[item]??count(x.bag,item);
+const drinkTargets=(s,choices)=>targets(s,false,choices.map(c=>c.to));
+export function moreDrinks(s,choices){
+ return s.sheet.job==='饮品师'&&choices.length<available(s.sheet,'果汁')&&drinkTargets(s,choices).length>0;
+}
 function chooseUse(s,item){
  const x=s.sheet,free=available(x,item),n=count(x.plan.use,item);
  const limit=['水','粮食','肾上腺素'].includes(item)?Math.min(1,free):free;
@@ -375,7 +382,7 @@ function introduction(s){
  const x=s.sheet;
  const effect=row(x.job)[2]||'';
  const info=skills[x.job],excerpt=info?.effect||effect;
- const timing=info?(info.when+(info.limit?' · 每局 '+info.limit+' 次':'')):'技能详情';
+ const timing=info?(info.when+(info.limit?' · 每局 '+info.limit+' '+(info.unit||'次'):'')):'技能详情';
  return '<button type="button" class="skill-intro" data-act="skill"><span><b>'+icon('skill')+esc(x.job)+'</b>'+
   '<small>'+esc(timing)+icon('next')+'</small></span><span>'+esc(excerpt)+'</span></button>';
 }
@@ -499,7 +506,7 @@ export function panes(act,s,id){
  case 'donate':return ['慈善家赠礼',giftStat(x,x.gift,false)];
  case 'makeupStat':return ['慈善家补送',giftStat(x,makeup(s)?.stage==='receive'?x.makeup:null,true)];
  case 'juice':{
-  const a=x.plan.juice,total=available(x,'果汁'),choices=targets(s,false);
+  const a=x.plan.juice,total=available(x,'果汁'),choices=drinkTargets(s,a);
   const next=a.length+1,more=next<=total&&choices.length>0;
   const recipient=n=>num(n)+' 号'+(n===x.seat?'（我）':'');
   const rows=a.map((v,i)=>'<li><b>第 '+(i+1)+' 瓶 · '+recipient(v.to)+'</b><span>'+
@@ -513,9 +520,9 @@ export function panes(act,s,id){
   const cards='<div class="juice-subset" hidden><div class="juice-cards">'+juiceEffects.map((label,i)=>
     '<label><input type="checkbox" name="faces" value="'+(i+1)+'"><b aria-hidden="true">'+String.fromCharCode(0x2680+i)+'</b><span>'+label+'</span></label>').join('')+
     '</div><small class="juice-count" role="status">已选 0 / 3</small></div>';
-  const label=a.length?'第 '+next+' 瓶给谁 · 可选同一人':total>1?'第 1 瓶给谁 · 共 '+total+' 瓶':'给谁喝';
+  const label=total>1?'第 '+next+' 瓶给谁 · 每人限 1 瓶':'给谁喝';
   const choice=more?f('juice',chooseTarget(s,choices,label)+mode+cards,
-    a.length?'追加第 '+next+' 瓶':total>1?'安排第 1 瓶':'安排这一瓶'):'';
+    a.length?'追加第 '+next+' 瓶':total>1?'安排第 1 瓶':'安排这一瓶'):next<=total?hint('本轮每人限 1 瓶，剩余果汁留在背包。'):'';
   return ['安排果汁',selected+choice+(a.length?short('clearJuice','撤销全部果汁安排','','text pa-revoke'):'')];
  }
 

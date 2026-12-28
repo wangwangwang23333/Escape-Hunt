@@ -199,8 +199,9 @@ test('猎犬与回收装置不超重，失败不能反复重抽，库存守恒�
   next();
   room.game.drops = [{round:1, items:['刀','刀']}];
   act('dog', {room:'202'});
-  assert.deepEqual(s.bag, ['水','刀','刀']);
-  assert.equal(room.game.drops.length, 0);
+  assert.deepEqual(s.bag, ['水','刀']);
+  assert.deepEqual(room.game.drops,[{round:1,items:['刀']}]);
+  assert.equal(stock.weight(s),2);
   s.plan.moved = true;
   s.bag.push('循环回收装置');
   room.game.spent.push('药片');
@@ -213,6 +214,40 @@ test('猎犬与回收装置不超重，失败不能反复重抽，库存守恒�
   assert.equal(s.bag.at(-1), '药片');
   assert.deepEqual(room.game.spent, []);
   assert.throws(() => act('recycle'));
+});
+
+test('猎犬只取一张，停机坪保留剩余物资和空投轮次，领取剩余空投仍限一份',()=>{
+  const {s,room,act,view}=setup('驯兽师','103');
+  room.game.drops=[{round:3,items:['水','粮食']}];
+  s.load=0;
+  act('dog',{room:'202'});
+  assert.deepEqual(room.game.drops,[{round:3,items:['水','粮食']}]);
+  s.load=2;s.dogSent=false;
+  act('dog',{room:'202'});
+  assert.equal(s.bag.length,1);
+  assert.deepEqual(s.bundle,[]);
+  assert.equal(room.game.drops[0].items.length,1);
+  const other=s.bag[0]==='水'?'粮食':'水';
+  s.location='202';
+  assert.deepEqual(view().drops,[{round:3,items:[other]}]);
+  room.game.drops.push({round:4,items:['手枪']});
+  act('air',{round:3});
+  assert.deepEqual([...s.bag].sort(),['水','粮食'].sort());
+  assert.equal(stock.weight(s),2);
+  assert.deepEqual(room.game.drops,[{round:4,items:['手枪']}]);
+  assert.throws(()=>act('air',{round:4}));
+});
+
+test('猎犬从停机坪拾走最后一张时移除空投，地面散落物也只能拿一张',()=>{
+  for(const ground of [false,true]){
+    const {room,s,act,deck}=setup('驯兽师','103');
+    room.game.drops=ground?[]:[{round:6,items:['药片']}];
+    if(ground)deck['202']=['药片','药片'];
+    act('dog',{room:'202'});
+    assert.deepEqual(s.bag,['药片']);
+    assert.deepEqual(room.game.drops,[]);
+    assert.equal(deck['202'].length,Number(ground));
+  }
 });
 
 test('果汁从酒窖分配，饮品师须使用专属预约，丢弃时保留较早的目标和顺序', () => {

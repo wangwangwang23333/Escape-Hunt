@@ -5,6 +5,7 @@
 const {byFloor, floor, neighbors} = require('../public/routes.mjs');
 const {styleFor} = require('./bot-style.cjs');
 const {depleted} = require('./bot-memory.cjs');
+const {LIMIT} = require('./stock.cjs');
 const {surgeryTraffic} = require('./bot-combat.cjs');
 const {futureCosts} = require('./bot-vote.cjs');
 const levels = Object.keys(byFloor);
@@ -61,7 +62,7 @@ function chooseSite(room,s,kind='rocket') {
   const value = id => sites[id] - (s.gas.includes(id)&&id!=='202'?10:0)
     + (kind==='block' && ['202','B204','201'].includes(id)?3:0);
   return Object.keys(sites).filter(id=>id!==s.location && id!==s.plan.blockedRoom &&
-    !(kind==='block' && id===s.plan.rocket)).sort((a,b)=>value(b)-value(a))[0];
+    !(kind==='block' && (id===s.plan.rocket || depleted(room,s.seat,id)))).sort((a,b)=>value(b)-value(a))[0];
 }
 
 function destinationValues(room,s,next=false) {
@@ -72,6 +73,7 @@ function destinationValues(room,s,next=false) {
   const water=missing('水'), food=missing('粮食'), hungry=water||food;
   const armed=s.combat?.gun, rich=s.bag.includes('金条');
   const needsMeal=round>1 && hungry && (next || !s.revived);
+  const stockedJuice=s.bag.filter(x=>x==='果汁').length>Number(next);
   const values={
     '101':water?16:2,B505:food?16:2,B501:hungry?16:7,
     '202':round===3 && hungry?22:round===4 && !armed?19:15,
@@ -79,7 +81,7 @@ function destinationValues(room,s,next=false) {
     B301:s.hp<=6?30:s.hp<=8?21:10,
     B107:armed?7:s.job==='雇佣兵'?23:rich&&!final?20:16,
     B503:s.bag.includes('防毒面具')?4:10,
-    B206:final?19:9, B601:s.job==='饮品师'?18:6,
+    B206:final?19:9, B601:s.job==='饮品师'?(stockedJuice?0:18):6,
     B701:round>2?8:1,'201':final?5:17,B101:s.job==='化学家'?14:6,
     B304:final && s.speed>2?13:3
   };
@@ -91,7 +93,17 @@ function destinationValues(room,s,next=false) {
   }
   // A recently emptied deck is still a legal transit room. No other
   // player's visit reveals whether the pile has since been replenished.
-  for (const id in values) if (depleted(room,s.seat,id)) values[id]=0;
+  const stock=s.loot?.lastStock;
+  for (const id in values) {
+    if (depleted(room,s.seat,id)) values[id]=0;
+    else if (stock && LIMIT[id] && stock.counts[id]<LIMIT[id]) {
+      // Thin piles are riskier when several opponents have already moved.
+      // We cannot know if anyone actually drew from or added to the pile.
+      const late=room.finished.length/Math.max(1,room.order.length);
+      values[id]*=1-(1-stock.counts[id]/LIMIT[id])*(.3+.55*late);
+    }
+  }
+  if (stock) values['202']+=Math.min(4,2*stock.air+stock.counts['202']);
   return values;
 }
 

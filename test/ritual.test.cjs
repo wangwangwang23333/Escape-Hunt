@@ -1,7 +1,8 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {itemsView,stepItem,resetItems,selection}=require('../public/items.js');
+const {itemsView,stepItem,resetItems,selection,changeDrink,stageDrinks}=require('../public/items.js');
+const {moreDrinks}=require('../public/play.js');
 const {ritual}=require('../public/ritual.js');
 
 function game(phase){
@@ -66,19 +67,27 @@ test('公屏投骰只列一次玩家，手机区分自用、给你和他人',()=
   assert.match(ritual(s),/自用.*青空.*6 点.*上限 10 血/);
 });
 
-test('道具页合并连续同人同效果的果汁，换人或改效果保留原序，公屏不含预选',()=>{
+test('饮品师逐瓶安排时隐藏已选目标，所有人都喝过后不再提示安排，公屏不含预选',()=>{
   resetItems();
   const s=game('items');
   s.sheet.job='饮品师';
-  s.sheet.bag=Array(5).fill('果汁');
+  s.sheet.eligible=[1,2];
+  s.sheet.bag=Array(3).fill('果汁');
   const me={to:1,faces:[3,4,5]};
-  s.sheet.plan.juice=[me,me,{to:2,faces:null},me,{to:1,faces:[2,4,6]}];
+  s.sheet.plan.juice=[me];
+  assert.equal(moreDrinks(s,selection(s).choices),true);
+  assert.match(stageDrinks(s),/每人限 1 瓶.*option value="2"/);
+  assert.doesNotMatch(stageDrinks(s),/option value="1"/);
+  assert.throws(()=>changeDrink(s,me),/限安排/);
+  changeDrink(s,{to:2,faces:null});
+  assert.equal(moreDrinks(s,selection(s).choices),false);
+  assert.doesNotMatch(stageDrinks(s),/form id="juice"/);
   const html=itemsView(s,true);
-  assert.match(html,/自己 × 2 瓶.*武力永久 \+1.*速度永久 \+1.*负重永久 \+1.*02 号 × 1 瓶.*普通投骰.*自己 × 1 瓶.*武力永久 \+1.*自己 × 1 瓶.*无事发生.*速度永久 \+1.*生命 \+2/);
-  assert.doesNotMatch(html,/3 \/ 4 \/ 5|2 \/ 4 \/ 6/);
-  assert.match(html,/使用 5 瓶/);
-  assert.doesNotMatch(html,/已安排 5 瓶/);
+  assert.match(html,/自己.*武力永久 \+1.*速度永久 \+1.*负重永久 \+1.*02 号.*普通投骰/);
+  assert.match(html,/使用 2 瓶/);
   assert.doesNotMatch(itemsView(s),/drink-targets|三选一|饮品师|普通投骰/);
+  changeDrink(s);
+  assert.match(stageDrinks(s),/option value="1".*option value="2"/);
 });
 
 test('服药前计入已按催眠要求完成移动的回复，未行动不加血，公屏不显示该效果',()=>{

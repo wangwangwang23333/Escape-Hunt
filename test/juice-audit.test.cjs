@@ -190,7 +190,7 @@ test('第七步可改掉行动时的三张预选，掷出一点丢弃其余果�
   assert.equal(rng.count(),1);
 });
 
-test('同一人可重复喝，单瓶须选普通投骰或三张不同效果卡，目标非法、重复卡面或超量均不改计划',t=>{
+test('饮品师同轮不可重复选人，目标非法、重复卡面或超量均不改计划',t=>{
   const rng=dice(t);
   const {room,owner,other,act,begin,items}=table();
   other.shadow=true;
@@ -201,8 +201,10 @@ test('同一人可重复喝，单瓶须选普通投骰或三张不同效果卡�
   for(const choice of invalid)rejected(()=>act({op:'juice',...choice}));
   assert.deepEqual(owner.plan,original);
   act({op:'juice',to:2,faces:null});
-  act({op:'juice',to:2,faces:[1,3,5]});
-  const both=[{to:2,faces:null},{to:2,faces:[1,3,5]}];
+  rejected(()=>act({op:'juice',to:2,faces:[1,3,5]}));
+  assert.deepEqual(owner.plan.juice,[{to:2,faces:null}]);
+  act({op:'juice',to:1,faces:[1,3,5]});
+  const both=[{to:2,faces:null},{to:1,faces:[1,3,5]}];
   rejected(()=>act({op:'juice',to:2,faces:null}));
   assert.deepEqual(owner.plan.juice,both);
   assert.deepEqual(owner.plan.use,['果汁','果汁']);
@@ -213,6 +215,7 @@ test('同一人可重复喝，单瓶须选普通投骰或三张不同效果卡�
   items(saved);
   for(const choice of invalid)rejected(()=>items({juice:1,choices:[choice]}));
   rejected(()=>items({juice:1,choices:[]}));
+  rejected(()=>items({juice:2,choices:[saved.choices[0],{to:2,faces:[1,3,5]}]}));
   rejected(()=>items({juice:2,choices:[saved.choices[0],{to:2,faces:[3,4,3]}]}));
   rejected(()=>items({juice:3,choices:[]}));
   assert.deepEqual(owner.plan.items,{...none,...saved});

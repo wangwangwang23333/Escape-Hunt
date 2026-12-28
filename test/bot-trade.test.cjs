@@ -208,7 +208,7 @@ test('留出补给和猎犬取物空间，职业免重、末轮可用性和高�
   assert.equal(d.load,4);
   respond(dog,offer(dog,'a','绳索'));
   assert.equal(d.bag.includes('绳索'),false);
-  d.used.dog=4;
+  d.used.dog=2;
   respond(dog,offer(dog,'a','绳索'));
   assert.equal(d.bag.includes('绳索'),true);
   const last=table({round:6}), s=last.sheets.get('c');

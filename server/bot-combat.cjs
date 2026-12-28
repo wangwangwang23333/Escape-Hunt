@@ -63,13 +63,12 @@ function surgeryRisk(room,s,risk,vote=0,rescue=false) {
   const floor=s.boost?1:0;
   const arrival=Math.max(floor,s.hp-risk.laser);
   const gas=gasDamage(room.round);
-  const marksOnly=room.round===1 && !room.game.opening;
   let loss=0, death=0;
   for (let n=0;n<counts.length;n++) {
     const surgery=n===1 && s.plan.blockedRoom!=='B202';
     const hp=surgery?Math.min(10,arrival+4):arrival;
     const fights=n && !surgery ? fightLosses(room,s,n) : [[0,1]];
-    const infection=marksOnly?0:infected[n];
+    const infection=room.round>=2?infected[n]:0;
     for (const [damage,p] of fights) {
       for (const [extra,weight] of [[0,counts[n]-infection],[n,infection]]) {
         if (!weight) continue;
@@ -83,4 +82,13 @@ function surgeryRisk(room,s,risk,vote=0,rescue=false) {
   return {loss,death};
 }
 
-module.exports={fightLosses,surgeryTraffic,surgeryRisk};
+// Shadows converge on busy supply rooms. Only use public shadow counts
+// and estimated traffic. Never budget a heal from a possible drain elsewhere.
+function shadowRisk(room,s,activity) {
+  if (!activity || s.job==='暗影使者' || (s.boost && s.hp===1)) return 0;
+  const shadows=room.order.length-s.eligible.length;
+  if (shadows<=0) return 0;
+  return Math.min(s.hp-Number(!!s.boost),shadows*Math.min(.24,activity/100));
+}
+
+module.exports={fightLosses,surgeryTraffic,surgeryRisk,shadowRisk};

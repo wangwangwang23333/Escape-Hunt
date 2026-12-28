@@ -1,4 +1,5 @@
 import {MAX_SEATS} from './seats.js';
+import {forecastsLeft} from './role-limits.js';
 import {btn,icon,num,esc,stages,done,seat,publicJobs,publicJobTag,seatJob,hpTone} from './shared.js';
 import {jobButton,jobTarget} from './skill-card.js';
 import {floor,name} from './routes.mjs';
@@ -173,10 +174,11 @@ export function touchFields(panel,picker,s) {
     }
     const fields=[...form.querySelectorAll('select')],multi=[...form.querySelectorAll('[name=targets]')];
     if(!submit||(!multi.length&&!fields.length))continue;
-    const caption=submit.textContent;
+    const caption=submit.textContent,max=multi.length?forecastsLeft(s.sheet):0;
     const refresh=()=>{
       const selected=multi.filter(b=>b.checked);
-      submit.disabled=fields.some(el=>!el.value)||!!multi.length&&!selected.length;
+      for(const box of multi)box.disabled=!box.checked&&selected.length>=max;
+      submit.disabled=fields.some(el=>!el.value)||!!multi.length&&(!selected.length||selected.length>max);
       if(!['skill','rocket','donate','effect','offer','makeupGift','makeupStat'].includes(form.id))return;
       const label=fields.map(el=>{
         if(!el.value)return '';

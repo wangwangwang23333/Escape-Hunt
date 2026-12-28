@@ -40,7 +40,8 @@ test('人机领袖在顺位确认后只移自己，暗影、抽牌中和已调�
 
 test('毒区控制室优先保命，预告与轰炸不读取其他人的背包或位置',()=>{
   const {room,bot,other,play}=table('预言家',{bag:['火箭筒']},{hazards:['B1']});
-  for(const key of ['location','bag','power','speed','load','job']){
+  room.players.get('phone').score=2;
+  for(const key of ['location','bag','power','speed','load','job','hp']){
     Object.defineProperty(other,key,{get(){throw Error('越权读取 '+key)}});
   }
   play('B101');
@@ -49,6 +50,22 @@ test('毒区控制室优先保命，预告与轰炸不读取其他人的背包�
   assert.ok(bot.plan.rocket && bot.plan.rocket!=='B101');
   assert.deepEqual(bot.plan.forecast,[1]);
   assert.notEqual(bot.plan.vote,'B1');
+});
+
+test('人机预言家保留早期名额，按公开血量预告，跳过肾上腺素和暗影，末轮可批量使用',()=>{
+  for(const [round,spent,expected] of [[1,0,[]],[4,0,[3]],[5,0,[3,2]],[6,0,[3,2,1]],[6,2,[3]],[6,3,[]]]){
+    const {room,bot,other,play}=table('预言家',{used:{predict:spent}},{round});
+    room.players.get('phone').score=8;
+    for(const [n,hp] of [[2,7],[3,5],[4,1],[5,0]]){
+      const id='p'+n;
+      room.players.set(id,{id,seat:n,score:hp});
+      room.order.push(n);
+      room.sheets.set(id,{...other,seat:n,hp:10-hp,shadow:n===5,boost:n===4});
+    }
+    play('B103');
+    assert.deepEqual(bot.plan.forecast,expected,'第 '+round+' 轮，已用 '+spent);
+    assert.equal(bot.used.predict,spent+expected.length);
+  }
 });
 
 test('空投或武器库允许真实超重取舍，雇佣兵满负重仍可拿免重武器',()=>{
@@ -137,12 +154,14 @@ test('考虑催眠回复和下轮时机，血量充足时保留药片，末轮�
   }
 });
 
-test('饮品师按当前血量安排多瓶安全组合，普通职业保金条但零血会尝试自救',()=>{
-  const mixer=table('饮品师',{hp:3});
-  assert.equal(sheets.resolve(mixer.room),'items');
-  const choices=mixer.bot.plan.items.choices;
-  assert.equal(choices.length,2);
-  for(const {to,faces} of choices){
+test('饮品师即使零血也只给自己安排一瓶，普通职业保金条但零血会尝试自救',()=>{
+  for(const hp of [3,0]){
+    const mixer=table('饮品师',{hp});
+    assert.equal(sheets.resolve(mixer.room),'items');
+    const {choices,juice}=mixer.bot.plan.items;
+    assert.equal(juice,1);
+    assert.equal(choices.length,1);
+    const [{to,faces}]=choices;
     assert.equal(to,10);
     assert.equal(new Set(faces).size,3);
     assert.ok(faces.includes(6)&&!faces.includes(1));

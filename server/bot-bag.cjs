@@ -29,7 +29,10 @@ function keep(room, s, item, incoming = false) {
   }
   if (item === '药片') return s.hp <= 8 || final ? 15 : 10;
   if (item === '肾上腺素') return final ? 0 : held > 1 ? 4 : s.hp <= 6 ? 13 : 8;
-  if (item === '果汁' && s.job === '饮品师') return 15;
+  if (item === '果汁' && s.job === '饮品师') {
+    if (held > room.rounds-room.round+1) return 0;
+    return held === 1 ? 15 : 7;
+  }
   if (['防毒面具','循环回收装置','绳索'].includes(item) && held > 1) return 0;
   if (item === '防毒面具' && room.hazards.length) return 22;
   if (item === '火箭筒') return held > 1 ? 2 : 9;

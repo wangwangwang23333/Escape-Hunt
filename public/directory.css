@@ -189,6 +189,13 @@ dialog:has(.am-map) .dialog-body {padding:14px 18px 22px}
 .sm-name{fill:currentColor;font:650 25px 'PingFang SC','Microsoft YaHei',sans-serif}
 .sm-stop{fill:#ff7638;stroke:#0c1d32;stroke-width:2}
 .sm-stop-number{font-size:18px;font-weight:900;fill:#101827}
+.sm-stock{font:800 30px Arial,'PingFang SC',sans-serif;fill:#91ffe5}
+.sm-stock rect{fill:#063d40}
+.sm-stock.empty{fill:#e6f0ff}
+.sm-stock.empty rect{fill:#53657c}
+.sm-stock-small{font-size:26px}
+.sm-stock-name{font-size:24px;font-weight:650;fill:currentColor}
+.sm-stock-long{font-size:17px;font-weight:650;fill:currentColor}
 .am-key .am-spawn::before{border:2px solid #ffa09e;background:#763242;width:9px;height:9px;border-radius:3px}
 .am-key span:nth-child(2)::before{height:7px;border:0;border-inline:2px solid #ffca63;background:linear-gradient(to bottom,transparent 35%,#ffca63 35% 60%,transparent 60%);width:8px}
 .am-key span:nth-child(3)::before{border-block:2px solid #c2a2ff;height:4px}

@@ -2,7 +2,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {selectPath,exposure}=require('../server/bot-route.cjs');
-const {fightLosses,surgeryTraffic,surgeryRisk}=require('../server/bot-combat.cjs');
+const {fightLosses,surgeryTraffic,surgeryRisk,shadowRisk}=require('../server/bot-combat.cjs');
 const near=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-9,actual+' vs '+expected);
 
 function setup(hp,fields={}) {
@@ -15,6 +15,15 @@ function setup(hp,fields={}) {
   return {room,s,traffic:()=>surgeryTraffic(room,s),route:()=>selectPath(room,s).at(-1),
     risk:(vote=0,rescue=false)=>surgeryRisk(room,s,exposure(room,s,'B202',['B203','B202']),vote,rescue)};
 }
+
+test('人机按公开暗影人数和热度估算风险，使者免疫且不预支别处的回血',()=>{
+  const {room,s}=setup([3,0,0]);
+  const busy=shadowRisk(room,s,16);
+  assert.ok(busy>shadowRisk(room,s,3));
+  assert.equal(shadowRisk(room,{...s,hp:1,boost:true},16),0);
+  assert.equal(shadowRisk(room,{...s,job:'暗影使者'},16),0);
+  assert.equal(shadowRisk(room,{...s,eligible:room.order},16),0);
+});
 
 test('手术室按公开血量逐人估计，排除自己和暗影，单人、双人和乱斗的概率合计为一',()=>{
   const {room,s,traffic}=setup([2,0,2]);
@@ -61,6 +70,11 @@ test('双人免战仍可感染，职业隐藏、只公开名单和按座位公�
   room.game.publicJobs=['病毒携带者','入殓师','富豪'];
   near(risk().loss,-3.5*pair);
   room.game.publicJobSeats=new Map([[2,'病毒携带者']]);
+  near(risk().loss,-3*pair);
+  room.game.opening={events:[]};
+  room.round=1;
+  near(risk().loss,-4*pair);
+  room.round=2;
   near(risk().loss,-3*pair);
   room.game.publicJobSeats=new Map([[3,'病毒携带者']]);
   near(risk().loss,-4*pair);

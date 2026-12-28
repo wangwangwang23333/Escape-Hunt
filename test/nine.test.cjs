@@ -201,9 +201,16 @@ test('九部手机与房主、投屏同步六轮，54 次行动，逐轮撤销�
           assert.equal(v().plan.weight,1);
           const uses=v().used.predict||0;
           const before=view('screen').checks;
-          await skill({targets});
-          assert.equal(v().used.predict,uses+1);
-          assert.deepEqual(v().plan.forecast,targets);
+          if(uses<3){
+            const chosen=targets.slice(0,round===1?2:1);
+            await skill({targets:chosen});
+            assert.equal(v().used.predict,uses+chosen.length);
+            assert.deepEqual(v().plan.forecast,chosen);
+          }else{
+            await sheet(seat,'skill',{targets:targets.slice(0,1)},409);
+            assert.equal(v().used.predict,3);
+            assert.deepEqual(v().plan.forecast,[]);
+          }
           assert.deepEqual(view('screen').checks,before);
           for(const who of ['host','screen',...seats.filter(n=>n!==seat)]){
             const client=view(who);
@@ -250,7 +257,8 @@ test('九部手机与房主、投屏同步六轮，54 次行动，逐轮撤销�
   assert.equal(end.phase,'ended');
   assert.equal(totals.moves,54);
   assert.equal(totals.shadows+totals.votes,54);
-  assert.ok(totals.shadows>0 && totals.draws>0 && totals.skills>=10);
+  assert.ok(totals.shadows>0 && totals.draws>0);
+  assert.equal(totals.skills,6); // Two prophecy submissions and four other active roles.
   assert.equal(end.checks.ranks.length,9);
   assert.deepEqual(new Set(end.checks.ranks.map(p=>p.seat)),new Set(seats));
   for(const row of end.checks.ranks) {

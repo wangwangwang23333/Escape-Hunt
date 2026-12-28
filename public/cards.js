@@ -56,7 +56,7 @@ function supply(item,state) {
   const {tone:group,category,i}=art.get(item)||art.get('背包');
   let [when,effect]=supplies.get(item)||['',''];
   if (item==='肾上腺素' && lastRound(state)) effect='末轮使用无效';
-  if (job==='饮品师' && item==='果汁') effect='选人后可投骰，或从指定的 3 种效果中随机抽 1 种';
+  if (job==='饮品师' && item==='果汁') effect='每人每轮限 1 瓶，可投骰或选 3 种效果随机抽 1 种';
   if (job==='雇佣兵' && item==='刀') effect='战斗力 +2，按枪处理';
   if (item==='绳索') {
     if (x.shadow) effect='暗影可直接跨层，无需绳索';

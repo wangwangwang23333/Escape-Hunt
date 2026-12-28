@@ -16,7 +16,8 @@ const sites=new Set(['B204','101','B505','B501','202']);
 // Use only the printed opening mix. Seeing an empty pile is handled by the
 // caller. The draw order and the remaining cards are private until arrival.
 function warehouseOdds(room,s) {
-  const deck=stock.STOCK.B501, draws=stock.LIMIT.B501;
+  const deck=stock.STOCK.B501, limit=stock.LIMIT.B501;
+  const draws=Math.min(limit,s.loot?.lastStock?.counts.B501??limit);
   const rich=s.job==='富豪'||room.game.publicJobs?.includes('富豪');
   const total=Object.values(deck).reduce((sum,n)=>sum+n,0)-Number(!!rich);
   function none(n) {

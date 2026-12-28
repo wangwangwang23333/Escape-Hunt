@@ -63,7 +63,7 @@ test('1～4 名暗影 × 1～4 名普通玩家，每对分别吸一次，使者�
       ...Array.from({length:n},(_,i)=>({...shadow('102',i%2),power:10}))
     ]);
     assert.equal(beginSettlement(r),'review');
-    assert.equal(envoy.hp,Math.min(10,1+n*m));
+    assert.equal(envoy.hp,n*m>=2?2:1);
     const drained=Array.from({length:n},(_,i)=>m+i%2);
     assert.deepEqual(scores(r),[envoy.hp,...Array(m).fill(10-n),...drained.map(total=>total>=2?total:0)]);
     assert.deepEqual(rest.slice(m).map(p=>[p.shadow,p.blood]),drained.map(total=>total>=2?[false,0]:[true,total]));
@@ -75,6 +75,34 @@ test('1～4 名暗影 × 1～4 名普通玩家，每对分别吸一次，使者�
     assert.equal(settle.resolve(r),'review');
     assert.deepEqual(r,prior,'重复领取结算结果不能再吸血');
   }
+});
+
+test('剩余 1 血、保底和战斗归零时，暗影复活进度与使者回血独立结算',()=>{
+  for(const [hp,boost,power,expected] of [[1,false,3,1],[2,true,3,1],[1,true,3,0],[1,false,1,0],[2,false,3,2]]){
+    const [r,messenger,victim,a,b]=table([
+      {job:'暗影使者',hp:5,location:'103'},
+      {location:'103',hp,power,nextBoost:boost},
+      shadow('103'),shadow('103')
+    ]);
+    beginSettlement(r);
+    assert.deepEqual([a.blood,b.blood],[1,1]);
+    assert.equal(messenger.hp,5+Number(expected>=2));
+    assert.equal(r.game.hpSteps[2].find(row=>row.seat===victim.seat).delta,0-expected);
+    assert.equal(r.report[2],'发生暗影吸血 · 103');
+  }
+});
+
+test('异地吸血合计达到两点只触发一次，战斗后 0 血的使者也可在生死判定前获救',()=>{
+  const [r,envoy]=table([
+    {job:'暗影使者',hp:1,location:'103'},
+    {power:5,location:'103'},shadow('103'),
+    {location:'104',hp:1},shadow('104')
+  ]);
+  beginSettlement(r);
+  assert.equal(r.game.hpSteps[1][0].hp,0);
+  assert.equal(r.game.hpSteps[2][0].hp,1);
+  assert.deepEqual([envoy.hp,envoy.shadow],[1,false]);
+  assert.equal(r.report[2],'发生暗影吸血 · 103、104');
 });
 
 test('十人同房吸满 10 血，刚复活的入殓师不追领当轮遗物或负重奖励',()=>{
@@ -209,7 +237,7 @@ test('感染只计同房活人，新暗影不在死亡当轮吸血，原暗影�
   beginSettlement(r);
   assert.match(r.report[1],/B204 战斗；2 号感染 1 层/);
   assert.doesNotMatch(r.report[1],/乱斗|3 号感染/);
-  assert.deepEqual([carrier.hp,envoy.hp],[7,7]);
+  assert.deepEqual([carrier.hp,envoy.hp],[7,6]);
   assert.deepEqual([prior.blood,prior.hp],[0,2]);
   assert.deepEqual([victim.shadow,victim.location,victim.blood,victim.infect],[true,'B701',0,0]);
   assert.deepEqual(sheets.summary(r).infected,[]);
@@ -314,7 +342,7 @@ test('暗影实际进入水塔、控制室、操作室和停机坪时不能获�
 test('人机成为暗影后只移动，复活后恢复预告和投票并正常完成回合',()=>{
   const [r,bot]=table([
     {...shadow('B701',1),bot:true,job:'预言家',speed:1},
-    {location:'B602'},{location:'B204'}
+    {location:'B602',hp:3},{location:'B204'}
   ]);
   bots.play(r,key(1));
   assert.deepEqual([bot.location,bot.plan.path,bot.plan.vote,bot.plan.forecast,bot.drew],
@@ -330,7 +358,7 @@ test('人机成为暗影后只移动，复活后恢复预告和投票并正常�
   bots.play(r,key(1));
   assert.notEqual(bot.location,'B602');
   assert.ok(bot.plan.vote);
-  assert.deepEqual(bot.plan.forecast,[2,3]);
+  assert.deepEqual(bot.plan.forecast,[2]);
   assert.deepEqual([bot.used.predict,bot.plan.weight],[1,1]);
   sheets.validateDone(r,key(1));
 });

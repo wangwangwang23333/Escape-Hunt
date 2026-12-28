@@ -473,7 +473,7 @@ test('实际移动与空投库存一起撤销、重做并存盘，水塔抽卡�
   assert.equal((await next(s)).phase, 'ended');
 });
 
-test('两瓶果汁可以都给同一位其他玩家，重复效果卡、超量和越权目标均不会扣道具', async t => {
+test('饮品师两瓶果汁须分给不同玩家，重复目标、重复效果卡、超量和越权目标均不会扣道具', async t => {
   const api=await setup(t,{disk:true});
   const seats=[await api.joinSeat(1),await api.joinSeat(2)];
   await api.run('start',{...settings,guided:true,jobs:['饮品师','暗影使者']});
@@ -488,9 +488,10 @@ test('两瓶果汁可以都给同一位其他玩家，重复效果卡、超量�
   await bottle(last,[1,2,2],409);
   await bottle(8,[3,4,5],409);
   await bottle(last,[3,4,5]);
-  s=await bottle(last,[3,4,5]);
+  await bottle(last,[3,4,5],409);
+  s=await bottle(first,[3,4,5]);
   await bottle(first,[2,4,6],409);
-  assert.deepEqual(s.sheet.plan.juice.map(b=>b.to),[last,last]);
+  assert.deepEqual(s.sheet.plan.juice.map(b=>b.to),[last,first]);
   assert.deepEqual(s.sheet.plan.use,['果汁','果汁']);
   assert.equal(s.sheet.bag.length,2);
   await api.act(a,'sheet',{op:'vote',level:'B7'});
@@ -503,7 +504,7 @@ test('两瓶果汁可以都给同一位其他玩家，重复效果卡、超量�
   assert.equal(after.sheet.bag.length,0);
   for(const token of [a,b]){
     const x=(await api.state(token)).sheet;
-    assert.equal(x.power+x.speed+x.load,token===a?10:12);
+    assert.equal(x.power+x.speed+x.load,11);
   }
   await api.run('undo');
   assert.equal((await api.state(a)).sheet.bag.length,2);

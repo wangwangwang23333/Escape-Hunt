@@ -123,7 +123,7 @@ function init(room) {
   for (const [name, cards] of Object.entries(STOCK)) {
     for (const [item, copies] of Object.entries(cards)) stock[name].push(...Array(copies).fill(item));
   }
-  Object.assign(room.game, {stock, spent:[], drops:[], stockedRound:0, drawOrder:{}});
+  Object.assign(room.game, {stock, spent:[], drops:[], stockedRound:0, drawOrder:{}, hackerStock:null});
   for (const s of room.sheets.values()) {
     s.bag ??= [];
     s.bundle = [];
@@ -138,10 +138,9 @@ function init(room) {
 function onRound(room) {
   const {game, round} = room;
   if (game.stockedRound === round) return;
-  const items = SUPPLY[round - 1];
-  if (items) game.drops.push({round, items:[...items]});
-  game.stockedRound = round;
+  let hacker;
   for (const s of room.sheets.values()) {
+    if (s.job === '黑客' && !s.shadow) hacker = s;
     // A host may have skipped a turn with an unresolved choice. Unclaimed
     // cards return to their original pile and cannot follow the player.
     if (s.choices?.length) game.stock.B503.push(...s.choices);
@@ -150,7 +149,22 @@ function onRound(room) {
       choices:[], goldOpen:false, goldAt:''
     });
   }
+  // Freeze counts after deaths and returns, before this round's new package.
+  // Undo and persistence already preserve game. Never backfill a legacy
+  // checkpoint from the live piles in the middle of a turn.
+  game.hackerStock = hacker && round > 1 && game.stockedRound === round - 1 ? {
+    seat:hacker.seat, round:round - 1, air:game.drops.length,
+    counts:Object.fromEntries([...ROOMS].map(id=>[id,game.stock[id].length]))
+  } : null;
+  const items = SUPPLY[round - 1];
+  if (items) game.drops.push({round, items:[...items]});
+  game.stockedRound = round;
   for (const location of Object.keys(LIMIT)) deal(game, location);
+}
+
+function lastStock(room,seat) {
+  const saved = room.game.hackerStock;
+  return saved && saved.seat === seat && saved.round === room.round - 1 ? saved : null;
 }
 
 function view(room, s) {
@@ -175,6 +189,7 @@ function view(room, s) {
     (room.phase === 'talk' || turn) &&
     (over(s) || ((limit > 0 || location === '202') && !off));
   const stack = [...new Set(bag)];
+  const previous = s.job === '黑客' && !s.shadow && lastStock(room,s.seat);
   // The device is not consumed. It can act now even if it will be handed
   // over at settlement. Do not reveal pile state to anyone waiting to act.
   const recycling = turn && bag.includes('循环回收装置');
@@ -191,6 +206,7 @@ function view(room, s) {
     // An arrived player can count the pile even after drawing. The number
     // of face-down choices is capped separately and never reveals the order.
     ...(here && limit > 0 ? {remaining:stock[location].length} : {}),
+    ...(previous ? {lastStock:{round:previous.round, air:previous.air, counts:{...previous.counts}}} : {}),
     limit: Math.min(limit, deckSize),
     deckSize, canDraw: deckSize > 0,
     canGold: !!(canSearch && !['B206','B503'].includes(location) &&
@@ -263,13 +279,15 @@ function dog(room, s, target) {
   s.dogSent = true;
   const {stock, blocked = [], drops} = room.game;
   const deck = stock[target];
-  const air = target === '202' ? drops : [];
+  // Each physical card is equally likely. Only a player landing on the
+  // helipad may claim the entire remaining contents of one package.
+  const air = target === '202' ? drops.flatMap(drop =>
+    drop.items.map((item, index) => ({drop, item, index}))) : [];
   const total = deck.length + air.length;
   const report = items => {
     journey.note(room, s, 'dog', target, items);
     // A failed trip must not reveal whether a room was secretly blocked.
-    const goods = items.join('、');
-    const found = goods === '刀、刀' ? ' 2 把刀' : goods === '果汁、果汁' ? ' 2 瓶果汁' : goods;
+    const found = items[0];
     // Use only the sender's own load for both an empty pile and a closed room.
     const full = !s.bag.includes('次元口袋') && weight(s) >= s.load;
     const text = found ? '猎犬带回' + found :
@@ -279,18 +297,18 @@ function dog(room, s, target) {
   };
   if (!total || blocked.includes(target) || (!LIMIT[target] && target !== '202')) return report([]);
   const index = randomInt(total);
-  const drop = air[index - deck.length];
-  const items = drop ? drop.items : [deck[index]];
-  const pending = {...s, bag:[...s.bag], bundle:[...s.bundle]};
-  collectPackage(pending, {items});
-  if (over(pending)) return report([]);
-  if (drop) air.splice(index - deck.length, 1);
-  else {
+  const card = air[index - deck.length];
+  const item = card ? card.item : deck[index];
+  if (over({...s, bag:[...s.bag,item]})) return report([]);
+  if (card) {
+    card.drop.items.splice(card.index, 1);
+    if (!card.drop.items.length) drops.splice(drops.indexOf(card.drop), 1);
+  } else {
     deck.splice(index, 1);
     deal(room.game, target);
   }
-  collectPackage(s, {items});
-  report(items);
+  s.bag.push(item);
+  report([item]);
 }
 function schedule(room, s, data) {
   const {item} = data;
@@ -393,4 +411,4 @@ function action(room, s, data) {
   }
 }
 
-module.exports = {STOCK, LIMIT, init, onRound, action, view, weight, over, remove, restoreDraws, free, give, planned};
+module.exports = {STOCK, LIMIT, init, onRound, action, view, weight, over, remove, restoreDraws, free, give, planned, lastStock};

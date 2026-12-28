@@ -27,7 +27,10 @@ export function stageDrinks(s){
 }
 export function changeDrink(s,entry){
   const data=selection(s);
-  if(entry)data.choices.push({to:entry.to,faces:entry.faces});
+  if(entry){
+    if(data.choices.some(c=>c.to===entry.to))throw Error('每人每轮限安排 1 瓶果汁');
+    data.choices.push({to:entry.to,faces:entry.faces});
+  }
   else data.choices=[];
   data.juice=data.choices.length;
 }
@@ -40,18 +43,10 @@ export function stepItem(s,id){
   }
 }
 const picture=type=>thumbnail(({pills:'药片',adrenaline:'肾上腺素',juice:'果汁'})[type]).replace('fd-thumb ','fd-thumb item-drawing ');
-// Compact only consecutive identical pours, preserving order if a roll discards the next bottle.
 function drinkSummary(choices,seat){
-  const groups=[];
-  for(const {to,faces} of choices){
-    const method=juiceMethod(faces);
-    const last=groups.at(-1);
-    if(last&&last.to===to&&last.method===method)last.count++;
-    else groups.push({to,method,count:1});
-  }
-  const line=({to,method,count})=>'<span><b>'+(to===seat?'自己':num(to)+' 号')+' × '+count+' 瓶</b>'+method+'</span>';
-  const list='<div class="drink-targets">'+groups.map(line).join('')+'</div>';
-  return groups.length>3?'<details><summary>逐瓶安排 · '+choices.length+' 瓶</summary>'+list+'</details>':list;
+  const line=({to,faces})=>'<span><b>'+(to===seat?'自己':num(to)+' 号')+'</b>'+juiceMethod(faces)+'</span>';
+  const list='<div class="drink-targets">'+choices.map(line).join('')+'</div>';
+  return choices.length>3?'<details><summary>逐瓶安排 · '+choices.length+' 瓶</summary>'+list+'</details>':list;
 }
 function usePanel(s){
   const x=s.sheet, d=selection(s);
