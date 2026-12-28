@@ -3,6 +3,7 @@
 const {randomInt}=require('node:crypto');
 const {styleFor}=require('./bot-style.cjs');
 const meal=require('./bot-meal.cjs');
+const {defending}=require('./bot-plan.cjs');
 
 // A new shadow starts at B701. Only that transition is public, and the
 // inference expires as soon as the shadow takes its first turn.
@@ -32,6 +33,9 @@ function trackTarget(room,s,goal,roll=randomInt) {
   const missing=meal.missing(s).length;
   const resupply=meal.due(room,s) && missing && meal.sites.has(goal);
   const danger=meal.knownGas(room,s,goal);
+  // Tracking replaces the planned route with somebody else's unknown room.
+  if (defending(room,s) && (s.boost || s.bag.includes('药片') ||
+      s.hp>danger+meal.shortages(room,s,goal).reduce((sum,p,n)=>sum+n*p,0))) return;
   // Don't spend a use getting to the same destination or give up a safe
   // meal or urgent medicine just to gamble on a corpse's unknown cards.
   if (goal==='B701' || (!danger && ((goal==='B301' && s.hp<7) ||

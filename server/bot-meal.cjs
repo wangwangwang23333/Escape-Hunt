@@ -90,7 +90,7 @@ function clash(room,s,demand) {
 // Value all alternatives in HP, including simply accepting this turn's
 // shortfall. A pill can rescue at zero, a gold bar cannot. Keep fractional
 // risk for blind draws, as average damage alone hides lethal outcomes.
-function mealRisk(room,s,food,demand,base=0,vote=0,rescue=false) {
+function mealRisk(room,s,food,demand,base=0,vote=0,rescue=false,outcome) {
   const fights=clash(room,s,demand);
   const floor=s.boost?1:0, cap=Math.max(0,s.hp-floor);
   const protectedLife=s.boost || rescue || s.bag.includes('药片') || s.plan.hypno;
@@ -100,6 +100,10 @@ function mealRisk(room,s,food,demand,base=0,vote=0,rescue=false) {
       const total=base+i+damage;
       const hit=total+gasDamage(room.round);
       const probability=p*food[i];
+      if (outcome && probability) {
+        if (vote<1) outcome(Math.max(floor,s.hp-total),probability*(1-vote),i);
+        if (vote>0) outcome(Math.max(floor,s.hp-hit),probability*vote,i);
+      }
       loss+=probability*((1-vote)*Math.min(cap,total)+vote*Math.min(cap,hit));
       if (!protectedLife) death+=probability*(total>=s.hp?1:hit>=s.hp?vote:0);
     }

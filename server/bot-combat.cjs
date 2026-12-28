@@ -58,7 +58,7 @@ function surgeryTraffic(room,s,next=false) {
 // Forecast in settlement order. In B202 the missing ration count is fixed.
 // A negative loss is a net gain. A pill or hypnosis can still save a player
 // at zero; gold cannot. Do not consult the server's hidden room closures.
-function surgeryRisk(room,s,risk,vote=0,rescue=false) {
+function surgeryRisk(room,s,risk,vote=0,rescue=false,outcome) {
   const {counts,infected}=surgeryTraffic(room,s);
   const floor=s.boost?1:0;
   const arrival=Math.max(floor,s.hp-risk.laser);
@@ -74,6 +74,10 @@ function surgeryRisk(room,s,risk,vote=0,rescue=false) {
         if (!weight) continue;
         const left=hp-damage-extra-risk.gas-risk.shortage;
         const safe=Math.max(floor,left), hit=Math.max(floor,left-gas);
+        if (outcome && p) {
+          if (vote<1) outcome(safe,p*weight*(1-vote));
+          if (vote>0) outcome(hit,p*weight*vote);
+        }
         loss+=p*weight*(s.hp-((1-vote)*safe+vote*hit));
         if (!rescue) death+=p*weight*(safe===0?1:hit===0?vote:0);
       }

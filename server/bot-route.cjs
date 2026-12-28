@@ -1,13 +1,14 @@
 'use strict';
 
 const {randomInt}=require('node:crypto');
-const {neighbors,pathTo,floor}=require('../public/routes.mjs');
+const {neighbors,pathTo}=require('../public/routes.mjs');
 const {styleFor}=require('./bot-style.cjs');
 const {swapTargets}=require('./bot-bag.cjs');
-const {destinationValues,pressure,forecastGas}=require('./bot-plan.cjs');
+const {destinationValues,pressure,forecastGas,voteRisk}=require('./bot-plan.cjs');
 const {depleted}=require('./bot-memory.cjs');
 const meal=require('./bot-meal.cjs');
 const {surgeryRisk,shadowRisk}=require('./bot-combat.cjs');
+const {finalPath}=require('./bot-finale.cjs');
 const {gasDamage}=require('./settle.cjs');
 
 // One breadth-first pass yields all routes within this seat's real budget.
@@ -77,19 +78,17 @@ function selectPath(room,s) {
     const value=([id,path])=>(crowd[id]||0)*2-path.length-(s.gas.includes(id)&&id!=='202'?10:0);
     return [...paths].sort((a,b)=>value(b)-value(a))[0][1];
   }
+  const danger=forecastGas(room,s,crowd);
+  if (room.round>=room.rounds) return finalPath(room,s,paths,crowd,danger);
   const desired=destinationValues(room,s);
   const next=destinationValues(room,{...s,location:''},true);
   const nextAfterMeal=destinationValues(room,{...s,location:'B204'},true);
   const prior=room.game.botGoals?.[s.seat];
-  const danger=forecastGas(room,s,crowd);
   const style=styleFor(room,s.seat);
   const armed=s.combat?.gun, strength=s.combat?.strength??s.power;
   const others=[...room.players.values(),...room.examples].filter(p=>p.seat!==s.seat && s.eligible.includes(p.seat));
-  const bestRival=Math.max(0,...others.map(p=>p.score||0));
-  const final=room.round>=room.rounds;
-  const defend=final && others.length>0 && s.hp>bestRival;
-  const chase=style==='aggressive' && s.hp>4 && !defend;
-  const careful=style==='cautious'||s.hp<=4||defend;
+  const chase=style==='aggressive' && s.hp>4;
+  const careful=style==='cautious'||s.hp<=4;
   const missing=meal.missing(s);
   const hungry=meal.due(room,s) && missing.length>0 && !(s.boost && s.hp===1);
   if (!hungry) desired.B204=1;
@@ -107,8 +106,7 @@ function selectPath(room,s) {
     // penalize its popularity, even for aggressive bots and the carrier.
     const surgery=id==='B202';
     const activity=surgery?0:crowd[id]||0;
-    const exposureToVote=s.clearedGas?.includes(id) || id==='202' ? 0 : id==='B501' ? (room.hazards.includes('B5')?danger.B4:room.hazards.includes('B4')?danger.B5:0)
-      :danger[floor(id)];
+    const exposureToVote=voteRisk(room,s,id,danger);
     const fresh=!depleted(room,s.seat,id);
     let points=(desired[id]||0)-path.length+randomInt(4);
     // Look past this turn, particularly if there is no useful immediate
@@ -116,7 +114,7 @@ function selectPath(room,s) {
     points+=onward(room,s,id,id==='B204'?nextAfterMeal:next)*.45;
     if (prior?.round===room.round && id===prior.target && desired[id]>=10 &&
         (s.hp>3||id==='B301') && !risk.gas) points+=5;
-    const feeding=hungry && meal.sites.has(id) && id!==s.plan.blockedRoom;
+    const feeding=hungry && meal.sites.has(id) && id!==s.plan.blockedRoom && fresh;
     if (exposureToVote && !s.boost && !feeding && !surgery) points-=exposureToVote*gasDamage(room.round)*(careful?7:chase?3:5);
     if (chase) {
       points+=activity*.7;
@@ -127,10 +125,10 @@ function selectPath(room,s) {
     if (id==='B301' && !s.boost && !armed && s.hp>6) points-=rivals*4;
     if (id==='B107' && fresh && !armed && !late) points+=5;
     if (id==='202' && room.round===1 && late<.35) points+=9;
-    if (id==='202' && (s.hp<=4 || final || hungry && room.round===3)) points+=5;
-    if (id==='201' && !final && s.hp>=7 && !risk.gas) points+=5;
+    if (id==='202' && (s.hp<=4 || hungry && room.round===3)) points+=5;
+    if (id==='201' && s.hp>=7 && !risk.gas) points+=5;
     if (!feeding && fresh && ((id==='101'&&!s.bag.includes('水')) || (id==='B505'&&!s.bag.includes('粮食')))) points+=14;
-    if (room.round===1 && id==='B501') points+=8;
+    if (room.round===1 && id==='B501' && fresh) points+=8;
     if (id==='B503') {
       const openingGifts=room.round===1 && fresh && swapTargets(room,s).length;
       points+=openingGifts?20:room.round>2?-8:-5;
@@ -141,7 +139,6 @@ function selectPath(room,s) {
     if (!feeding && !surgery && others.length) {
       if (careful && !strong) points-=activity*.45;
       if (unarmed && id!=='B107' && !s.boost) points-=activity*rivals*.32;
-      if (defend && !strong) points-=activity*.8;
     }
     // A late seat has no guarantee that a contested limited resource remains.
     // Room effects (e.g. the dining hall) are not depleted by earlier visitors.
@@ -149,14 +146,10 @@ function selectPath(room,s) {
       points-=late*(id==='202'?7:5);
     }
     if (id==='B304') {
-      if (final) points+=Math.min(10,s.speed+Math.max(0,s.load-s.weight));
-      else {
-        if (s.power<=2 && s.speed>=4 && s.weight<s.load) points+=8;
-        if (!risk.fatal && !risk.gas && !armed && s.power<=3 &&
-            (s.weight<=2 || s.bag.includes('次元口袋'))) points++;
-      }
+      if (s.power<=2 && s.speed>=4 && s.weight<s.load) points+=8;
+      if (!risk.fatal && !risk.gas && !armed && s.power<=3 &&
+          (s.weight<=2 || s.bag.includes('次元口袋'))) points++;
     }
-    if (id==='B206' && final && s.hp>=10 && s.bag.includes('金条')) points-=10;
     if (id==='B101' && room.round>1 && !room.hazards.includes('B1') && s.job!=='意见领袖') points+=4;
     // Lethal exposure gets a separate penalty. An unprotected survivor
     // with no safe choice should still try to find treatment.
@@ -174,7 +167,7 @@ function selectPath(room,s) {
       // the expected HP saved plus the value of spare cards or other loot.
       const gain=missing.length-risk.shortage;
       if (id==='B204') points+=(careful?24:20)+(missing.length===2?5:0)-desired[id];
-      if (id==='101'||id==='B505') points+=(gain ? (final?14:24)+7*gain : 0)-desired[id];
+      if (id==='101'||id==='B505') points+=(gain ? 24+7*gain : 0)-desired[id];
       if (id==='B501' && fresh) points-=gain?4:10;
       points-=hpValue*result.loss+45*result.death;
       // If one missed payment is survivable, a likely gunfight that

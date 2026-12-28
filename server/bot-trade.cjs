@@ -7,6 +7,7 @@ const {styleFor} = require('./bot-style.cjs');
 const {swapTargets} = require('./bot-bag.cjs');
 const {safeDining} = require('./bot-meal.cjs');
 const {canPursue,chaseable} = require('./bot-detective.cjs');
+const {defending} = require('./bot-plan.cjs');
 const {pathTo} = require('../public/routes.mjs');
 
 const supplies = ['水', '粮食'];
@@ -222,7 +223,7 @@ function wantsLast(room,s) {
   // known fight. Only give up first pick if movement would use that option.
   if (s.job !== '私家侦探' || s.revived || s.forced || (s.used.track || 0) >= 3 ||
       (needsFood(room,s) && missing(s))) return false;
-  return canPursue(room,s);
+  return !defending(room,s) && canPursue(room,s);
 }
 
 // Use public readiness, score, order and explicitly revealed occupations,

@@ -2,7 +2,7 @@
 
 // The planner can read this player's sheet, the public board and its own
 // previous intention. Never use the other sheets, stock, votes or secret detox.
-const {byFloor, floor, neighbors} = require('../public/routes.mjs');
+const {byFloor, floor, neighbors, pathTo} = require('../public/routes.mjs');
 const {styleFor} = require('./bot-style.cjs');
 const {depleted} = require('./bot-memory.cjs');
 const {LIMIT} = require('./stock.cjs');
@@ -28,6 +28,12 @@ function pressure(room,s) {
   if (jobs.includes('雇佣兵')) sites.B107+=6;
   if (jobs.includes('富豪')) sites.B107+=3;
   if (jobs.includes('饮品师')) sites.B601+=6;
+  if (final) {
+    // Spare speed can be converted into permanent power. A public death
+    // can draw looters to the morgue, even if we never saw the items.
+    sites.B304=6;
+    if (room.history?.some(h=>h.report?.[7]?.includes('成为暗影'))) sites.B701=6;
+  }
   // A fight confirms multiple visitors, not their identities. Anyone still
   // nearby must move, so adjacent supply sites matter on the following turn.
   const last = room.history?.at(-1);
@@ -52,7 +58,9 @@ function pressure(room,s) {
     sites.B505+=Math.min(9,missingFood*3);
     sites.B204+=Math.min(5,missingFood+missingWater);
   }
-  for (const id in sites) if (depleted(room,s.seat,id)) sites[id]*=.35;
+  // The rest of the table need not know what this seat found. In the
+  // finale an empty stock is no reason to assume a safe or unpopular floor.
+  if (!final) for (const id in sites) if (depleted(room,s.seat,id)) sites[id]*=.35;
   return sites;
 }
 
@@ -142,17 +150,65 @@ function atRisk(room,id,level) {
 // A risk estimate, not the ballots. Use the same public attraction a
 // voter would see. Less certainty when many levels are still available.
 function forecastGas(room,s,sites) {
-  if (s.revived || s.bag.includes('防毒面具') || s.job==='意见领袖') return {};
+  if (s.revived || s.bag.includes('防毒面具')) return {};
   const free=levels.filter(level=>!room.hazards.includes(level));
+  const final=room.round>=room.rounds;
+  if (s.job==='意见领袖' && (!final || free.length>1)) return {};
   const forecast={};
   let total=0;
   for (const level of free) {
     const traffic=Object.keys(sites).filter(id=>atRisk(room,id,level)).map(id=>sites[id]);
     const score=Math.max(0,...traffic)*.65+traffic.reduce((a,b)=>a+b,0)*.35;
-    total+=(forecast[level]=Math.exp(score/5));
+    // Multiple popular rooms on a single floor are correlated destinations,
+    // not independent votes. Keep uncertainty about quiet floors as well.
+    forecast[level]=final ? 3+score : Math.exp(score/5);
+    total+=forecast[level];
   }
   for (const level of free) forecast[level]/=total;
+  if (final && free.length>1 && room.game.publicJobSeats &&
+      [...room.players.values(),...room.examples].some(p=>s.eligible?.includes(p.seat) &&
+        room.game.publicJobSeats.get(p.id)==='意见领袖')) {
+    // A dominant voter generally avoids their own floor. Approximate their
+    // possible destinations by demand, without reading their move or vote.
+    let sum=0;
+    for (const level of free) {
+      forecast[level]*=1-forecast[level];
+      sum+=forecast[level];
+    }
+    for (const level of free) forecast[level]/=sum;
+  }
   return forecast;
+}
+
+function voteRisk(room,s,id,forecast) {
+  if (s.clearedGas?.includes(id) || id==='202') return 0;
+  if (id==='B501') {
+    if (room.hazards.includes('B5')) return forecast.B4 || 0;
+    if (room.hazards.includes('B4')) return forecast.B5 || 0;
+    return 0;
+  }
+  return forecast[floor(id)] || 0;
+}
+
+// Use the same decision for the predicted one-HP recovery and the move.
+function selfHypnosis(room,s,target) {
+  if (s.job!=='催眠师' || s.hypnotized || (s.used.hypnosis||0)>=4 || s.hp>=10) return;
+  const canAmbush=(s.bag.includes('火箭筒') || (s.gas.length && room.round>=3 && s.hp>=6)) &&
+    s.eligible.some(n=>n!==s.seat && !room.finished.includes(n) && !s.targeted.includes(n));
+  if (canAmbush && s.hp>3) return;
+  const path=pathTo(s.location,target,{basic:true});
+  if (path?.length<=5 && !path.includes('102')) return path;
+}
+
+function publicRivals(room,s) {
+  return [...room.players.values(),...room.examples]
+    .filter(p=>p.seat!==s.seat && s.eligible.includes(p.seat)).map(p=>p.score || 0);
+}
+
+function defending(room,s,scores) {
+  if (room.round<room.rounds) return false;
+  scores??=publicRivals(room,s);
+  return scores.length>0 && s.hp>=Math.max(...scores);
 }
 
 // Forecast from public demand, never actual ballots. A mask, revival, or
@@ -187,7 +243,7 @@ function vote(room,s,goal) {
   const costs=futureCosts(room,s,goal);
   // Shadows are immune. Only a public death suggests loot that might
   // attract a living visitor to the morgue. Never inspect the actual pile.
-  if (!depleted(room,s.seat,'B701') && room.history?.some(h=>h.report?.[7]?.includes('成为暗影'))) {
+  if (!sites.B701 && !depleted(room,s.seat,'B701') && room.history?.some(h=>h.report?.[7]?.includes('成为暗影'))) {
     sites.B701=4;
   }
   // The same public evidence makes overlapping votes likely without sharing
@@ -209,4 +265,5 @@ function vote(room,s,goal) {
   return safe.map(level=>({level,points:score(level)})).sort((a,b)=>b.points-a.points)[0].level;
 }
 
-module.exports={pressure,chooseSite,destinationValues,nextGoal,vote,forecastGas,shouldAmplify};
+module.exports={pressure,chooseSite,destinationValues,nextGoal,vote,forecastGas,voteRisk,shouldAmplify,
+  publicRivals,defending,selfHypnosis};

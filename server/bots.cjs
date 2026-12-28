@@ -1,7 +1,7 @@
 'use strict';
 
 const {randomInt} = require('node:crypto');
-const {pathTo, distance} = require('../public/routes.mjs');
+const {distance} = require('../public/routes.mjs');
 const sheets = require('./sheets.cjs');
 const {forecastsLeft,DOG_LIMIT} = require('../public/role-limits.js');
 const trades = require('./bot-trade.cjs');
@@ -11,7 +11,7 @@ const stock = require('./stock.cjs');
 const meal=require('./bot-meal.cjs');
 const {selectPath}=require('./bot-route.cjs');
 const {observeDraw,arrive,depleted}=require('./bot-memory.cjs');
-const {chooseSite,nextGoal,vote,shouldAmplify}=require('./bot-plan.cjs');
+const {chooseSite,nextGoal,vote,shouldAmplify,selfHypnosis}=require('./bot-plan.cjs');
 const {owesRations} = require('./settle.cjs');
 
 const seats = room => room.examples.filter(p => p.bot);
@@ -135,16 +135,10 @@ function move(room, id, act) {
     const to=trackTarget(room,s,path.at(-1));
     if (to) return act('skill',{to});
   }
-  const canAmbush = s.job==='催眠师' &&
-    (s.bag.includes('火箭筒') || (s.gas.length && room.round>=3 && s.hp>=6)) &&
-    s.eligible.some(n=>n!==s.seat && !room.finished.includes(n) && !s.targeted.includes(n));
-  if (s.job === '催眠师' && !s.hypnotized && (s.used.hypnosis||0)<4 && s.hp<10 &&
-      (!canAmbush || s.hp<=3)) {
-    const basic = pathTo(s.location, path.at(-1), {basic:true});
-    if (basic?.length<=5 && !basic.includes('102')) {
-      act('skill', {to:s.seat, room:path.at(-1)});
-      return act('move', {path:basic});
-    }
+  const basic=selfHypnosis(room,s,path.at(-1));
+  if (basic) {
+    act('skill', {to:s.seat, room:path.at(-1)});
+    return act('move', {path:basic});
   }
   // A shortcut may have been disabled in secret. Retry along ordinary
   // passages only, with all effects of the failed movement discarded.
