@@ -8,6 +8,7 @@ const {depleted} = require('./bot-memory.cjs');
 const {LIMIT} = require('./stock.cjs');
 const {surgeryTraffic} = require('./bot-combat.cjs');
 const {futureCosts} = require('./bot-vote.cjs');
+const {gasDamage} = require('./settle.cjs');
 const levels = Object.keys(byFloor);
 
 function pressure(room,s) {
@@ -154,6 +155,29 @@ function forecastGas(room,s,sites) {
   return forecast;
 }
 
+// Forecast from public demand, never actual ballots. A mask, revival, or
+// a clear we made ourselves lets us safely push for extra damage.
+function shouldAmplify(room,s,vulnerable) {
+  const free=levels.filter(level=>!room.hazards.includes(level));
+  const exposed=level=>atRisk(room,s.location,level) ||
+    (s.location==='202' && level==='2F' && s.loot.blocked);
+  if (!free.some(level=>!exposed(level))) return false;
+  if (!vulnerable || s.clearedGas.includes(s.location) || s.plan.control===s.location ||
+      (s.boost && s.hp===1)) return true;
+  const expose=free.filter(exposed);
+  if (!expose.length) return true;
+  const base=gasDamage(room.round);
+  const shortage=room.round>1 && (s.location!=='B204'||s.loot.blocked)
+    ? Number(!s.bag.includes('水'))+Number(!s.bag.includes('粮食')) : 0;
+  const margin=s.hp-shortage-base;
+  if (!s.boost && s.hp>base && margin<=2) return false;
+  if (s.hp<=base+Number(s.boost)) return true;
+  const forecast=forecastGas(room,s,pressure(room,s));
+  const risk=expose.reduce((sum,level)=>sum+(forecast[level]||0),0);
+  const style=styleFor(room,s.seat);
+  return risk < (style==='aggressive' ? .7 : style==='cautious' ? .25 : .5);
+}
+
 function vote(room,s,goal) {
   const free=levels.filter(level=>!room.hazards.includes(level));
   if (!free.length) return;
@@ -185,4 +209,4 @@ function vote(room,s,goal) {
   return safe.map(level=>({level,points:score(level)})).sort((a,b)=>b.points-a.points)[0].level;
 }
 
-module.exports={pressure,chooseSite,destinationValues,nextGoal,vote,forecastGas};
+module.exports={pressure,chooseSite,destinationValues,nextGoal,vote,forecastGas,shouldAmplify};

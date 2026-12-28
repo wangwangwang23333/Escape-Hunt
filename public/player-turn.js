@@ -1,4 +1,5 @@
 import {padLoot,skillOptions} from './play.js';
+import {needsSwapReply} from './handset.js';
 import {pileLabel} from './cards.js';
 import {btn,esc,done} from './shared.js';
 import {name} from './routes.mjs';
@@ -31,7 +32,7 @@ export function opportunity(s,step,selection){
   const {action}=skillOptions(s);
   if(!action)return;
   switch(j){
-    case '慈善家':return prompt('去赠送','可等全员行动后、结算前再送。');
+    case '慈善家':return prompt('强制交换','结束行动后无法再发起交换。');
     case '化学家':return prompt('调节毒气','本轮还没调节毒气。');
     case '催眠师':return prompt('去催眠','仍有玩家可以催眠。');
     case '预言家':return prompt('死亡预告','剩 '+forecastsLeft(x)+' 人次，'+(s.round===s.rounds?'已是末轮。':'可留到下轮。'));
@@ -61,8 +62,6 @@ export function actionBar(s){
     if(s.round===1&&!c.opening&&!x.ready)return bar(key('build','选出生地 · 分配 10 点','map'));
     if(x.points&&!x.shadow)return bar(key('bonus','分配 '+x.points+' 点奖励','plus'));
     if(x.over&&l?.canDiscard)return bar(key('bag','整理背包 · 超重 '+(x.weight-x.load)+' 点','list'));
-    if(!x.shadow&&!c.openingPending&&x.makeup?.stage==='receive'&&!x.makeup.stat)
-      return bar(key('makeupStat','收到补送 · 选择转移基因','people'));
   }
   // Preserve the leader's order decision even without a discussion window.
   if(s.phase==='talk'&&x.job==='意见领袖'&&!p.orderSet&&skillOptions(s).action==='order')
@@ -73,10 +72,8 @@ export function actionBar(s){
     return bar(key('discussion',label,ready?'back':'check',ready?'secondary discussion-ready':'primary'));
   }
   if(s.phase!=='turn')return '';
-  if(s.giftDecision)return bar(key('passGift','本轮不送','','secondary')+key('skill','赠送道具','skill'));
-  if(x.job==='慈善家'&&done(s)&&!x.plan.passGift&&skillOptions(s).action)
-    return bar(key('skill','结算前赠送道具','skill'));
-  if(x.gift&&!x.gift.stat&&(s.current!==x.seat||done(s)))return bar(key('donate','收到赠礼 · 选择转移基因','people'));
+  if(needsSwapReply(s))return bar(key('donate','选择交出的道具','people'));
+  if(x.swapUse)return bar(key('passSwapUse','跳过','','secondary')+key('swapUse','使用'+esc(x.swapUse),'list'));
   if(s.current!==x.seat||done(s))return '';
   if(l?.choose?.length||l?.gold)return bar(key('bag',l.gold?'金条兑换 · 选 1 张':'选留道具 · 最多 2 张','list'));
   if(x.over)return bar(key('bag','整理背包 · 超重 '+(x.weight-x.load)+' 点','list'));
@@ -96,7 +93,7 @@ export function endChoices(s){
   if(!x.shadow){
     values.push(['毒气票',p.vote?p.vote+' · '+p.weight+' 票':'无可投楼层']);
     if(p.rocket)values.push(['火箭筒',[p.rocket,name(p.rocket)].filter(Boolean).join(' ')]);
-    if(p.gift)values.push(['赠送',p.gift.to+' 号 · '+p.gift.item]);
+    if(p.gift)values.push(['交换',p.gift.to+' 号 · '+p.gift.item]);
     if(p.juice?.length){
       const bySeat=new Map();
       for(const {to} of p.juice)bySeat.set(to,(bySeat.get(to)||0)+1);

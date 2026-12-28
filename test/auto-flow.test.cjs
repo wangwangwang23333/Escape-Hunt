@@ -294,60 +294,55 @@ test('流程设置独立保存，拒绝非布尔开关和畸形开局参数',asy
   assert.equal(manual.skipDiscussion,true);
 });
 
-async function pendingGift(t){
-  const game=await table(t);
-  const {start,deal,sheet,read,act,waitFor,unchanged}=game;
+test('自动模式等待开局超重和前置位回牌，最后一人交换结束后才结算',async t=>{
+  const {start,deal,sheet,read,act,waitFor,unchanged,host}=await table(t);
   await start({autoAdvance:true,skipDiscussion:true,jobs:['慈善家','富豪']});
   const donor=(await read(1)).sheet.job==='慈善家'?1:2,receiver=3-donor;
   await sheet(donor,'build',{location:'103',power:3,speed:3,load:4});
   await sheet(receiver,'build',{location:'B103',power:5,speed:3,load:2});
-  assert.equal((await read(receiver)).sheet.over,true);
   await unchanged();
   await sheet(receiver,'discard',{item:'金条'});
   await deal();
-  const {order}=await waitFor('turn');
-  for(const seat of order){
+  await host('order',{order:[receiver,donor]});
+  await waitFor('turn');
+  for(const seat of [receiver,donor]){
     await sheet(seat,'move',{path:seat===donor?['104','202']:['B104']});
-    if(seat===donor)await sheet(donor,'air',{round:1});
+    if(seat===donor){
+      await sheet(donor,'air',{round:1});
+      await sheet(donor,'skill',{to:receiver,item:'刀'});
+    }
     await sheet(seat,'vote',{level:'B7'});
     await act(seat,'done');
   }
   await unchanged();
-  assert.equal((await read(donor)).giftDecision,true);
-  for(const who of [undefined,'host',receiver]){
-    const state=await read(who);
-    assert.equal(state.giftDecision,undefined);
-    assert.doesNotMatch(JSON.stringify(state),/慈善家|passGift/);
-  }
-  return {...game,donor,receiver};
-}
-
-test('自动模式不绕过开局超重、赠礼选基因或下一轮的强制弃牌',async t=>{
-  const {sheet,donor,receiver,unchanged,read,waitFor,act,deal}=await pendingGift(t);
-  await sheet(donor,'skill',{to:receiver,item:'刀'});
-  await unchanged();
-  assert.equal((await read(receiver)).sheet.gift.item,'刀');
-  await sheet(receiver,'donate',{stat:'power'});
+  assert.deepEqual((await read(receiver)).sheet.gift.choices,['金条']);
+  assert.equal((await read()).swapPending,true);
+  await sheet(receiver,'donate',{item:'金条'});
   await waitFor('items');
   await act(1,'items',noItems);
   await act(2,'items',noItems);
-  await deal();
-  assert.equal((await read(receiver)).sheet.over,true);
-  await unchanged();
-  await sheet(receiver,'discard',{item:'刀'});
-  assert.equal((await waitFor('turn')).round,2);
+  assert.deepEqual((await read(receiver)).sheet.bag,['金条','刀']);
+  assert.deepEqual((await read(donor)).sheet.bag,['刀','金条']);
 });
 
-test('仅慈善家本人可放弃结算前赠送，操作后自动结算且不转移物品',async t=>{
-  const {act,donor,receiver,unchanged,read,waitFor}=await pendingGift(t);
-  await act('host','sheet',{op:'passGift'},403);
-  await act(receiver,'sheet',{op:'passGift'},409);
-  await unchanged();
-  const passed=await act(donor,'sheet',{op:'passGift'});
-  assert.equal(passed.giftDecision,undefined);
+test('首位没有交换对象，不能在全员完成后再发动，自动模式不等待',async t=>{
+  const {start,sheet,read,act,waitFor,host}=await table(t);
+  await start({autoAdvance:true,skipDiscussion:true,openingBattle:false,initiative:false,jobs:['慈善家','富豪']});
+  const a=(await read(1)).sheet.job==='慈善家'?1:2,b=3-a;
+  await sheet(a,'build',{location:'103',power:3,speed:3,load:4});
+  await sheet(b,'build',{location:'B103',power:3,speed:3,load:4});
+  await host('order',{order:[a,b]});await waitFor('turn');
+  for (const seat of [a,b]){
+    await sheet(seat,'move',{path:seat===a?['104','202']:['B104']});
+    if(seat===a){
+      await sheet(a,'air',{round:1});
+      await act(a,'sheet',{op:'skill',to:b,item:'刀'},409);
+    }
+    await sheet(seat,'vote',{level:'B7'});await act(seat,'done');
+  }
+  await act(a,'sheet',{op:'skill',to:b,item:'刀'},403);
   await waitFor('items');
-  assert.deepEqual((await read(donor)).sheet.bag,['刀','刀']);
-  assert.deepEqual((await read(receiver)).sheet.bag,['金条','金条']);
+  assert.deepEqual((await read(a)).sheet.bag,['刀','刀']);
 });
 
 test('跳过讨论保留意见领袖排顺位的机会，按确认后的顺序行动',async t=>{
@@ -411,7 +406,7 @@ test('保留讨论时手机可结束和撤回，大屏显示进度，只有房�
   assert.match(board(await host('pause'),true),/data-act="resume"/);
 });
 
-test('跳过讨论时各端不显示讨论倒计时或交易入口，仍提示排顺位、加点和赠礼',async t=>{
+test('跳过讨论时各端不显示讨论倒计时或交易入口，仍提示排顺位、加点',async t=>{
   const {phoneView,board}=require('../public/views.js');
   const {actionBar}=require('../public/player-turn.js');
   const {stageTrack}=require('../public/sound.js');
@@ -429,7 +424,5 @@ test('跳过讨论时各端不显示讨论倒计时或交易入口，仍提示�
   }
   assert.match(actionBar(leader),/决定本轮顺位/);
   assert.match(actionBar({...leader,sheet:{...leader.sheet,points:1}}),/分配 1 点奖励/);
-  const donor={...leader,phase:'turn',current:2,finished:[1,2],giftDecision:true};
-  assert.match(actionBar(donor),/本轮不送.*赠送道具/);
-  assert.equal(actionBar({...donor,me:'screen'}),'');
+  assert.equal(actionBar({...leader,me:'screen'}),'');
 });

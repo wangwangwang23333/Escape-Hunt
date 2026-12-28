@@ -3,6 +3,7 @@
 const {randomInt}=require('node:crypto');
 const {neighbors,pathTo,floor}=require('../public/routes.mjs');
 const {styleFor}=require('./bot-style.cjs');
+const {swapTargets}=require('./bot-bag.cjs');
 const {destinationValues,pressure,forecastGas}=require('./bot-plan.cjs');
 const {depleted}=require('./bot-memory.cjs');
 const meal=require('./bot-meal.cjs');
@@ -130,7 +131,10 @@ function selectPath(room,s) {
     if (id==='201' && !final && s.hp>=7 && !risk.gas) points+=5;
     if (!feeding && fresh && ((id==='101'&&!s.bag.includes('水')) || (id==='B505'&&!s.bag.includes('粮食')))) points+=14;
     if (room.round===1 && id==='B501') points+=8;
-    if (id==='B503') points-=room.round>2?8:5;
+    if (id==='B503') {
+      const openingGifts=room.round===1 && fresh && swapTargets(room,s).length;
+      points+=openingGifts?20:room.round>2?-8:-5;
+    }
     if (!feeding && id==='B501' && !strong) points-=rivals*(s.hp<=5?9:5);
     if (id==='B701' && !hasDeaths) points-=9;
     if (strong || (s.job==='病毒携带者' && room.round>=2)) points+=activity*.4;
@@ -144,7 +148,7 @@ function selectPath(room,s) {
     if (['B107','B206','B301','202'].includes(id) && room.order.length>1) {
       points-=late*(id==='202'?7:5);
     }
-    if (id==='B304' && !s.gift) {
+    if (id==='B304') {
       if (final) points+=Math.min(10,s.speed+Math.max(0,s.load-s.weight));
       else {
         if (s.power<=2 && s.speed>=4 && s.weight<s.load) points+=8;

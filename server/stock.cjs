@@ -42,9 +42,7 @@ const count = (list, item) => list.reduce((n, x) => n + Number(x === item), 0);
 function free(room, s, item) {
   const held = room.phase === 'turn' ? s.plan.gift?.item === item :
     room.phase === 'talk' && room.game.trades?.some(t => t.from === s.seat && t.item === item);
-  const gift = room.game?.makeup;
-  const reserved = gift && gift.from === s.seat && gift.item === item;
-  return Math.max(0, count(s.bag, item) - (held ? 1 : 0) - (reserved ? 1 : 0));
+  return Math.max(0, count(s.bag, item) - (held ? 1 : 0));
 }
 function planned(s, item) {
   return count(s.plan.use || [], item) + Number(item === '火箭筒' && !!s.plan.rocket);
@@ -55,9 +53,7 @@ function give(room, s, item) {
 function requireFree(room, s, item, n = 1) {
   check(n <= count(s.bag, item), '持有的道具数量不足');
   check(n <= free(room, s, item), room.phase === 'talk' ?
-    (room.game.makeup?.from === s.seat && room.game.makeup?.item === item ?
-      '已为补送保留 1 张，请先撤回补送' : '已为交易保留 1 张，请先撤回交易请求') :
-    '已为赠礼保留 1 张，请减少数量或先取消赠送');
+    '已为交易保留 1 张，请先撤回交易请求' : '已为交换预留 1 张，请减少数量或先取消交换');
 }
 
 function exempt(s, item) {
@@ -192,7 +188,7 @@ function view(room, s) {
   const previous = s.job === '黑客' && !s.shadow && lastStock(room,s.seat);
   // The device is not consumed. It can act now even if it will be handed
   // over at settlement. Do not reveal pile state to anyone waiting to act.
-  const recycling = turn && bag.includes('循环回收装置');
+  const recycling = (turn || room.phase==='turn' && s.swapUse==='循环回收装置') && bag.includes('循环回收装置');
   const recycleReason = !recycling ? '' :
     s.recycled ? '本轮已用完回收机会' :
     choosing ? '请先完成垃圾场道具选择' :
@@ -322,6 +318,16 @@ function schedule(room, s, data) {
   s.plan.use = [...use.filter(x => x !== item), ...Array(n).fill(item)];
   if (item === '果汁' && !n) s.plan.juice = [];
 }
+// Keep only the uses still backed by a physical card after a discard or swap.
+function trimPlan(room, s, item) {
+  const left = free(room, s, item);
+  while (count(s.plan.use, item) > left) {
+    // Keep the earliest reservations and their targets paired in order.
+    s.plan.use.splice(s.plan.use.lastIndexOf(item), 1);
+    if (item === '果汁' && s.plan.juice) s.plan.juice.splice(count(s.plan.use, item));
+  }
+  if (item === '火箭筒' && !left) s.plan.rocket = '';
+}
 function action(room, s, data) {
   const {op, item} = data;
   const {game} = room;
@@ -331,20 +337,14 @@ function action(room, s, data) {
     requireFree(room, s, item);
     game.stock[s.location].push(remove(s, item));
     deal(game, s.location);
-    const left = free(room, s, item);
-    while (count(s.plan.use, item) > left) {
-      // Keep the earliest reservations and their targets paired in order.
-      s.plan.use.splice(s.plan.use.lastIndexOf(item), 1);
-      if (item === '果汁' && s.plan.juice) s.plan.juice.splice(count(s.plan.use, item));
-    }
-    if (item === '火箭筒' && !left) s.plan.rocket = '';
+    trimPlan(room, s, item);
     journey.note(room, s, 'discard', item, s.location);
     note(s, '丢弃：' + item);
     return;
   }
-  check(room.phase === 'turn' && room.current === s.seat, '还未轮到你使用物资', 403);
+  check(room.phase === 'turn' && (room.current === s.seat || s.swapUse), '还未轮到你使用物资', 403);
   if (op === 'dog') return dog(room, s, data.room);
-  check(s.plan.moved, '请先完成移动');
+  check(s.plan.moved || s.swapUse, '请先完成移动');
   if (op === 'keep') return keep(room, s, data.items);
   check(!s.choices?.length, '请先完成垃圾场道具选择');
   if (op === 'pick') {
@@ -411,4 +411,4 @@ function action(room, s, data) {
   }
 }
 
-module.exports = {STOCK, LIMIT, init, onRound, action, view, weight, over, remove, restoreDraws, free, give, planned, lastStock};
+module.exports = {STOCK, LIMIT, init, onRound, action, view, weight, over, remove, restoreDraws, free, give, trimPlan, planned, lastStock};

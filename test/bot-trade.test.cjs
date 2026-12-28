@@ -181,6 +181,22 @@ test('低血缺粮争取早动，只有按座位公开才参考对方职业，�
   assert.deepEqual(detective.order,[3,1,2]);
 });
 
+test('持有垃圾的慈善家争取后手，不为抢首位放弃可交换的目标',()=>{
+  const room=table({round:1,job:'慈善家'}),s=room.sheets.get('c');
+  room.order=[3,1,2];
+  s.bag=['垃圾'];
+  const request=propose(room);
+  assert.equal(request.item,'顺位卡');
+  assert.equal(request.to,2);
+  sheets.modify(room,'b',{op:'accept',from:3,tradeId:request.id});
+  assert.deepEqual(room.order,[2,1,3]);
+  respond(room,offer(room,'b','顺位卡'));
+  assert.deepEqual(room.order,[2,1,3]);
+  s.targeted=[1,2];
+  respond(room,offer(room,'b','顺位卡'));
+  assert.deepEqual(room.order,[3,1,2]);
+});
+
 test('普通玩家保护金条和武器，饮品师能挑卡，濒死时可用果汁求生', () => {
   for (const [job, hp, held, drink] of [
     ['黑客',8,'金条',false], ['黑客',5,'手枪',false],

@@ -7,7 +7,7 @@ const {join}=require('node:path');
 const play=require('../public/play.js');
 const {reveal}=require('../public/cards.js');
 const {guide}=require('../public/handbook.js');
-const {header,entry,phoneView,publicInfo}=require('../public/views.js');
+const {header,entry,phoneView,publicInfo,board}=require('../public/views.js');
 const stock=require('../server/stock.cjs');
 const manual=readFileSync(join(__dirname,'../public/manual.txt'),'utf8');
 play.setManual(manual);
@@ -38,6 +38,7 @@ function player(job,bag=[],moved=true){
       plan:{moved,use:[],juice:[],weight:job==='意见领袖'?5:1}
     }
   };
+  if(job==='慈善家'){s.order=[2,1,3];s.finished=[2];}
   const x=s.sheet;
   x.weight=stock.weight(x);
   x.over=stock.over(x);
@@ -189,7 +190,7 @@ const prompts={
   驯兽师:/派出猎犬/,催眠师:/尝试催眠/,黑客:/秘密关闭.*远程执行/,
   意见领袖:/本轮毒气票 · 5 票/,饮品师:/安排果汁/,
   私家侦探:/放弃移动并跟踪/,预言家:/提交死亡预告/,
-  慈善家:/垃圾 · 可赠 1 张.*安排赠送/,化学家:/新增毒气楼层伤害 \+2.*伤害 −2/
+  慈善家:/垃圾 × 1.*预留交换/,化学家:/新增毒气楼层伤害 \+2.*伤害 −2/
 };
 test('开局展示每种职业简介，技能页保留原表完整说明，行动中明确主动入口或自动效果',()=>{
   for(const [job,description] of jobs){
@@ -246,80 +247,111 @@ test('技能次数、顺位调整时点与受限目标会影响按钮和提示',
   hypno.finished=[2];hypno.sheet.targeted=[3];
   assert.match(pane(hypno),/暂无可催眠目标/);
   const giver=player('慈善家',['垃圾','垃圾','垃圾']);
-  giver.sheet.plan.gift={to:2,item:'垃圾',stat:'power'};
-  assert.match(pane(giver),/待赠 02 号.*余 2 张.*武力 \+1.*取消本轮赠送/);
+  giver.sheet.plan.gift={from:1,to:2,item:'垃圾',locked:false};
+  assert.match(pane(giver),/已预留.*02 号 垃圾.*取消交换/);
   const bartender=player('饮品师',['果汁'],false);
   assert.match(pane(bartender),/确认移动后/);
   bartender.phase='items';
   assert.match(pane(bartender),/行动页.*道具确认.*果汁/);
 });
 
-test('慈善家从背包点赠送带入道具，全员行动后仍可送或取消，不能选择已预选的物品',()=>{
+test('背包可直接选垃圾交换，已预选的牌不可选，本人行动期间可撤销',()=>{
   const s=player('慈善家',['垃圾','防毒面具','药片']),x=s.sheet;
   x.plan.use=['药片'];x.loot=stock.view(s,x);
   const bag=()=>pane(s,'bag');
-  assert.match(bag(),/data-act="skill"[^>]*data-id="防毒面具">赠送/);
+  assert.match(bag(),/data-act="skill"[^>]*data-id="防毒面具">交换/);
   assert.doesNotMatch(bag(),/data-act="skill"[^>]*data-id="药片"/);
-  assert.match(pane(s,'skill','防毒面具'),/value="防毒面具" selected/);
+  assert.match(pane(s,'skill','垃圾'),/value="垃圾" selected.*预留交换/);
   x.loot.choose=['绳索'];
   assert.doesNotMatch(bag(),/data-act="skill"/);
   x.loot.choose=null;
-  s.current=3;s.finished=[1,2];
-  assert.doesNotMatch(bag()+pane(s),/data-act="skill"|<form/);
-  s.finished.push(3);
-  assert.match(play.dashboard(s),/class="skill-action".*赠送道具/);
-  assert.match(pane(s),/id="skill".*安排赠送/);
-  assert.match(bag(),/data-id="垃圾">赠送/);
-  assert.doesNotMatch(bag(),/data-act="(?:discard|use)"/);
-  assert.doesNotMatch(pane({...s,demo:true}),/<form/);
-  x.plan.gift={to:2,item:'垃圾'};x.loot=stock.view(s,x);
+  x.plan.gift={from:1,to:2,item:'垃圾',locked:false};x.loot=stock.view(s,x);
   for(const html of [bag(),pane(s),play.dashboard(s)])assert.match(html,/data-act="cancelGift"/);
-  assert.doesNotMatch(bag(),/data-act="skill"/);
-  s.phase='review';
-  assert.doesNotMatch(bag()+pane(s)+play.dashboard(s),/cancelGift|安排赠送|补送/);
+  s.finished=[2,1];s.swapPending=true;x.plan.gift.locked=true;
+  assert.doesNotMatch(bag()+pane(s),/cancelGift|data-act="skill"|<form/);
+  assert.match(pane(s),/已锁定.*02 号 垃圾/);
+  assert.doesNotMatch(bag()+pane(s)+play.dashboard(s),/cancelGift|data-act="skill"|等对方选基因/);
 });
 
-test('补送只出现在有资格的自由讨论，保留交易入口，选人、同名卡预留与撤回都针对这份申请',()=>{
-  const s=player('慈善家',['垃圾','垃圾','水']),x=s.sheet;
-  s.phase='talk';s.current=null;x.ready=true;x.targeted=[2];
-  const page=()=>play.dashboard(s)+pane(s)+pane(s,'bag');
-  assert.doesNotMatch(page(),/补送|makeupGift/);
-  x.makeup={stage:'available'};
-  s.initiative={pending:true};assert.doesNotMatch(page(),/补送|makeupGift/);
-  s.initiative.pending=false;
-  assert.match(play.dashboard(s),/补送道具.*交易道具或顺位卡/);
-  assert.match(pane(s,'bag'),/data-id="水">补送/);
-  const skill=pane(s,'skill','水');
-  assert.match(skill,/不占本轮.*房主确认.*id="makeupGift".*03 号.*value="水" selected.*申请补送/);
-  assert.doesNotMatch(skill,/01 号|02 号/);
-  const fd=new FormData();fd.set('to','3');fd.set('item','水');
-  assert.deepEqual(play.sheetData({id:'makeupGift'},fd),{op:'makeupGift',item:'水',to:3});
-  x.makeup={stage:'sent',to:3,from:1,item:'垃圾',stat:null};
-  s.game.makeup=x.makeup;
-  x.trades=s.game.trades=[{from:1,to:2,item:'垃圾'}];
-  x.loot=stock.view(s,x);
-  assert.match(pane(s,'bag'),/待补送 03 号 1 张 · 交易给 02 号 1 张 · 可用 0 张.*撤回补送.*撤回交易/);
-  assert.match(pane(s),/等对方选基因.*撤回补送/);
-  assert.doesNotMatch(page(),/id="makeupGift"|安排赠送/);
-  x.makeup.stat='load';
-  assert.match(play.dashboard(s),/负重 \+1，待房主确认.*撤回补送/);
+test('慈善家只选顺位在前且已完成的存活玩家，首位或没人可换时说明原因',()=>{
+  const s=player('慈善家',['垃圾','水']),x=s.sheet;
+  s.publicJobs=['慈善家'];
+  const card=play.publicSkill(s,'慈善家');
+  assert.match(card,/排在你之前.*存活玩家.*非垃圾.*每轮 1 次/);
+  assert.doesNotMatch(card+pane(s),/每局 3 次|剩 [0-9] 次|次数用完|补送|转移/);
+  assert.deepEqual(play.skillOptions(s).people,[2]);
+  s.finished=[2,3];assert.deepEqual(play.skillOptions(s).people,[2]);
+  s.finished=[];assert.match(pane(s),/前面没有可交换/);
+  s.finished=[2];x.eligible=[1,3];assert.match(play.dashboard(s),/前面没有可交换/);
+  x.eligible=[1,2,3];s.order=[1,2,3];s.finished=[];
+  assert.match(play.dashboard(s),/你是首位/);
+  assert.doesNotMatch(pane(s)+phoneView(s)+pane(s,'bag'),/id="skill"|gift-item|结算前发起交换/);
+  s.order=[2,3,1];s.finished=[2,3];x.targeted=[2,4,5];
+  assert.deepEqual(play.skillOptions(s).people,[3]);
+  s.finished.push(1);
+  assert.doesNotMatch(pane(s)+phoneView(s)+pane(s,'bag'),/id="skill"|gift-item|结算前发起交换/);
+  s.phase='talk';s.current=null;
+  assert.doesNotMatch(pane(s)+play.dashboard(s)+pane(s,'bag'),/id="skill"|gift-item|补送/);
 });
 
-test('收到补送后点提示选基因，房主确认前可改选，保留最低速度及个人职业技能',()=>{
-  const s=player('富豪',['金条']),x=s.sheet;
-  s.phase='talk';s.current=null;x.ready=true;x.speed=1;x.load=0;
-  x.makeup={stage:'receive',to:1,from:2,item:'防毒面具',stat:null};
-  const form=()=>pane(s,'makeupStat');
-  assert.match(phoneView(s),/data-act="makeupStat".*收到补送/);
-  assert.match(form(),/02 号补送 防毒面具.*id="makeupStat".*value="power".*确认转移/);
-  assert.doesNotMatch(form(),/value="load"|value="speed"/);
-  x.makeup.stat='power';
-  assert.match(play.dashboard(s),/已选武力.*修改.*交易道具或顺位卡/);
-  assert.match(form(),/value="power" selected/);
-  assert.match(pane(s),/富豪/);
-  assert.doesNotMatch(pane(s)+pane(s,'bag'),/makeupGift|cancelMakeup/);
-  delete x.makeup;
-  assert.doesNotMatch(phoneView(s)+form(),/makeupStat|防毒面具/);
+test('被选者只从可换牌里单选，允许原有同名牌，确认后立即完成，不把收到的牌加入选择',()=>{
+  const s=player('富豪',['垃圾','水','水','粮食']),x=s.sheet;
+  s.current=2;s.finished=[1,2];s.swapPending=true;
+  x.gift={from:2,to:1,item:'防毒面具',choices:['水','粮食']};
+  const form=()=>pane(s,'donate');
+  assert.match(phoneView(s),/强制交换.*02 号给你 防毒面具.*data-act="donate"/);
+  assert.match(form(),/02 号交给你 防毒面具.*id="donate".*原背包.*role="radiogroup"/);
+  assert.equal(form().match(/type="radio"/g).length,2);
+  assert.doesNotMatch(form(),/value="(?:垃圾|防毒面具)"| checked|name="stat"/);
+  const fd=new FormData();fd.set('item','水');
+  assert.deepEqual(play.sheetData({id:'donate'},fd),{op:'donate',item:'水'});
+  x.gift.cancels=['水'];
+  assert.match(form(),/交出水会取消对应的预选/);
+  delete x.gift.cancels;
+  x.gift.item='水';x.gift.choices=['水'];
+  assert.match(form(),/value="水" checked.*立即交换，无法撤回/);
+  delete x.gift;
+  assert.doesNotMatch(phoneView(s)+form(),/data-act="donate"|id="donate"|已选交出/);
+});
+
+test('等待交换时保留倒计时，其他玩家和公屏不显示结算、交换内容或身份',()=>{
+  const s=player('富豪',['水']);s.current=2;s.finished=[1,2];s.swapPending=true;
+  const screen=board({...s,me:'screen',sheet:null},false);
+  for(const html of [screen,phoneView(s)]){
+    assert.match(html,/等待确认/);
+    assert.match(html,/data-time/);
+    assert.doesNotMatch(html,/全员行动结束|等待结算|开始结算|结算准备|强制交换|慈善家|data-act="donate"/);
+  }
+});
+
+test('慈善家只能使用或跳过换到的新道具，不能改先前用量、果汁或其他行动',()=>{
+  const s=player('慈善家',['药片','药片','水','果汁']),x=s.sheet;
+  s.finished=[2,1];s.swapPending=true;x.plan.use=['药片'];x.swapUse='药片';
+  assert.deepEqual(play.swapUseAction(s),{op:'use',item:'药片',count:2});
+  assert.match(phoneView(s),/data-act="passSwapUse".*跳过.*data-act="swapUse".*使用药片/);
+  assert.doesNotMatch(pane(s,'bag')+play.dashboard(s),/data-act="(?:use|discard|skill|juice|vote|done)"|使用水/);
+  x.swapUse='果汁';
+  assert.deepEqual(play.swapUseAction(s),{op:'use',item:'果汁',count:1});
+  x.swapUse='循环回收装置';assert.deepEqual(play.swapUseAction(s),{act:'recycle'});
+  x.swapUse='火箭筒';assert.deepEqual(play.swapUseAction(s),{act:'rocket'});
+  assert.doesNotMatch(pane(s,'rocket'),/取消袭击/);
+  delete x.swapUse;
+  assert.doesNotMatch(phoneView(s),/data-act="(?:swapUse|passSwapUse)"/);
+});
+
+test('结算回执仅在当轮双方手机上显示，失败时不误报扣牌',()=>{
+  const s=player('富豪'),x=s.sheet;s.phase='review';
+  const r=x.swapResult={from:2,to:1,round:2,success:true,give:'水',receive:'垃圾'};
+  assert.match(phoneView(s),/与 02 号交换 · 交出 水，获得 垃圾/);
+  assert.doesNotMatch(publicInfo(s),/与 02 号交换|交出 水/);
+  r.from=1;r.to=3;r.give='垃圾';r.receive='水';
+  assert.match(phoneView(s),/与 03 号交换 · 交出 垃圾，获得 水/);
+  r.success=false;delete r.give;delete r.receive;
+  assert.match(phoneView(s),/交换失败，双方保留原牌/);
+  r.from=2;
+  assert.doesNotMatch(phoneView(s),/交换失败/);
+  r.from=1;s.round++;
+  assert.doesNotMatch(phoneView(s),/交换失败/);
 });
 
 test('满座时预言家可以多选，排除本人和暗影，不获得排顺位或额外票',()=>{
@@ -568,13 +600,13 @@ test('一次确认处理可抽卡和技能，次数耗尽、已预留、无目�
   const {opportunity,actionBar,endChoices}=require('../public/player-turn.js');
   const s=player('慈善家',['水']),x=s.sheet;
   x.loot.canDraw=true;x.loot.limit=2;
-  assert.match(endChoices(s),/去抽卡.*去赠送.*跳过两项并提交/);
+  assert.match(endChoices(s),/去抽卡.*强制交换.*跳过两项并提交/);
   x.loot.give={水:0};assert.equal(opportunity(s,'done'),undefined);
   x.loot.give.水=1;x.targeted=[2,3];assert.equal(opportunity(s,'done'),undefined);
-  x.targeted=[];x.plan.gift={to:3,item:'水'};
-  assert.doesNotMatch(endChoices(s),/去赠送/);
+  x.targeted=[];x.plan.gift={to:2,item:'水'};
+  assert.doesNotMatch(endChoices(s),/强制交换/);
   delete x.plan.gift;s.finished=[1,2,3];s.current=3;
-  assert.match(actionBar(s),/结算前赠送道具/);
+  assert.equal(actionBar(s),'');
   assert.equal(opportunity(player('慈善家'),'done'),undefined);
   for(const [j,key] of [['催眠师','hypnosis'],['预言家','predict'],['驯兽师','dog']]){
     const a=player(j);a.sheet.plan[key]=true;

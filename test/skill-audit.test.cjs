@@ -476,23 +476,27 @@ test('跳过的行动不能被事后催眠，已催眠但没有走完指定路�
   assert.equal(person(3).hp,7);
 });
 
-test('黑客远程重分导致赠礼基因无效时，保留道具，清除旧选项并允许重选',()=>{
- const {person,view,turn,act,skill,resolve}=table('慈善家','黑客');
- person(1).bag=['垃圾','垃圾'];
+test('黑客远程重分后可向后手慈善家回牌，立即交换道具，双方基因不转移',()=>{
+ const {room,person,view,turn,act,skill,resolve}=table('黑客','慈善家','富豪');
+ person(1).bag=['垃圾','绳索'];
+ person(2).bag=['垃圾','垃圾'];
  turn(1);
- skill(1,{to:2,item:'垃圾'});
- act(2,'donate',{stat:'power'});
+ skill(1,{mode:'B304',power:0,speed:5,load:5});
  turn(2);
- skill(2,{mode:'B304',power:0,speed:5,load:5});
- assert.equal(view(2).gift.stat,undefined);
- assert.equal(view(1).plan.gift.stat,undefined);
- assert.equal(view(1).loot.free['垃圾'],1);
- assert.throws(()=>act(2,'donate',{stat:'power'}),/转移/);
- act(2,'donate',{stat:'load'});
+ skill(2,{to:1,item:'垃圾'});
+ assert.ok(!view(1).gift);
+ assert.throws(()=>act(1,'donate',{item:'绳索'}),{status:409});
+ assert.equal(view(2).loot.free['垃圾'],1);
+ room.finished.push(2);
+ assert.deepEqual(view(1).gift.choices,['绳索']);
+ assert.throws(()=>act(1,'donate',{stat:'power'}),{status:409});
+ act(1,'donate',{item:'绳索'});
+ assert.deepEqual(person(1).bag,['垃圾','垃圾']);
+ assert.deepEqual(person(2).bag,['垃圾','绳索']);
+ assert.throws(()=>act(1,'donate',{item:'绳索'}),{status:409});
+ turn(3);
  resolve();
- assert.deepEqual([person(1).load,person(2).load],[5,4]);
- assert.deepEqual(person(1).bag,['垃圾']);
- assert.deepEqual(person(2).bag,['垃圾']);
+ assert.deepEqual([person(1),person(2)].map(p=>[p.power,p.speed,p.load]),[[0,5,5],[3,3,4]]);
 });
 
 test('十人预告拒绝超额且不扣名额，猜错也计入，仍可预告 10 号和重复预告上轮目标',()=>{

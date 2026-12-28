@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const sheets = require('../server/sheets.cjs');
 const bots = require('../server/bots.cjs');
 const stock = require('../server/stock.cjs');
+const {trackTarget}=require('../server/bot-detective.cjs');
 const {floor} = require('../public/routes.mjs');
 
 function table(job, data={}, {round=1, hazards=[], itemStage=true}={}) {
@@ -115,16 +116,150 @@ test('化学家优先降低脚下毒气，黑客可远程解毒并关闭其他�
   assert.notEqual(hack.bot.plan.blockedRoom,hack.bot.location);
 });
 
-test('人机慈善家只在有可送道具时赠给真人，须等待对方选择基因',()=>{
+test('人机慈善家只能选前位，真人回牌即成交，双方属性不变',()=>{
   const {room,bot,other,play}=table('慈善家',{bag:['果汁','垃圾']});
-  play('B103');room.finished=[10,1];
-  assert.deepEqual(bot.plan.gift,{to:1,from:10,item:'果汁'});
-  assert.match(sheets.blockers(room),/赠礼/);
-  sheets.modify(room,'phone',{op:'donate',stat:'power'});
+  room.order=[1,10];room.finished=[1];
+  other.bag=['绳索'];
+  play('B103');
+  assert.equal(bot.plan.gift.item,'垃圾');
+  assert.equal(bot.plan.gift.to,1);
+  assert.ok(!sheets.view(room,'phone').gift);
+  room.finished.push(10);
+  bots.respond(room);
+  assert.deepEqual(sheets.view(room,'phone').gift.choices,['绳索']);
+  assert.ok(sheets.blockers(room));
+  sheets.modify(room,'phone',{op:'donate',item:'绳索'});
   assert.equal(sheets.blockers(room),'');
+  assert.ok(!sheets.view(room,'phone').gift);
+  assert.deepEqual(other.bag,['垃圾']);
+  assert.ok(bot.bag.includes('绳索'));
+  assert.deepEqual(bot.targeted,[1]);
   sheets.resolve(room);
-  assert.ok(other.bag.includes('果汁'));
-  assert.equal(bot.power,4);
+  for (const p of [bot,other]) assert.deepEqual([p.power,p.speed,p.load],[3,3,4]);
+});
+
+test('慈善家首位不能发动，末轮不再为无效交换保留垃圾',()=>{
+  const {room,bot,play}=table('慈善家',{location:'B502',bag:['垃圾']},{round:6});
+  room.game.stock.B501=[];
+  play('B501');
+  assert.ok(!bot.plan.gift);
+  assert.ok(!bot.bag.includes('垃圾'));
+});
+
+test('人机第 4 次仍可换物，已成交的目标不再选择',()=>{
+  const {room,bot,play}=table('慈善家',{location:'B502',targeted:[2,3,4],bag:['垃圾','果汁']},{round:4});
+  room.order=[1,10,2,3,4];room.finished=[1];
+  room.game.stock.B501=[];
+  play('B501');
+  assert.equal(bot.plan.gift.item,'垃圾');
+  assert.equal(bot.plan.gift.to,1);
+  const repeat=table('慈善家',{location:'B502',targeted:[1],bag:['垃圾','果汁']},{round:5});
+  repeat.room.order=[1,10];repeat.room.finished=[1];
+  repeat.room.game.stock.B501=[];
+  repeat.play('B501');
+  assert.ok(!repeat.bot.plan.gift);
+  assert.ok(!repeat.bot.bag.includes('垃圾'));
+});
+
+test('人机慈善家按公开血量选人，看不到别人身上是否有道具',()=>{
+  const {room,bot,other,play}=table('慈善家',{bag:['垃圾']});
+  room.players.get('phone').score=6;
+  room.players.set('lead',{id:'lead',seat:2,score:9});
+  room.sheets.set('lead',{...structuredClone(other),seat:2});
+  room.players.set('later',{id:'later',seat:3,score:10});
+  room.sheets.set('later',{...structuredClone(other),seat:3});
+  room.order=[1,2,10,3];room.finished=[1,2];
+  for(const p of [other,room.sheets.get('lead'),room.sheets.get('later')])
+    for(const key of ['location','bag','power','speed','load','job','hp'])
+      Object.defineProperty(p,key,{get(){throw Error('越权读取 '+key)}});
+  play('B103');
+  assert.equal(bot.plan.gift.to,2);
+});
+
+test('人机从行动结束后的原背包回牌，优先同名或低价值道具，保留口粮、武器和预选道具',()=>{
+  for(const [bag,offer,expected,round,use=[]] of [
+    [['绳索','药片'],'药片','药片',2],
+    [['手枪','粮食','水','绳索','垃圾'],'垃圾','绳索',3],
+    [['防毒面具','防毒面具','水'],'垃圾','防毒面具',4],
+    [['手枪','肾上腺素'],'水','肾上腺素',6],
+    [['药片','金条'],'垃圾','金条',3,['药片']],
+    [['药片'],'垃圾','药片',3,['药片']],
+    [['垃圾','手枪'],'垃圾','手枪',2],
+    [['垃圾'],'垃圾',null,2]
+  ]){
+    const {room,bot,other}=table('雇佣兵',{bag:[...bag]},{round});
+    bot.plan.use=[...use];
+    Object.assign(other,{job:'慈善家',bag:[offer]});
+    room.finished=[10];room.current=1;
+    sheets.modify(room,'phone',{op:'move',path:['104']});
+    sheets.modify(room,'phone',{op:'skill',to:10,item:offer});
+    bots.respond(room);
+    assert.ok(!sheets.view(room,'bot').gift);
+    room.finished.push(1);
+    bots.respond(room);
+    bots.respond(room);
+    assert.ok(!sheets.view(room,'bot').gift);
+    if(sheets.view(room,'phone').swapUse) sheets.modify(room,'phone',{op:'passSwapUse'});
+    assert.equal(sheets.blockers(room),'');
+    if(expected) assert.deepEqual(bot.bag,bag.toSpliced(bag.indexOf(expected),1).concat(offer));
+    else assert.deepEqual(bot.bag,bag);
+    assert.deepEqual(bot.plan.use,use.filter(x=>bot.bag.includes(x)));
+    assert.deepEqual(other.targeted,expected?[10]:[]);
+    assert.deepEqual(other.bag,[expected||offer]);
+    sheets.resolve(room);
+  }
+});
+
+test('人机慈善家在真人回牌后仅处理新牌一次，下一位不必等待全轮结束',()=>{
+  for(const [item,interactive] of [
+    ['火箭筒',true],['循环回收装置',true],['药片',true],['肾上腺素',true],['果汁',true],
+    ['水',false],['粮食',false],['水',true]
+  ]){
+    const {room,bot,other,play}=table('慈善家',{bag:['垃圾']},{round:3});
+    room.players.set('later',{id:'later',seat:2,score:10});
+    room.sheets.set('later',{...structuredClone(other),seat:2});
+    room.order=[1,10,2];room.finished=[1];
+    room.game.interactive=interactive;
+    room.game.spent=['药片'];
+    other.bag=[item];
+    play('B103');
+    room.finished.push(10);
+    bots.respond(room);
+    assert.ok(sheets.blockers(room));
+    sheets.modify(room,'phone',{op:'donate',item});
+    assert.deepEqual(bot.bag,[item]);
+    if(item!=='水'||!interactive) assert.equal(sheets.view(room,'bot').swapUse,item);
+    bots.respond(room);
+    assert.ok(!sheets.view(room,'bot').swapUse);
+    assert.equal(sheets.blockers(room),'');
+    if(item==='火箭筒') assert.ok(bot.plan.rocket && bot.plan.rocket!==bot.location);
+    else if(item==='循环回收装置') assert.deepEqual(bot.bag,[item,'药片']);
+    else assert.deepEqual(bot.plan.use,interactive?[]:[item]);
+    const after=structuredClone(bot);
+    bots.respond(room);
+    assert.deepEqual(bot,after);
+  }
+});
+
+test('人机慈善家拆分空投后超重，保留换回的牌并结束等待，下轮再整理',()=>{
+  for (const item of ['火箭筒','水']) {
+    const {room,bot,other,play}=table('慈善家',{load:1,bag:['果汁','果汁'],bundle:[['果汁','果汁']]},{round:3});
+    room.order=[1,10];room.finished=[1];other.bag=[item];
+    play('B103');
+    room.finished.push(10);
+    sheets.modify(room,'phone',{op:'donate',item});
+    assert.equal(bot.swapUse,item);
+    assert.ok(stock.over(bot));
+    bots.respond(room);
+    assert.equal(sheets.blockers(room),'');
+    assert.deepEqual(bot.bag,['果汁',item]);
+    assert.equal(bot.plan.rocket,'');
+    assert.deepEqual(bot.plan.use,[]);
+    room.round++; room.phase='talk'; room.finished=[];
+    sheets.onRound(room);
+    bots.prepare(room);
+    assert.equal(stock.over(bot),false);
+  }
 });
 
 test('根据毒气和水粮实际伤害用药，旧模式也可在零血时自救',()=>{
@@ -231,7 +366,10 @@ test('职业起手能走到目标物资区，黑客留技能至有威胁的轮�
   opener.room.phase='talk';
   opener.room.game.botStyle='aggressive';
   bots.prepare(opener.room);
-  assert.equal(opener.bot.location,'103');
+  assert.ok(['103','B307','B402','B603'].includes(opener.bot.location));
+  const firstBuild=structuredClone(opener.bot);
+  bots.prepare(opener.room);
+  assert.deepEqual(opener.bot,firstBuild);
   const first=table('黑客');
   first.play('B103');
   assert.equal(first.bot.used.remote,undefined);
@@ -281,12 +419,71 @@ test('私家侦探武力足够时根据公开生命追击领先者，不重复�
   assert.equal(repeat.bot.used.track,undefined);
 });
 
+test('侦探根据上轮公开生死变化跟踪尚未行动的新暗影，可以抽取停尸间遗物',()=>{
+  const {room,bot,other,play}=table('私家侦探',{location:'103',speed:1},{round:3});
+  Object.assign(other,{shadow:true,location:'B701'});
+  room.history=[{round:2,hpSteps:{6:[{seat:10},{seat:1}],7:[{seat:1,shadow:true},{seat:10}]}}];
+  room.game.stock.B701=['药片'];
+  play();
+  assert.equal(bot.location,'B701');
+  assert.deepEqual(bot.targeted,[1]);
+  assert.equal(bot.used.track,1);
+  assert.ok(bot.bag.includes('药片'));
+});
+
+test('侦探不跟踪旧暗影、已行动暗影，也不为遗物放弃急救、餐厅或冒险吃毒',()=>{
+  const {room,other}=table('私家侦探',{hp:4},{round:3});
+  other.shadow=true;
+  const s=sheets.view(room,'bot');
+  const steps={6:[{seat:1}],7:[{seat:1,shadow:true}]};
+  room.history=[{round:2,hpSteps:steps}];
+  for(const key of ['sheets','personal'])Object.defineProperty(room,key,{get(){throw Error(key)}});
+  for(const key of ['stock','safe','blocked'])Object.defineProperty(room.game,key,{get(){throw Error(key)}});
+  const decide=(fields={},goal='B104')=>trackTarget(room,{...s,...fields},goal);
+  assert.equal(decide(),1);
+  for (const goal of ['B301','B204','B701']) assert.equal(decide({},goal),undefined);
+  for (const change of [{targeted:[1]},{used:{track:3}},{revived:true},{forced:'B701'},
+      {gas:['B701']},{gas:['B701'],boost:true},{weight:s.load},{eligible:[1,10]}]) {
+    assert.equal(decide(change),undefined);
+  }
+  assert.equal(decide({gas:['B701'],bag:['防毒面具']}),1);
+  room.finished=[1]; assert.equal(decide(),undefined);
+  room.finished=[]; steps[6][0].shadow=true; assert.equal(decide(),undefined);
+  steps[6]=[]; assert.equal(decide(),undefined);
+  steps[6]=[{seat:1}]; room.history[0].round=1; assert.equal(decide(),undefined);
+});
+
+test('侦探只按公开到座位的职业避战，优先在相近血量的已行动玩家中选择',()=>{
+  const {room}=table('私家侦探',{power:5,bag:['手枪']});
+  const s=sheets.view(room,'bot');
+  room.players.get('phone').score=10;
+  room.players.set('p2',{id:'p2',seat:2,score:9});
+  room.finished=[1,2];room.order=[1,2,10];s.eligible=[1,2,10];
+  room.game.publicJobs=['私家侦探','雇佣兵','化学家'];
+  const decide=roll=>trackTarget(room,s,'B104',roll);
+  assert.equal(decide(()=>0),1);
+  assert.equal(decide(n=>n-1),2);
+  room.game.publicJobSeats=new Map([['phone','雇佣兵']]);
+  assert.equal(decide(()=>0),2);
+  room.game.publicJobSeats.set('p2','病毒携带者');
+  assert.equal(decide(()=>0),undefined);
+});
+
+test('化学家不冒险给自己叠致命毒伤，有面具时仍可增毒',()=>{
+  for (const protectedSeat of [false,true]) {
+    const {bot,play}=table('化学家',{location:'B202',hp:3,bag:protectedSeat?['防毒面具']:[]});
+    play('B203');
+    assert.equal(bot.plan.chem,protectedSeat?'plus':'');
+  }
+});
+
 test('餐厅免水粮时猎犬优先补枪，慈善家不把关键武器拱手送人',()=>{
   const dog=table('驯兽师',{location:'B203'},{round:3});
   dog.play('B204');
   assert.equal(dog.bot.used.dog,1);
   assert.ok(dog.bot.bag.some(x=>['刀','手枪','霰弹枪'].includes(x)));
   const charity=table('慈善家',{bag:['手枪','手枪']});
+  charity.room.order=[1,10];charity.room.finished=[1];
   charity.play('B103');
   assert.equal(charity.bot.plan.gift,undefined);
 });

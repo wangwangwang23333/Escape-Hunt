@@ -4,7 +4,9 @@ const sheets = require('./sheets.cjs');
 const {DOG_LIMIT} = require('../public/role-limits.js');
 const stock = require('./stock.cjs');
 const {styleFor} = require('./bot-style.cjs');
+const {swapTargets} = require('./bot-bag.cjs');
 const {safeDining} = require('./bot-meal.cjs');
+const {canPursue,chaseable} = require('./bot-detective.cjs');
 const {pathTo} = require('../public/routes.mjs');
 
 const supplies = ['水', '粮食'];
@@ -16,11 +18,13 @@ const bots = room => room.examples.filter(p => p.bot);
 const needsFood = (room, s) => room.round >= 2 && !s.revived;
 const missing = s => supplies.filter(card => !s.loot.give[card]).length;
 
+const canSwap=(room,s)=>swapTargets(room,s).length>0;
+const swapCard=s=>s.job==='慈善家' && ['垃圾','绳索','果汁'].some(x=>s.loot.give[x]>0);
+
 // Match the settlement decision: a normal roll can lose the entire bag.
-// A mixer controls the faces, and a charity can give the bottle instead.
+// A mixer controls the faces, and a charity can offer the bottle in an exchange.
 function wantsJuice(room, s) {
-  if (s.job === '饮品师' || (s.job === '慈善家' &&
-      s.eligible.some(n => n !== s.seat && !s.targeted.includes(n)))) return true;
+  if (s.job === '饮品师' || canSwap(room,s)) return true;
   if (s.hp <= 2 && !s.bag.includes('药片')) return true;
   if (s.bag.includes('金条')) return false;
   if (room.round === room.rounds) return true;
@@ -52,7 +56,7 @@ function useful(room, s, item) {
   if (slots <= reserve && reserve > 0) {
     if (copies && (ration || ['肾上腺素','火箭筒'].includes(item))) return false;
     if (item === '绳索' || (item === '刀' && s.combat?.gun && styleFor(room,s.seat) !== 'aggressive')) return false;
-    if (item === '果汁' && s.hp > 2 && s.job !== '慈善家') return false;
+    if (item === '果汁' && s.hp > 2 && !canSwap(room,s)) return false;
   }
   return true;
 }
@@ -115,6 +119,11 @@ function decision(room, s, {item, from, want}) {
   if (want) return {accept:improvesMeals(room,s,want,item)};
   if (item === '顺位卡') {
     const rank = room.order.indexOf(from);
+    if (swapCard(s)) {
+      const order=room.order.map(n=>n===from?s.seat:n===s.seat?from:n);
+      const after=swapTargets(room,s,order).length>0;
+      if (after!==canSwap(room,s)) return {accept:after};
+    }
     return {accept:rank >= 0 && rank < room.order.indexOf(s.seat)};
   }
   if (!useful(room, s, item)) return {accept:false};
@@ -171,9 +180,9 @@ function respond(room, offerId) {
 }
 
 function surplus(room, s) {
-  // A trade transfers a card outright. Keep charity gifts, weapons, gold
+  // A trade transfers a card outright. Keep swap cards, weapons, gold
   // and the next meal. A player already in a draw room can discard there.
-  if (s.job === '慈善家' || s.bag.includes('次元口袋') || s.weight < s.load || s.loot.canDiscard) return;
+  if (canSwap(room,s) || s.bag.includes('次元口袋') || s.weight < s.load || s.loot.canDiscard) return;
   if (needsFood(room,s) && missing(s)) return;
   const keep = room.round < room.rounds && needsFood(room,s) ? 2 : 1;
   return supplies.find(item => s.loot.give[item] > keep && stock.weight(without(s,item)) < s.weight);
@@ -194,7 +203,7 @@ function wantsFirst(room,s,goal) {
   // Going first secures a chance at a limited draw. The cafeteria serves
   // everyone, so there is no similar gain from reaching it first.
   const hungry = needsFood(room,s) && missing(s) && !(s.boost && s.hp === 1);
-  if (s.forced) return false;
+  if (s.forced || (swapCard(s) && canSwap(room,s))) return false;
   if (s.job === '催眠师' && (s.used.hypnosis || 0) < 4 && s.hp > 3 && s.bag.includes('火箭筒') &&
       s.eligible.some(n => n !== s.seat && !s.targeted.includes(n))) return true;
   if (goal === 'B204') return false;
@@ -208,13 +217,12 @@ function wantsFirst(room,s,goal) {
 }
 
 function wantsLast(room,s) {
+  if (swapCard(s)) return !canSwap(room,s);
   // Tracking a player who has already acted can put the detective into a
   // known fight. Only give up first pick if movement would use that option.
   if (s.job !== '私家侦探' || s.revived || s.forced || (s.used.track || 0) >= 3 ||
       (needsFood(room,s) && missing(s))) return false;
-  const style = styleFor(room,s.seat);
-  return (s.combat.gun && s.combat.strength >= (style === 'aggressive' ? 5 : 7) && s.hp >= 5) ||
-    (s.speed <= 2 && s.hp >= 6 && style !== 'cautious');
+  return canPursue(room,s);
 }
 
 // Use public readiness, score, order and explicitly revealed occupations,
@@ -231,7 +239,7 @@ function propose(room) {
     const {id, seat} = actors[(i + room.round - 1) % actors.length];
     if (!ready.includes(seat)) continue;
     const s = sheets.view(room, id);
-    if (s.shadow || s.trades.length || s.makeup || s.plan.tradeReply) continue;
+    if (s.shadow || s.trades.length || s.plan.tradeReply) continue;
     const others = roster.filter(p => p.seat !== seat && s.eligible.includes(p.seat) &&
       !(room.game.botTrade?.round === room.round - 1 && room.game.botTrade.to === p.seat));
     if (!others.length) continue;
@@ -249,14 +257,14 @@ function propose(room) {
     if (exchange) continue;
     const rank = room.order.indexOf(seat);
     if (rank >= Math.floor(room.order.length / 2) && wantsFirst(room,s,reachableGoal(room,s))) {
-      // Bots refuse to move backwards. A human, particularly a detective,
-      // may want extra time to observe completed moves.
+      // A detective may prefer to watch earlier moves.
       const priority = p => room.game.publicJobSeats?.get(p.id) === '私家侦探' ? 1 : 0;
       const earlier = others.filter(p => !p.bot && room.order.indexOf(p.seat) < rank)
         .sort((a,b) => priority(b) - priority(a) || room.order.indexOf(a.seat) - room.order.indexOf(b.seat));
       if (earlier.length) exchange = {id,to:earlier[0].seat};
-    } else if (rank === 0 && wantsLast(room,s)) {
-      const later = others.filter(p => !s.targeted.includes(p.seat) && room.order.indexOf(p.seat) > rank)
+    } else if ((rank === 0 || s.job==='慈善家') && wantsLast(room,s)) {
+      const later = others.filter(p => !s.targeted.includes(p.seat) && room.order.indexOf(p.seat) > rank &&
+        (s.job!=='私家侦探' || chaseable(room,p)))
         .sort((a,b) => room.order.indexOf(b.seat) - room.order.indexOf(a.seat))[0];
       if (later) exchange = {id,to:later.seat};
     }

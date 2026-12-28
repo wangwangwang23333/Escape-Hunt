@@ -512,7 +512,7 @@ test('饮品师两瓶果汁须分给不同玩家，重复目标、重复效果�
   assert.deepEqual((await api.state(a)).sheet,after.sheet);
 });
 
-test('顺位交换和赠礼均由手机确认，公开结果不含道具，撤销后属性和物资逐项复原',async t=>{
+test('顺位和同名道具交换均由手机确认，结果私密，撤销恢复原样',async t=>{
   const api=await setup(t);
   const seats=[await api.joinSeat(1),await api.joinSeat(2)];
   await api.run('start',{...settings,guided:true,jobs:['慈善家','富豪']});
@@ -527,17 +527,23 @@ test('顺位交换和赠礼均由手机确认，公开结果不含道具，撤�
   assert.deepEqual(s.order,[first,last]);
   await use(b,'offer',{to:first,item:'金条'});s=await use(a,'accept',{from:last});
   assert.deepEqual(s.sheet.bag,['金条']);
+  s=await api.run('order',{order:[last,first]});
   await api.next(s);
+  await use(b,'move',{path:['B106']});s=await use(b,'vote',{level:'B7'});s=await api.act(b,'done',position(s));
   await use(a,'move',{path:['104']});await use(a,'skill',{to:last,item:'金条'});
   s=await use(a,'vote',{level:'B7'});await api.act(a,'done',position(s));
-  await use(b,'move',{path:['B106']});s=await use(b,'vote',{level:'B7'});s=await api.act(b,'done',position(s));
+  s=await api.state(b);
   await api.next(s,false,409);
-  await use(b,'donate',{stat:'invalid'},409);s=await use(b,'donate',{stat:'power'});
+  await use(b,'donate',{stat:'power'},409);s=await use(b,'donate',{item:'金条'});
   const pub=await api.next(s);
   assert.doesNotMatch(JSON.stringify(pub),/金条|慈善家|富豪/);
-  assert.equal((await api.state(a)).sheet.power,4);
-  assert.equal((await api.state(b)).sheet.power,2);
-  assert.equal((await api.state(b)).sheet.bag.length,3);
+  const after=(await api.state(a)).sheet,other=(await api.state(b)).sheet;
+  assert.equal(after.power,3);
+  assert.equal(other.power,3);
+  assert.deepEqual(after.targeted,[last]);
+  assert.deepEqual(after.bag,['金条']);
+  assert.deepEqual(other.bag,['金条','金条']);
+  assert.equal(other.swapResult.success,true);
   await api.run('undo');assert.deepEqual((await api.state(b)).sheet,s.sheet);
 });
 

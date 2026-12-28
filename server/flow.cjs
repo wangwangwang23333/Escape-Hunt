@@ -1,7 +1,7 @@
 'use strict';
 
 const sheets = require('./sheets.cjs');
-const {give} = require('./stock.cjs');
+
 
 function options(source) {
   const out = {};
@@ -21,23 +21,12 @@ function discussion(room) {
   return {total:humans.length, confirmed:humans.filter(s=>s.plan.discussionDone).map(s=>s.seat)};
 }
 
-// Do not silently close a human donor's second opportunity at settlement.
-// Only the donor receives this prompt, never the host or a different seat.
-function canStillGive(room, id) {
-  if (!room.game.autoAdvance || room.phase !== 'turn' ||
-      room.finished.length !== room.order.length || !room.players.has(id)) return false;
-  const s = room.sheets.get(id);
-  return s.job === '慈善家' && !s.shadow && !s.plan.gift && !s.plan.passGift &&
-    s.bag.some(item=>give(room,s,item)>0) && [...room.sheets.values()].some(t=>
-      t!==s && !t.shadow && !s.targeted.includes(t.seat));
-}
-
 // Only an unstructured discussion or a presentation has a time-based exit.
 // No clock can submit another person's choice or use the host's force path.
 function next(room, inventoryBlocker) {
   const {phase,game:g,deadline,current,round} = room;
   if ((!g.autoAdvance && !g.skipDiscussion) || !room.guided || room.remaining!==null ||
-      deadline===null || g.makeup || g.initiative?.pending) return null;
+      deadline===null || g.initiative?.pending) return null;
   const ready = (key,delay=1200,type='advance') => ({key:[round,phase,current,key].join('/'),delay,type});
   const timed = () => ready(deadline, Math.max(0,deadline-Date.now()));
   if (phase==='talk' && !g.openingPending && g.skipDiscussion) {
@@ -59,7 +48,7 @@ function next(room, inventoryBlocker) {
     return d.confirmed.length===d.total ? ready('discussed') : timed();
   }
   if (phase==='turn' && room.finished.length===room.order.length) {
-    return [...room.players.keys()].some(id=>canStillGive(room,id)) ? null : ready('settle');
+    return ready('settle');
   }
   if (phase==='rations' || phase==='items') return ready('confirmed');
   return null;
@@ -95,4 +84,4 @@ function scheduler(inventoryBlocker,commit) {
   return {sync,cancel};
 }
 
-module.exports={options,discussion,canStillGive,scheduler};
+module.exports={options,discussion,scheduler};

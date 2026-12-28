@@ -105,7 +105,7 @@ function paintBoard(){
 }
 function paintPhone(){
   const s=lesson();
-  const seat=s.id==='lobby'?(draft.joined?'01 '+esc(draft.nickname):'扫码加入'):s.id==='gift'?'02 可可':['shadow','death','revive'].includes(s.id)?'03 北辰':'01 青空';
+  const seat=s.id==='lobby'?(draft.joined?'01 '+esc(draft.nickname):'扫码加入'):s.id==='gift'&&!draft.exchanged?'02 可可':['shadow','death','revive'].includes(s.id)?'03 北辰':'01 青空';
   const box=$('.tutorial-phone');
   const scroll=box.querySelector('.tour-sim')?.scrollTop||0;
   const focus=box.contains(document.activeElement)?document.activeElement.dataset.practice:null;

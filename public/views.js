@@ -145,11 +145,11 @@ export function mapPage(s,phone=false){
     levels(s?.flags,true)+(phone?'':'<a class="secondary" href="/guide-map.svg" download="禁闭逃杀-九层通路图.svg">保存高清通路图</a><a class="secondary" href="/map.png" download="禁闭逃杀-九层原图.webp">保存原图</a>'));
 }
 function deskCue(s,host){
-  if(host&&s.giftReview)return s.giftReview.stat?'补送待确认':'等 '+num(s.giftReview.to)+' 号选基因';
   if(s.initiative?.pending)return '在手机翻牌';
   if(s.checks?.openingPending)return '加点并选出生房';
   if(s.phase==='talk')return s.order.length?'首位 '+num(s.order[0])+' 号':'';
   if(s.phase==='turn'){
+    if(s.swapPending)return '';
     if(done(s))return host||s.autoAdvance?'':'等待房主结算';
     const following=s.order[s.order.indexOf(s.current)+1];
     return following?'下一位 '+num(following)+' 号':'最后一位';
@@ -180,12 +180,11 @@ function clockFace(s,host){
   const confirm=['rations','items'].includes(s.phase)?s.checks[s.phase]:null;
   const pending=confirm&&confirm.required.length>confirm.confirmed.length;
   const caution=pending||s.guided&&turn&&!waiting&&!s.demo||s.guided&&s.checks?.warning;
-  const next=host&&s.giftReview?btn('reviewMakeup','处理补送','primary','skill'):
-    s.initiative?.pending?btn('fillOrder','代抽剩余顺位','secondary','sort'):
+  const next=s.initiative?.pending?btn('fillOrder','代抽剩余顺位','secondary','sort'):
     host&&s.advanceBlocked?btn('advance','待处理背包','secondary df-caution','list'):
     bot?btn('botAct','让人机行动','primary','play'):throwDice?btn('roll',seat(s,s.current)?.bot?'立即投骰':'代 '+num(s.current)+' 号投骰','primary','play'):
     btn('advance',(pending?'提前结算'+(s.phase==='items'?'道具':'水粮'):advanceText(s))+icon('next'),caution?'secondary df-caution':'primary');
-  const title=locked?'全员已提交':s.guided&&s.phase==='review'?'本轮回顾':
+  const title=s.swapPending?'等待确认':locked?'全员行动结束':s.guided&&s.phase==='review'?'本轮回顾':
     turn?(waiting?'本轮完成':who(s,s.current)+' 行动中'):stage(s);
   const cue=deskCue(s,host);
   return '<section class="box clockface'+(locked?' st-ready':'')+(turn&&!waiting?' df-turn':'')+'"><div class="lb-clock">'+
@@ -194,15 +193,6 @@ function clockFace(s,host){
     '<h2'+(actor?.name.length>6?' class="df-long-title"':'')+'>'+title+'</h2></div>'+
     (locked||prep?'':'<div class="countdown" data-time>--:--</div>')+'</div>'+
     (host?'<div class="clockactions">'+(prep?control:locked?(paused||s.autoAdvance?control:''):control+btn('extend','30 秒','secondary','plus'))+next+'</div>':'')+'</section>';
-}
-export function reviewMakeup({from,to,stat}){
-  const gene={power:'武力',speed:'速度',load:'负重'}[stat];
-  return '<p>'+num(from)+' 号向 '+num(to)+' 号补送 1 张道具。</p>'+
-    (gene?'<p class="callout">'+num(to)+' 号转移 1 点'+gene+'给 '+num(from)+' 号</p>'+
-      '<p>确认后立即交付，不占本轮赠送。已线下补偿请取消。</p>':
-      '<p>等 '+num(to)+' 号选好基因后再确认。</p>')+
-    '<div class="actions">'+btn('rejectMakeup','取消补送','secondary')+
-    (gene?btn('approveMakeup','确认补送','primary'):btn('close','稍后处理','primary'))+'</div>';
 }
 function liveFeed(s){
   const c=s.checks, info=[];
@@ -257,6 +247,13 @@ export function board(s,host,cfg,invite,prefs){
     '<div class="lb-side">'+clockFace(s,host)+(s.phase==='playback'?'':liveFeed(s))+'<section class="box building '+(map?'lb-map':'lb-results')+'">'+
     stageContent(s)+'</section></div></main>';
 }
+function swapReceipt(s){
+  const x=s.sheet,r=x?.swapResult;
+  if(!r||r.round!==s.round||![r.from,r.to].includes(x.seat))return '';
+  const other=num(x.seat===r.from?r.to:r.from);
+  const detail=r.success?'交换 · 交出 '+esc(r.give)+'，获得 '+esc(r.receive):'交换失败，双方保留原牌';
+  return '<p class="callout" role="status">与 '+other+' 号'+detail+'</p>';
+}
 export function phoneView(s){
   const p=s.players.find(x=>x.id===s.me);
   const current=s.phase==='turn'&&s.current===p.seat;
@@ -280,7 +277,7 @@ export function phoneView(s){
   }else{
     const action=s.guided?actionBar(s):current&&!done(s)?btn('done','我已完成','primary jumbo','check'):'';
     const alternate=!!(action&&s.guided&&current&&s.sheet?.job==='私家侦探'&&!s.sheet.plan.moved&&!s.sheet.over);
-    mid=playerTimer(s)+(waitingForHost(s)?'':turnBadge(s))+tradeBanner(s)+dealPanel(s)+settlement(s,true)+
+    mid=playerTimer(s)+(s.swapPending||waitingForHost(s)?'':turnBadge(s))+tradeBanner(s)+dealPanel(s)+settlement(s,true)+
       (s.phase==='talk'&&s.round===1&&s.checks?.opening?.events?.length?
         btn('public',(birth?.startsWith('出生乱斗')?'出生乱斗':'出生战斗')+' · '+(loss?'你损失 '+loss+' 血':'你未受伤')+icon('next'),'spawn-link','swords')+
           (birth?btn('logs',esc(birth.slice('出生战斗 · '.length)),'spawn-detail',''):''):'')+
@@ -290,7 +287,7 @@ export function phoneView(s){
       (alternate?'':action)+
       (s.initiative?.pending||s.guided&&['review','rations','items','dice'].includes(s.phase)?'':s.checks?.openingPending||(s.sheet&&['talk','turn'].includes(s.phase))?'':'<div class="turns">'+s.order.map(n=>orderSeat(s,n,s.finished.includes(n)?'ok':s.current===n?'now':'')).join('')+'</div>');
   }
-  return '<main class="phone has-dock" data-phase="'+s.phase+'"><section class="box personal">'+mid+'</section>'+
+  return '<main class="phone has-dock" data-phase="'+s.phase+'"><section class="box personal">'+swapReceipt(s)+mid+'</section>'+
     (s.phase==='lobby'?btn('leave','离开房间','text'):
       news?btn('public','<span>'+esc(news)+'</span>'+icon('next'),'news-bar','notice'):'')+
     '</main>'+dock(s);

@@ -68,13 +68,13 @@ test('回收装置展示个别状态，满载仍可尝试，空堆、未移动�
   s.current=2;
   assert.doesNotMatch(view(s),/data-act="recycle"|暂无可回收的道具/);
 });
-test('单张预留与同名余量分开处理，丢弃、赠送取消、交易撤回和预选数量保持一致',()=>{
+test('单张预留与同名余量分开处理，丢弃、取消交换、交易撤回和预选数量保持一致',()=>{
   const s=player(['药片','药片','药片'],'慈善家');
   const x=s.sheet;
   x.plan.gift={item:'药片',to:2,from:1};
   let html=view(s);
   assert.match(html,/药片 <b>× 3/);
-  assert.match(html,/待赠 02 号 1 张 · 可用 2 张/);
+  assert.match(html,/换给 02 号 1 张 · 可用 2 张/);
   for(const key of ['use','discard','cancelGift'])assert.ok(html.includes('data-act="'+key+'"'));
   assert.match(view(s,'use','药片'),/option value="2"/);
   assert.doesNotMatch(view(s,'use','药片'),/option value="3"/);

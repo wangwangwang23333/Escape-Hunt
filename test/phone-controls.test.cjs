@@ -47,8 +47,10 @@ test('移动在行动页内逐步选择，底栏按条件显示跟踪、超重�
   x.loot.gold=null;assert.match(html(),/选择毒气/);
   x.plan.vote='B3';assert.match(html(),/我已完成/);
   x.plan.vote='';x.shadow=true;assert.match(html(),/我已完成/);
-  x.shadow=false;x.gift={to:1};assert.match(html(),/选择毒气/);
-  s.current=2;assert.match(html(),/收到赠礼/);x.gift=null;assert.equal(html(),'');
+  x.shadow=false;assert.match(html(),/选择毒气/);
+  s.current=2;s.finished=[1,2];x.gift={from:2,to:1,item:'垃圾',choices:['药片']};
+  assert.match(html(),/选择交出的道具/);
+  x.gift=null;assert.equal(html(),'');
   for(const me of ['host','screen',null]){
     const state={...turn(),me};
     assert.equal(actionBar(state),'');

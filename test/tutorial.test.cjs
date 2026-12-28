@@ -206,11 +206,46 @@ test('说明模式完整覆盖手册各章和小节，入口、两端动作及�
     if(l.id==='gas')assert.match(after,/fx-gas/);
     if(l.id==='birth')assert.match(after,/感染 1 层/);
     if(l.id==='items')assert.match(after,/肾上腺素·下轮/);
-    if(l.id==='gift')assert.doesNotMatch(after,/已选武力/);
+    if(l.id==='gift')assert.doesNotMatch(after,/手枪|垃圾|交出|回牌/);
   }
   for(const f of ['tutorial.js','tutorial-phone.js','tutorial-board.js','tutorial-steps.js','tutorial-supplies.js','tutorial-hand.js','tutorial-route.js'])assert.doesNotMatch(file(f),/\/api\/|localStorage|sessionStorage|EventSource|WebSocket/);
 });
-test('示例先提交、再由房主结算，未确认不能提前恢复或显示转移属性',async()=>{
+test('强制交换练习先回牌、确认后锁定，仅慈善家能处理新牌，完成后才轮到下一位',async()=>{
+  const {initPhone,practiceAction,commitPhone,demoPhone}=await import('../public/tutorial-phone.js');
+  const {demoBoard}=await import('../public/tutorial-board.js');
+  const {lessons}=await import('../public/tutorial-steps.js');
+  const lesson=lessons.find(l=>l.id==='gift');
+  const choice=initPhone('gift');
+  const act=key=>practiceAction('gift',choice,key);
+  const phone=(done=false)=>demoPhone('gift',done,done,choice);
+  const board=(done=false)=>demoBoard(lesson,done,done,choice);
+  const waiting=board();
+  assert.match(waiting,/等待确认/);
+  assert.doesNotMatch(waiting,/03 号行动中|tour-seat selected|药片|垃圾|回牌/);
+  assert.match(phone(),/给你水.*交出药片会取消用药预选/);
+  assert.doesNotMatch(phone(),/data-practice="(?:reply-junk|skip|use)"/);
+  act('reply-junk');
+  act('confirm-reply');
+  assert(!choice.exchanged);
+  act('reply-adrenaline');
+  assert.match(phone(),/确认交出肾上腺素/);
+  act('reply-pill');
+  act('confirm-reply');
+  assert(choice.exchanged);
+  act('reply-adrenaline');
+  assert.match(phone(),/慈善家.*获得药片.*交出水.*使用药片/);
+  assert.doesNotMatch(phone(),/data-practice="reply-/);
+  assert.equal(board(),waiting);
+  assert(!commitPhone('gift',choice));
+  act('skip');
+  assert(commitPhone('gift',choice));
+  assert.match(phone(true),/跳过，药片留在背包/);
+  assert.match(board(true),/03 号行动中/);
+  assert.doesNotMatch(board(true),/垃圾|药片|回牌|交出|tour-seat selected/);
+  const demo=await complete('gift');
+  assert.match(demoPhone('gift',true,true,demo.state),/已预选药片，第 7 步确认使用/);
+});
+test('示例先提交、再由房主结算，未确认不能提前恢复',async()=>{
   const {demoPhone}=await import('../public/tutorial-phone.js');
   const items=(await complete('items')).state;
   const rations=(await complete('rations')).state;

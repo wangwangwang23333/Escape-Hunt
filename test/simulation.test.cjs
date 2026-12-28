@@ -174,7 +174,8 @@ async function play(createRooms,size,seed,summary,rounds){
     let p=await lighten(seat,await phone(seat));
     const skill=args=>sheet(seat,'skill',args);
     const others=p.eligible.filter(n=>n!==seat);
-    const target=others.find(n=>!p.targeted.includes(n));
+    const target=others.find(n=>!p.targeted.includes(n) &&
+      (p.job!=='慈善家'||state.finished.includes(n)));
     const start=(seed+state.round*3+seat)%destinations.length;
     const candidates=destinations.slice(start).concat(destinations.slice(0,start));
     const route=p.forced?pathTo(p.location,p.forced,{basic:true}):
@@ -213,14 +214,41 @@ async function play(createRooms,size,seed,summary,rounds){
       p=await lighten(seat,p);
       if(p.loot.canRecycle)p=await sheet(seat,'recycle');
       if(p.bag.includes('火箭筒'))p=await sheet(seat,'rocket',{room:'101'});
-      if(p.job==='慈善家'&&target&&p.bag.length){
-        p=await skill({to:target,item:p.bag[0]});
-        if(humans.includes(target))await sheet(target,'donate',{stat:'power'});
+      if(p.job==='慈善家'&&target){
+        const item=p.bag.find(x=>p.loot.give[x]>0);
+        if(item){
+          p=await skill({to:target,item});
+          assert.equal(p.plan.gift.to,target);
+          if(humans.includes(target))assert.ok(!(await phone(target)).gift);
+        }
       }
       const free=Object.keys(byFloor).reverse().filter(x=>!state.checks.hazards.includes(x));
       if(free.length)await sheet(seat,'vote',{level:free.find(x=>x!==floor(p.location))||free[0]});
     }
     await act(seat,'done',pos(state));
+  }
+  async function handleSwap(){
+    // Earlier recipients may need to act before the next seat moves.
+    // Use only the private view of the phone that is answering.
+    for(const seat of humans){
+      const p=await phone(seat);
+      if(!p.gift)continue;
+      const cards=[...new Set(p.bag)].filter(x=>x!=='垃圾'&&p.loot.free[x]>0);
+      assert.deepEqual(p.gift.choices,cards);
+      assert.ok(state.finished.indexOf(seat)<state.finished.indexOf(p.gift.from));
+      const reply=await sheet(seat,'donate',{item:cards[0]});
+      assert.ok(!reply.gift);
+      const expected=p.bag.toSpliced(p.bag.indexOf(cards[0]),1).concat(p.gift.item);
+      assert.deepEqual(reply.bag,expected);
+    }
+    for(const seat of humans){
+      const p=await phone(seat);
+      if(!p.swapUse)continue;
+      const done=p.swapUse==='火箭筒' ? await sheet(seat,'rocket',{room:'101'}) :
+        p.swapUse==='循环回收装置' && p.loot.canRecycle ? await sheet(seat,'recycle') :
+        await sheet(seat,'passSwapUse');
+      assert.ok(!done.swapUse);
+    }
   }
   async function confirm(){
     const {phase,version}=state;
@@ -335,20 +363,13 @@ async function play(createRooms,size,seed,summary,rounds){
               summary.ballotRounds++;
               summary.votedFloors+=new Set(votes).size;
             }
-            // A bot donor must still wait for the human recipient's choice.
-            for(const seat of humans){
-              const p=await phone(seat);
-              if(p.gift&&!p.gift.stat){
-                const stat=['power','load','speed'].find(key=>p[key]>(key==='speed'?1:0));
-                await sheet(seat,'donate',{stat});
-              }
-            }
             await next();
           }
           else{
             const seat=state.current;
             await turn(seat);
             assert.equal(state.finished.at(-1),seat);
+            await handleSwap();
           }
           break;
         case 'rations':case 'items':await confirm();break;

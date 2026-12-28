@@ -14,7 +14,7 @@ export function hpGrid(rows,me,label='本步结算后生命'){
       '<small class="'+(shadow?'shade':delta<0?'down':delta?'up':'')+'">'+(shadow?'暗影':diff||'血')+'</small></div>';
   }).join('')+'</div>';
 }
-export const waitingForHost=s=>s.guided&&s.phase==='turn'&&done(s);
+export const waitingForHost=s=>s.guided&&s.phase==='turn'&&done(s)&&!s.swapPending;
 const timeline=(current,completed)=>'<ol class="st-track" aria-label="本轮结算进度">'+
   stepNames.map((title,i)=>'<li'+(i+1===current?' aria-current="step"':i<completed?' class="checked"':'')+
     '><b>'+(i<completed?icon('check'):i+1)+'</b>'+title+'</li>').join('')+'</ol>';

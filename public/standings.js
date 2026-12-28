@@ -46,6 +46,7 @@ function progress(s){
   if(s.initiative?.pending)return '已抽 '+s.initiative.revealed.length+' / '+all;
   if(s.discussion)return '已结束 '+s.discussion.confirmed.length+' / '+s.discussion.total;
   if(s.phase==='talk'&&s.guided)return '就绪 '+s.checks.ready.length+' / '+all;
+  if(s.swapPending)return '等待确认';
   if(s.phase==='turn')return '已完成 '+s.finished.length+' / '+all;
   if(['items','rations'].includes(s.phase)){
     const {required,confirmed}=s.checks[s.phase];

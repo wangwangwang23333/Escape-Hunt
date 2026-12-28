@@ -84,21 +84,28 @@ test('非法对价、旧客户端、冒领与旧请求均不能扣款，改发�
   assert.match(room.sheets.get(1).log.at(-1),/失效/);
 });
 
-test('补送和其他发出的交易各预留一张，交换不得挪用，额外副本仍可使用',()=>{
+test('讨论时其他交易预留一张，额外副本可用，行动时已到期的预留不影响强制交换',()=>{
   const {room,a,b,offer,accept,act,denied}=table();
-  act(1,'makeupGift',{to:3,item:'水'});
-  denied(()=>offer());
-  a.bag.push('水');a.load=2;
   const t=offer();
   act(10,'offer',{to:3,item:'粮食'});
   denied(()=>accept(t));
   b.bag.push('粮食');b.load=2;
   accept(t);
-  assert.deepEqual(a.bag,['水','粮食']);
+  assert.deepEqual(a.bag,['粮食']);
   assert.deepEqual(b.bag,['粮食','水']);
-  assert.equal(stock.free(room,a,'水'),0);
   assert.equal(stock.free(room,b,'粮食'),0);
   assert.equal(room.game.trades[0].to,3);
+  sheets.prepare(room);
+  room.phase='turn';room.order=[10,1,3];room.finished=[10];room.current=1;
+  act(1,'skill',{to:10,item:'粮食'});
+  assert.equal(stock.free(room,a,'粮食'),0);
+  room.finished.push(1);
+  assert.deepEqual(sheets.view(room,10).gift.choices,['粮食','水']);
+  act(10,'donate',{item:'水'});
+  assert.deepEqual(a.bag,['水']);
+  assert.deepEqual(b.bag,['粮食','粮食']);
+  if(sheets.view(room,1).swapUse) act(1,'passSwapUse');
+  assert.equal(sheets.blockers(room),'');
 });
 
 test('发起和接受均试算拆包负重，任一方超重则原样保留，散牌先支付',()=>{

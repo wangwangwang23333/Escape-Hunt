@@ -138,6 +138,6 @@ export function commitPhone(id,state){
 export function demoPhone(id,finished=false,pc=false,state=initPhone(id)){
   const {glyph,title,submit,result,html,disabled}=scenes[id].view(state,finished,pc);
   return '<section class="pf-panel" data-pf-page="'+id+'"><div class="pf-head">'+icon(glyph)+'<strong>'+esc(title)+'</strong></div>'+
-    html+(id==='lobby'&&!state.joined?'':finished?'<div class="pf-success" role="status">'+icon('check')+'<b>'+esc(result)+'</b></div>':
+    html+(submit===null||(id==='lobby'&&!state.joined)?'':finished?'<div class="pf-success" role="status">'+icon('check')+'<b>'+esc(result)+'</b></div>':
       '<button class="pf-submit" type="button" data-demo="phone"'+(disabled?' disabled':'')+'><span>'+esc(submit)+'</span></button>')+'</section>';
 }

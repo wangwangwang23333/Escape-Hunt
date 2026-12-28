@@ -94,10 +94,9 @@ function offer(s,r) {
   if(!people.length)return '<p class="tr-help">暂无可交易的玩家</p>';
   const option=(id,text)=>'<option value="'+esc(id)+'">'+esc(text)+'</option>';
   const targets=people.map(p=>option(p.seat,num(p.seat)+' 号 · '+p.name+(p.bot?'（人机）':'')+' · '+position(s,p.seat))).join('');
-  // Replacing a sent offer releases its card. A separate makeup gift stays reserved.
+  // Replacing a sent offer releases its card.
   const counts=new Map();
   for(const item of x.bag)counts.set(item,(counts.get(item)||0)+1);
-  if(x.makeup?.stage==='sent')counts.set(x.makeup.item,(counts.get(x.makeup.item)||0)-1);
   const choices=option('顺位卡','互换顺位 · '+position(s,r.mine))+
     swaps.filter(t=>counts.get(t.item)>0).map(t=>option(swapName(t),'用'+swapName(t)+' · 各 1 张')).join('')+
     [...counts].filter(([,count])=>count>0).map(([item,count])=>option(item,'送出'+item+(count>1?' × 1 · 可用 '+count+' 张':''))).join('');

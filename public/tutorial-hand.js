@@ -161,24 +161,49 @@ const skill={
   }
 };
 
-const genes=[['power','武力',5],['speed','速度',2],['load','负重',3]];
+const replies=[['pill','药片','已预选'],['adrenaline','肾上腺素','可交出']];
 const gift={
-  init:()=>({stat:''}),
+  init:()=>({reply:'',exchanged:false,plan:''}),
   view(s,done){
-    const name=genes.find(([id])=>id===s.stat)?.[1]||'';
-    const options=genes.map(([id,label,n])=>button('gene-'+id,`<b>${label}</b><span>${n} → ${n-1}</span>`,s.stat===id,done)).join('');
+    if(!s.exchanged){
+      const options=replies.map(([id,item,note])=>button('reply-'+id,
+        thumbnail(item)+'<b>'+item+'</b><span>'+note+'</span>',s.reply===item)).join('');
+      return {
+        glyph:'skill',title:'强制交换',disabled:true,submit:null,
+        html:body(row(avatar(1),'01 青空','慈善家 · 第 2 位','给你水')+
+          caption('你排第 1 位','选 1 张非垃圾道具')+
+          `<div class="th-discards">${options}</div>`+
+          hint('确认后立即换牌，不能改选。交出药片会取消用药预选。'))+
+          '<button class="pf-submit" type="button" data-practice="confirm-reply"'+(s.reply?'':' disabled')+'>'+
+          (s.reply?'确认交出'+s.reply:'选择交出的道具')+'</button>'
+      };
+    }
+    const use=s.plan==='use';
     return {
-      glyph:'skill',title:'收到慈善家赠礼',disabled:!name,submit:name?'转移 1 点'+name:'选择一项基因',
-      result:'已选'+name+'，结算时转移',
-      html:body(row(avatar(1),'01 青空','慈善家预留了 1 张牌','赠予你')+
-        row(thumbnail('垃圾'),'垃圾 × 1','结算时交付','占 1 点负重')+
-        caption('你的基因 · 转移后预览','速度至少留 1')+
-        `<div class="th-genes">${options}</div>`+
-        hint(name?'结算时，你的'+name+' −1，青空的'+name+' +1。':'由你选择转移哪一项，结算时公开。'))
+      glyph:'skill',title:'慈善家 · 交换完成',disabled:!s.plan,
+      submit:use?'确认预选':s.plan?'确认跳过':'选择是否使用',
+      result:use?'已预选'+s.reply+'，第 7 步确认使用':'已跳过，'+s.reply+'留在背包',
+      html:body(row(thumbnail(s.reply),'获得'+s.reply,'交出水','已入包')+
+        (done?'':hint('现在轮到 01 号。只能安排刚换来的道具，其他行动已结束。')+
+          '<div class="th-pair">'+button('skip','跳过',s.plan==='skip')+
+          button('use','使用'+s.reply,use)+'</div>'))
     };
   },
-  act(s,key){const gene=genes.find(([id])=>key==='gene-'+id);if(gene)s.stat=gene[0]},
-  next:s=>s.stat?['submit','确认要转移的基因']:['gene-power','选择转移 1 点武力']
+  act(s,key){
+    if(s.exchanged){
+      if(key==='use'||key==='skip')s.plan=key;
+      return;
+    }
+    const choice=replies.find(([id])=>key==='reply-'+id);
+    if(choice)s.reply=choice[1];
+    if(key==='confirm-reply'&&s.reply)s.exchanged=true;
+  },
+  next(s){
+    if(!s.reply)return ['reply-pill','02 号选择交出药片'];
+    if(!s.exchanged)return ['confirm-reply','确认交出'+s.reply+'，立即换牌'];
+    if(!s.plan)return ['use','01 号使用刚换来的'+s.reply];
+    return ['submit',s.plan==='use'?'确认预选'+s.reply:'确认跳过'];
+  }
 };
 
 const locations=['基因库','水塔','武器库','餐厅','药房','传送室','粮仓','酒窖','已有毒气'];

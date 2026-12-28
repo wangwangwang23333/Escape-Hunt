@@ -1,359 +1,146 @@
 'use strict';
 
-const {test} = require('node:test');
-const assert = require('node:assert/strict');
-const sheets = require('../server/sheets.cjs');
-const stock = require('../server/stock.cjs');
-const bots = require('../server/bots.cjs');
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const sheets=require('../server/sheets.cjs');
+const stock=require('../server/stock.cjs');
 
-function table() {
-  const room = {
-    phase:'talk', round:1, rounds:6, order:[1,2,3], current:null, finished:[], hazards:[],
-    players:new Map([['a',{id:'a',seat:1}],['b',{id:'b',seat:2}]]),
-    examples:[{id:'c',seat:3,bot:true}], version:1,
-    personal:new Map([['a',{job:'慈善家'}],['b',{job:'黑客'}]]), sheets:new Map(), game:{}
-  };
-  sheets.init(room,new Map([['c','化学家']]));
-  sheets.onRound(room);
-  const [a,b,c] = [...room.sheets.values()];
-  const view = id => sheets.view(room,id);
-  function act(id,op,options={}) {
-    sheets.modify(room,id,{op,...options});
-    if (op === 'offer' || op === 'skill') bots.respond(room);
-    room.version++;
-  }
-  for (const [id,location] of [['a','B402'],['b','103'],['c','B103']])
-    act(id,'build',{power:4,speed:3,load:3,location});
-  function turn() {
-    sheets.prepare(room);
-    room.phase='turn'; room.current=1;
-    act('a','move',{path:['B503']});
-    act('a','vote',{level:'B7'});
-  }
-  function give(p,...cards) {
-    for (const item of cards) {
-      const deck=Object.values(room.game.stock).find(v=>v.includes(item));
-      p.bag.push(deck.splice(deck.indexOf(item),1)[0]);
+function table(){
+  const jobs=['慈善家','黑客','入殓师','化学家','私家侦探','暗影使者'];
+  const order=jobs.map((_,i)=>i+1);
+  const r={phase:'talk',round:1,rounds:6,order,current:null,finished:[],hazards:[],
+    players:new Map(order.map(n=>[n,{id:n,seat:n}])),examples:[],version:1,
+    personal:new Map(order.map(n=>[n,{job:jobs[n-1]}])),sheets:new Map(),game:{autoAdvance:true}};
+  sheets.init(r);
+  const [a,b,c]=r.sheets.values();
+  const view=n=>sheets.view(r,n);
+  const act=(n,op,fields)=>sheets.modify(r,n,{op,...fields});
+  const offer=(to=2,item='垃圾')=>act(1,'skill',{to,item});
+  const reply=(item,n=2)=>act(n,'donate',{item});
+  const done=()=>{r.finished=r.order.slice();r.current=r.order.at(-1);require('../server/forced-exchange.cjs').lock(r)};
+  const resolve=()=>{r.phase=sheets.resolve(r)};
+  function start(){
+    r.phase='talk';r.finished=[];r.current=null;
+    sheets.onRound(r);
+    for(const p of r.sheets.values()){
+      p.ready=true;p.location=['104','B104','B203','B302','B401','B602'][p.seat-1];
+      p.hp=10;
     }
+    sheets.prepare(r);r.phase='turn';r.order=[2,3,4,5,6,1];r.finished=r.order.slice(0,-1);r.current=1;a.plan.moved=true;
   }
-  function finish(force=false) {
-    room.finished=[1,2,3]; room.current=3;
-    room.phase=sheets.resolve(room,force);
-  }
-  function next() {
-    room.round++; room.phase='talk'; room.finished=[]; room.current=null;
-    sheets.onRound(room); bots.prepare(room);
-  }
-  return {room,a,b,c,act,give,turn,finish,next,view};
+  start();
+  return {r,a,b,c,view,act,offer,reply,done,resolve,next(){r.round++;start()}};
 }
 
-test('慈善家送出后阵亡，整轮暗影不算漏送，复活后首轮漏送仍可补办',()=>{
-  const {room,a,b,c,act,give,turn,finish,next,view}=table();
-  room.history=[];
-  function settleRound(){
-    finish();
-    room.history.push({round:room.round,hpSteps:room.game.hpSteps,
-      scores:[a,b,c].map(({seat,hp})=>({seat,score:hp}))});
+test('每轮锁定一次，超过三次仍可交换，已成交座位不可再选',()=>{
+  const {r,a,view,offer,reply,done,resolve,next}=table();
+  for(const n of [2,3,4,5,6]){
+    a.bag=['垃圾'];r.sheets.get(n).bag=['刀'];
+    if(n>2)assert.throws(()=>offer(n-1),/未成功交换/);
+    offer(n);
+    assert.throws(()=>offer(n),/本轮已安排/);
+    done();
+    assert.throws(()=>offer(n),/不能更改/);
+    reply('刀',n);resolve();
+    assert.deepEqual(a.bag,['刀']);assert.deepEqual(r.sheets.get(n).bag,['垃圾']);
+    assert.equal(a.targeted.length,n-1);
+    next();assert.equal(view(1).swapResult,undefined);
+  }
+  assert.throws(()=>offer(2),/未成功交换/);
+});
+
+test('空背包、全是垃圾均失败，保留双方原牌且下一轮可再选',()=>{
+  const {a,b,r,view,offer,reply,done,resolve,next}=table();
+  a.bag=['手枪'];
+  for(const bag of [[],['垃圾','垃圾']]){
+    b.bag=bag.slice();
+    offer(2,'手枪');done();
+    assert.equal(view(2).gift,null);
+    assert.throws(()=>reply('手枪'),/待确认/);
+    assert.equal(sheets.blockers(r),'');
+    assert.throws(()=>offer(3,'手枪'),/不能更改/);
+    resolve();
+    assert.equal(view(1).swapResult.success,false);assert.equal(view(2).swapResult.success,false);
+    assert.deepEqual(a.targeted,[]);assert.deepEqual(a.bag,['手枪']);
+    assert.deepEqual(b.bag,bag);
     next();
   }
-  give(a,'垃圾');give(b,'霰弹枪');
-  turn();
-  b.location=a.location;a.hp=1;
-  act('a','skill',{to:2,item:'垃圾'});
-  act('b','donate',{stat:'load'});
-  settleRound();
-  assert.deepEqual(a.targeted,[2]);
-  assert.ok(a.shadow);
-
-  room.phase='turn';
-  a.location=b.location=c.location='B204';
-  settleRound();
-  assert.ok(a.revived);
-  assert.equal(room.history[1].hpSteps[0].find(p=>p.seat===1).shadow,true);
-  give(b,'水');
-  act('b','offer',{to:1,item:'水'});
-  act('a','accept',{from:2});
-  assert.deepEqual(a.bag,['水']);
-  assert.equal(view('a').makeup,undefined);
-  assert.throws(()=>act('a','makeupGift',{to:3,item:'水'}),/不能补送/);
-  assert.equal(room.history[1].scores[0].score,2);
-  // Old saves without per-step snapshots still had zero HP before the next round.
-  const current=room.history;
-  room.history=structuredClone(current);
-  for(const row of room.history) delete row.hpSteps;
-  room.history[1].scores[0].score=0;
-  assert.equal(view('a').makeup,undefined);
-  room.history=current;
-  room.phase='turn';
-  [a.location,b.location,c.location]=['B203','B204','B205'];
-  settleRound();
-  assert.equal(view('a').makeup.stage,'available');
+  b.bag=['刀'];offer(2,'手枪');done();reply('刀');resolve();
+  assert.deepEqual(a.targeted,[2]);assert.deepEqual(b.bag,['手枪']);
 });
 
-test('出生战斗后就转为暗影的旧档不能凭首轮申请补送',()=>{
-  const {room,view}=table();
-  room.round=2;
-  room.game.opening={scores:[{seat:1,hp:0}]};
-  room.history=[{round:1,scores:[{seat:1,score:0}]}];
-  assert.equal(view('a').makeup,undefined);
+test('只能选其他存活玩家，预留单张道具，行动中可取消，交牌前无法探查目标背包',()=>{
+  const {a,b,c,r,view,act,offer,reply,done}=table();
+  a.bag=['垃圾','垃圾'];b.bag=['刀'];c.shadow=true;
+  for(const n of [1,3,7])assert.throws(()=>offer(n),/存活玩家/);
+  assert.throws(()=>offer(2,'刀'),/不可交换/);
+  offer();
+  assert.equal(stock.give(r,a,'垃圾'),1);
+  assert.equal(view(2).gift,null);
+  assert.throws(()=>reply('刀'),/待确认/);
+  act(1,'cancelGift');assert.equal(stock.give(r,a,'垃圾'),2);
+  offer();done();
+  assert.throws(()=>act(1,'cancelGift'),/不能更改|锁定/);
+  assert.throws(()=>reply('刀',3),/待确认/);
+  assert.throws(()=>reply('垃圾'),/非垃圾/);
+  assert.throws(()=>act(2,'donate',{stat:'power'}),/非垃圾/);
+  assert.throws(()=>sheets.resolve(r),/回牌/);
+  assert.deepEqual(a.bag,['垃圾','垃圾']);assert.deepEqual(b.bag,['刀']);
 });
 
-test('垃圾场三张同名牌，预留一张送给人机，丢弃另外两张后正常完成和结算', () => {
-  const {room,a,c,act,give,turn,finish,next,view}=table();
-  act('a','build',{location:'B402',power:6,speed:3,load:1});
-  give(c,'水','粮食','刀');
-  turn();
-  // Fix only the order of a normal face-down draw of three matching cards.
-  room.game.drawOrder.B503=[...room.game.stock.B503.keys()];
-  act('a','draw',{count:3,indices:[0,1,2]});
-  assert.deepEqual(a.bag,['垃圾','垃圾','垃圾']);
-  act('a','skill',{to:3,item:'垃圾'});
-  assert.equal(a.plan.gift.stat,'power');
-  assert.equal(view('a').loot.free.垃圾,2);
-  assert.equal(view('a').weight,3);
-  assert.throws(()=>sheets.validateDone(room,'a'),/超重/);
-  for (const n of [1,0]) {
-    act('a','discard',{item:'垃圾'});
-    assert.equal(view('a').loot.free.垃圾,n);
-    assert.equal(a.plan.gift.stat,'power');
+test('回牌只看原背包，交出即生效，背包和空投各移走一张，交换不改变属性',()=>{
+  const {a,b,r,view,offer,reply,done,resolve}=table();
+  a.bag=['刀','刀'];a.bundle=[a.bag.slice()];
+  b.bag=['垃圾','水','手枪','水'];
+  offer(2,'刀');done();
+  assert.deepEqual(view(2).gift.choices,['水','手枪']);
+  assert.throws(()=>reply('刀'),/非垃圾/);
+  assert.deepEqual(view(1).plan.gift,{from:1,to:2,item:'刀',locked:true});
+  reply('手枪');
+  assert.throws(()=>reply('水'),/待确认/);
+  assert.equal(view(2).gift,null);assert.equal(sheets.blockers(r),'');
+  resolve();
+  assert.deepEqual(a.bag,['刀','手枪']);assert.deepEqual(a.bundle,[]);
+  assert.deepEqual(b.bag,['垃圾','水','水','刀']);
+  for(const s of [a,b])assert.deepEqual([s.power,s.speed,s.load],[3,3,4]);
+  assert.equal(a.swapResult.receive,'手枪');assert.equal(b.swapResult.receive,'刀');
+  assert.equal(view(3).swapResult,undefined);
+});
+
+test('交换先于战斗，手枪的战力和压制归换入方',()=>{
+  const {a,b,offer,reply,done,resolve}=table();
+  b.location=a.location;a.bag=['垃圾'];b.bag=['手枪'];
+  offer();done();reply('手枪');resolve();
+  assert.equal(a.hp-b.hp,5);
+  assert.deepEqual(a.bag,['手枪']);assert.deepEqual(b.bag,['垃圾']);
+});
+
+test('预选不能藏牌，交出唯一火箭筒会取消袭击，原有同名牌换回仍能发动',()=>{
+  for(const item of ['垃圾','火箭筒']){
+    const {a,b,c,view,offer,reply,done,resolve,act}=table();
+    a.bag=[item];b.bag=['火箭筒'];b.plan.rocket=c.location;
+    offer(2,item);done();
+    assert.deepEqual(view(2).gift.choices,['火箭筒']);
+    assert.deepEqual(view(2).gift.cancels,item==='垃圾'?['火箭筒']:undefined);
+    reply('火箭筒');
+    assert.equal(b.plan.rocket,item==='垃圾'?'':c.location);
+    if(a.swapUse)act(1,'passSwapUse');
+    resolve();
+    assert.deepEqual(a.bag,['火箭筒']);
+    assert.equal(c.hp,item==='垃圾'?10:6);
   }
-  assert.throws(()=>act('a','discard',{item:'垃圾'}),/赠礼/);
-  assert.equal(view('a').over,false);
-  assert.equal(view('b').gift,null);
-  sheets.validateDone(room,'a');
-  room.finished=[1];
-  assert.throws(()=>act('a','cancelGift'),/当前不能更改行动/);
-  finish();
-  assert.deepEqual(a.bag,[]);
-  assert.deepEqual(a.targeted,[3]);
-  assert.equal(a.power,7);
-  assert.equal(c.power,3);
-  assert.equal(c.bag.at(-1),'垃圾');
-  assert.equal(stock.over(c),true);
-  assert.equal(view('c').gift,null);
-  assert.doesNotMatch(JSON.stringify(sheets.summary(room)),/垃圾|慈善家/);
-  next();
-  assert.equal(stock.over(c),false);
-  assert.equal(sheets.blockers(room),'');
-  assert.deepEqual(room.game.stock.B103,['垃圾']);
-  assert.equal(room.game.stock.B503.filter(v=>v==='垃圾').length,19);
 });
 
-test('撤回已确认赠礼释放最后一张，同轮可重选，强推只取消未答的赠礼', () => {
-  const {room,a,b,act,give,turn,view,finish}=table();
-  give(a,'垃圾');
-  turn();
-  act('a','skill',{to:2,item:'垃圾'});
-  act('b','donate',{stat:'load'});
-  assert.equal(view('a').plan.gift.stat,'load');
-  act('a','cancelGift');
-  assert.equal(view('b').gift,null);
-  assert.equal(view('a').loot.free.垃圾,1);
-  assert.throws(()=>act('b','donate',{stat:'power'}),/没有待确认/);
-  assert.throws(()=>act('a','cancelGift'),/没有预订/);
-  act('a','skill',{to:2,item:'垃圾'});
-  assert.equal(a.plan.gift.stat,undefined);
-  room.finished=[1,2,3];
-  assert.match(sheets.blockers(room),/2 号/);
-  assert.throws(()=>finish(),/选择转移/);
-  finish(true);
-  assert.deepEqual(a.bag,['垃圾']);
-  assert.deepEqual(a.targeted,[]);
-  assert.deepEqual(b.bag,[]);
-  assert.equal(b.load,3);
-  assert.equal(view('b').gift,null);
-});
-
-test('完成行动后仍可答复赠礼，转移负重造成的临时超重可在次轮讨论处理，不能重复受赠', () => {
-  const {room,a,b,act,give,turn,finish,next,view}=table();
-  give(a,'垃圾','垃圾');
-  give(b,'水','水','粮食');
-  turn();
-  act('a','skill',{to:2,item:'垃圾'});
-  room.finished=[1,2,3]; room.current=3;
-  act('b','donate',{stat:'power'});
-  act('b','donate',{stat:'load'});
-  assert.equal(sheets.blockers(room),'');
-  finish(true);
-  assert.equal(b.load,2);
-  assert.equal(view('b').weight,4);
-  assert.equal(view('b').loot.canDiscard,false);
-  assert.deepEqual(a.bag,['垃圾']);
-  next();
-  assert.match(sheets.blockers(room),/超重/);
-  act('b','discard',{item:'水'});
-  act('b','discard',{item:'垃圾'});
-  assert.equal(sheets.blockers(room),'');
-  room.phase='turn';room.current=1;
-  assert.throws(()=>act('a','skill',{item:'垃圾',to:2}),/未受赠/);
-});
-
-test('全员完成后慈善家可安排或撤回本轮唯一赠礼，房主结算前由对方答复', () => {
-  const {room,a,b,act,give,turn,finish,view}=table();
-  give(a,'垃圾','水');
-  turn();
-  room.finished=[1,2]; room.current=3;
-  const send=()=>act('a','skill',{to:2,item:'垃圾'});
-  assert.throws(send,/当前不能更改行动/);
-  room.finished.push(3);
-  send();
-  assert.equal(view('b').gift.item,'垃圾');
-  assert.throws(()=>act('a','skill',{to:3,item:'水'}),/已预订/);
-  act('b','donate',{stat:'power'});
-  act('a','cancelGift');
-  assert.equal(view('b').gift,null);
-  assert.equal(view('a').loot.give.垃圾,1);
-  send();
-  assert.match(sheets.blockers(room),/2 号/);
-  act('b','donate',{stat:'load'});
-  assert.equal(sheets.blockers(room),'');
-  assert.deepEqual(a.bag,['垃圾','水']);
-  finish();
-  assert.deepEqual(a.bag,['水']);
-  assert.deepEqual(b.bag,['垃圾']);
-  assert.deepEqual(a.targeted,[2]);
-  assert.equal(a.load,4);
-  assert.equal(b.load,2);
-  assert.equal(a.power,4);
-  assert.throws(()=>act('a','skill',{to:3,item:'水'}),/当前不能更改行动/);
-});
-
-test('结算前的赠礼窗口不放开其它操作、重复目标、占用道具或人机技能', () => {
-  const {room,a,c,act,give,turn}=table();
-  give(a,'药片','垃圾');give(c,'水');
-  turn();
-  act('a','use',{item:'药片',count:1});
-  room.finished=[1,2,3];room.current=3;
-  for (const op of ['move','vote','discard','use','draw'])
-    assert.throws(()=>act('a',op,{item:'垃圾',level:'B2'}),/当前不能更改行动/);
-  assert.throws(()=>act('b','skill',{mode:'block',room:'B503'}),/当前不能更改行动/);
-  c.job='慈善家';
-  assert.throws(()=>act('c','skill',{to:2,item:'水'}),/当前不能更改行动/);
-  assert.throws(()=>act('a','skill',{to:2,item:'药片'}),/已安排使用/);
-  const send=()=>act('a','skill',{to:2,item:'垃圾'});
-  a.shadow=true;
-  assert.throws(send,/当前不能更改行动/);
-  a.shadow=false;a.choices=['药片'];
-  assert.throws(send,/完成物资选择/);
-  a.choices=[];a.goldOpen=true;
-  assert.throws(send,/完成物资选择/);
-  a.goldOpen=false;a.targeted.push(2);
-  assert.throws(send,/未受赠/);
-  assert.equal(a.plan.gift,undefined);
-});
-
-test('同名消耗品先赠或先用均不超订，丢弃时缩减用量并保留赠品', () => {
-  const {a,b,act,give,turn,finish,view}=table();
-  give(a,'药片','药片','药片');
-  a.hp=5;
-  turn();
-  act('a','use',{item:'药片',count:3});
-  assert.equal(view('a').loot.give.药片,0);
-  assert.throws(()=>act('a','skill',{to:2,item:'药片'}),/已安排使用/);
-  act('a','use',{item:'药片',count:2});
-  act('a','skill',{to:2,item:'药片'});
-  act('b','donate',{stat:'power'});
-  assert.throws(()=>act('a','use',{item:'药片',count:3}),/赠礼/);
-  act('a','discard',{item:'药片'});
-  assert.deepEqual(a.plan.use,['药片']);
-  assert.equal(view('a').loot.free.药片,1);
-  finish();
-  assert.equal(a.hp,7);
-  assert.deepEqual(a.bag,[]);
-  assert.deepEqual(b.bag,['药片']);
-});
-
-test('赠礼不能被检视库存花掉或兼作火箭筒，同名金条仍可花一张', () => {
-  const {room,a,act,give,turn,view}=table();
-  give(a,'金条','金条','火箭筒');
-  turn();
-  a.location='B501';
-  act('a','skill',{to:2,item:'金条'});
-  assert.equal(view('a').loot.canGold,true);
-  act('a','gold');
-  act('a','pick',{item:'水'});
-  assert.equal(view('a').loot.canGold,false);
-  assert.throws(()=>act('a','gold'),/赠礼/);
-  assert.deepEqual(room.game.spent,['金条']);
-  act('a','cancelGift');
-  assert.equal(view('a').loot.canGold,true);
-  act('a','rocket',{room:'B701'});
-  assert.throws(()=>act('a','skill',{to:2,item:'火箭筒'}),/已安排使用/);
-  act('a','rocket',{room:''});
-  act('a','skill',{to:2,item:'火箭筒'});
-  assert.throws(()=>act('a','rocket',{room:'B701'}),/赠礼/);
-  assert.equal(a.plan.rocket,'');
-});
-
-test('交易仅保留同名牌一张，撤回、拒绝、替换和接受同步释放，空投计重不重复', () => {
-  const {a,b,act,give,view}=table();
-  a.location='101';
-  a.bag.push('刀','刀'); a.bundle.push(['刀','刀']);
-  give(a,'刀','垃圾');
-  act('a','offer',{to:2,item:'刀'});
-  assert.equal(view('a').loot.free.刀,2);
-  act('a','discard',{item:'刀'});
-  assert.equal(view('a').weight,2);
-  assert.deepEqual(a.bundle,[['刀','刀']]);
-  act('a','discard',{item:'刀'});
-  assert.deepEqual(a.bundle,[]);
-  assert.throws(()=>act('a','discard',{item:'刀'}),/交易/);
-  act('a','offer',{to:2,item:'垃圾'});
-  assert.equal(view('a').loot.free.刀,1);
-  assert.equal(view('a').loot.free.垃圾,0);
-  act('b','reject',{from:1});
-  assert.equal(view('a').loot.free.垃圾,1);
-  act('a','offer',{to:2,item:'刀'});
-  act('a','reject',{from:1});
-  assert.equal(view('a').loot.free.刀,1);
-  act('a','offer',{to:2,item:'刀'});
-  act('b','accept',{from:1});
-  assert.deepEqual(b.bag,['刀']);
-  assert.deepEqual(a.bag,['垃圾']);
-  act('a','offer',{to:3,item:'垃圾'});
-  assert.deepEqual(view('a').trades,[]);
-  assert.equal(view('a').loot.free.垃圾,1);
-});
-
-test('回收装置仅对行动者说明原因，待赠仍可用，超重与未完成选牌不耗次数', () => {
-  const {room,a,b,act,give,finish,view}=table();
-  const device='循环回收装置';
-  give(a,device);
-  const loot=()=>view('a').loot;
-  assert.equal(loot().recycleReason,'');
-  room.phase='turn';room.current=1;
-  assert.match(loot().recycleReason,/移动/);
-  act('a','move',{path:['B503']});
-  assert.match(loot().recycleReason,/暂无可回收的道具/);
-  assert.throws(()=>act('a','recycle'),/暂无可回收的道具/);
-  room.game.spent.push('药片');
-  room.current=2;
-  assert.equal(loot().canRecycle,false);
-  assert.equal(loot().recycleReason,'');
-  room.current=1;
-  act('a','skill',{to:2,item:device});
-  act('b','donate',{stat:'power'});
-  assert.equal(loot().free[device],0);
-  assert.equal(loot().canRecycle,true);
-  a.choices=['绳索'];
-  assert.match(loot().recycleReason,/垃圾场/);
-  assert.throws(()=>act('a','recycle'),/垃圾场/);
-  a.choices=[];a.goldOpen=true;
-  assert.equal(loot().canRecycle,false);
-  assert.match(loot().recycleReason,/金条/);
-  a.goldOpen=false;
-  give(a,'垃圾','垃圾','垃圾');
-  assert.match(loot().recycleReason,/超重/);
-  assert.throws(()=>act('a','recycle'),/超重/);
-  assert.equal(a.recycled,false);
-  act('a','discard',{item:'垃圾'});
-  act('a','discard',{item:'垃圾'});
-  act('a','recycle');
-  assert.equal(a.recycled,true);
-  assert.deepEqual(a.bag,[device,'垃圾','药片']);
-  assert.match(loot().recycleReason,/本轮已用完回收机会/);
-  assert.throws(()=>act('a','recycle'),/本轮已用完回收机会/);
-  finish();
-  assert.deepEqual(a.bag,['垃圾','药片']);
-  assert.deepEqual(b.bag,[device]);
+test('已安排两瓶果汁时交出一瓶只取消后一瓶，交其他牌不影响原计划',()=>{
+  for(const card of ['果汁','刀']){
+    const {a,b,c,view,offer,reply,done,resolve,act}=table();
+    b.job='饮品师';a.bag=['垃圾'];b.bag=['果汁','果汁','刀'];
+    b.plan.use=['果汁','果汁'];b.plan.juice=[{to:b.seat},{to:c.seat}];
+    offer();done();
+    assert.deepEqual(view(2).gift.cancels,['果汁']);
+    reply(card);
+    if(a.swapUse)act(1,'passSwapUse');
+    resolve();
+    assert.deepEqual(b.plan.juice.map(j=>j.to),card==='果汁'?[2]:[2,3]);
+  }
 });

@@ -4,13 +4,14 @@ const tracks=['bell','talk','turn','done','review','time'];
 const sounds=new Map(),sources=new Set();
 let context,enabled=true,display=false,preference,notify,room='',generation=0,lastReminder='';
 const ready=()=>enabled&&context?.state==='running';
-const stage=s=>[s.round,s.phase,s.current,s.finished.length,s.checks?.openingPending,s.initiative?.pending,s.checks?.dice?.id].join('-');
+const stage=s=>[s.round,s.phase,s.current,s.finished.length,s.swapPending,s.checks?.openingPending,s.initiative?.pending,s.checks?.dice?.id].join('-');
 
 export function stageTrack(s,old){
   if(!old||stage(s)===stage(old)||s.phase==='lobby'||s.phase==='playback'||s.remaining!==null)return;
   if(s.initiative?.pending||['rations','dice','items'].includes(s.phase))return 'bell';
   if(s.phase==='talk'&&s.skipDiscussion)return s.checks?.openingPending?'bell':undefined;
   if(s.phase==='turn'){
+    if(s.swapPending)return 'bell';
     if(s.finished.includes(s.current))return 'done';
     if(s.players.some(p=>p.bot&&p.seat===s.current))return;
     return 'turn';
@@ -134,7 +135,7 @@ export function cue(s,old){
 export function timeout(s,seconds){
   if(seconds>0){lastReminder='';return}
   if(s.autoAdvance&&['playback','review'].includes(s.phase))return;
-  if(!ready()||!s.deadline||s.remaining!==null||s.phase==='turn'&&s.finished.includes(s.current))return;
+  if(!ready()||!s.deadline||s.remaining!==null||s.phase==='turn'&&s.finished.includes(s.current)&&!s.swapPending)return;
   const key='t:'+s.deadline;
   if(lastReminder!==key){lastReminder=key;void play('time',key)}
 }

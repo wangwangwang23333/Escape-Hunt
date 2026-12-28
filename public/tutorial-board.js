@@ -30,7 +30,7 @@ const examples={
   draw:['01 号行动中','等待手机选牌','计时继续','等待 01 号选牌','已抽取物资，继续行动'],
   bag:['整理物资','回收装置每轮限一次','01 号行动中','超重时须先整理背包','回收完成，继续行动'],
   skill:['01 号行动中','留意技能发动时机','等待行动完成','等待 01 号安排技能','预选完成，第 7 步确认'],
-  gift:['赠礼待确认','受赠者在手机上选择','核对转移进度','等待 02 号选择','02 号已选，结算时公开转移结果'],
+  gift:['等待确认','请查看手机提示','03 号行动中','等待确认','轮到 03 号行动'],
   notes:['往轮记录','查看公开血量变化','第 1 轮回顾','02 号生命 10 → 8'],
   vote:['投票进行中','投票后还要点「我已完成」','01 号行动中','等待 01 号投票','本轮投票已提交，结算时公布毒区'],
   done:['01 号行动中','下一位是 03 号','本轮行动','等待 01 号完成','01 号完成，轮到 03 号'],
@@ -72,6 +72,7 @@ function rowStatus(id,n,pc,phone,choice){
   if(id==='recovery'&&n===1)return pc&&phone?'已回座':'掉线';
   if(marks[id])return '';
   if(id==='birth')return n===1&&pc?'−2':'';
+  if(id==='gift')return n<=2?'完成':n===3&&phone?'行动中':'';
   if(id==='done'&&n===1&&phone)return '完成';
   if(['final','recovery','notes'].includes(id))return '';
   if(n===(id==='done'&&phone?3:1))return '行动中';
@@ -93,7 +94,7 @@ function demoList(id,pc,phone,choice){
     const state=rowStatus(id,n,pc,phone,choice);
     const mark=id==='birth'&&pc?statusBadges({phase:'talk',checks:{infected:[[1,1]]}},n):
       id==='items'&&pc&&phone?statusBadges({phase:'review',checks:{adrenaline:{pending:[2]}}},n):'';
-    const who=id==='gift'?2:id==='death'?4:id==='shadow'||id==='revive'?3:1;
+    const who=id==='gift'?0:id==='death'?4:id==='shadow'||id==='revive'?3:1;
     const name=id==='lobby'&&n===1?(choice.joined?choice.nickname:''):names[n-1];
     return '<div class="tour-seat'+(who===n?' selected':'')+'">'+avatar(n,shadow)+
       '<strong>'+num(n)+' '+esc(name)+mark+'</strong><i style="--life:'+hp*10+'%"></i>'+
@@ -116,7 +117,6 @@ export function demoBoard(step,pc,phone,choice={}){
     if(id==='trade')detail=choice.accept?'01 号与 02 号互换顺位':'01 号拒绝换位，顺序不变';
     if(id==='equip'&&!pc)detail='全员就绪，可以开始行动';
     if(id==='done'&&!pc)detail='01 号已完成';
-    if(id==='gift'&&!pc)detail='受赠者已选择属性';
     if(id==='rations'&&pc&&missing)detail='缺 '+missing+' 项，01 号生命 8 → '+(8-missing);
     if(id==='items'&&pc&&!choice.pills)detail='01 号保留药片，02 号使用肾上腺素';
     if(id==='battle'&&pc)detail=choice.gun?'枪械压制，01 号生命 8 → 3':'扣除战力差，01 号生命 8 → 6';

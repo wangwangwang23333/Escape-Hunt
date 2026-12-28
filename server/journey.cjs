@@ -43,6 +43,7 @@ function description(type, a, b, c) {
     case 'exchange': return seat(a) && '与 ' + a + ' 号交换顺位';
     case 'send': return seat(a) && cards.has(b) && '交易给 ' + a + ' 号 · ' + b;
     case 'receive': return seat(a) && cards.has(b) && '从 ' + a + ' 号交易获得 ' + b;
+    // Read-only labels for completed journeys saved before forced exchanges.
     case 'gift': return seat(a) && cards.has(b) && stats.has(c) && '赠予 ' + a + ' 号 ' + b + '，获得 1 点' + stats.get(c);
     case 'makeup': return seat(a) && cards.has(b) && stats.has(c) && '补送给 ' + a + ' 号 ' + b + '，获得 1 点' + stats.get(c);
     case 'accept': return seat(a) && cards.has(b) && stats.has(c) && '收到 ' + a + ' 号的' + b + '，转移 1 点' + stats.get(c);

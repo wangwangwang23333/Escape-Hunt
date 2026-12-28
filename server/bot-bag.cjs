@@ -5,9 +5,27 @@ const {styleFor}=require('./bot-style.cjs');
 const count=(cards,item)=>cards.filter(x=>x===item).length;
 const priorities = {垃圾:-5, 绳索:2, 刀:5, 手枪:13, 霰弹枪:16, 果汁:4, 循环回收装置:9, 防毒面具:16, 次元口袋:30};
 
+// In discussion the order can change. During play only finished seats
+// before the donor may be selected, even if a later rival has more HP.
+function swapTargets(room,s,order=room.order) {
+  if (s.job!=='慈善家' || s.shadow) return [];
+  const rank=order.indexOf(s.seat);
+  return order.filter((n,i)=>i<rank && (room.phase!=='turn'||room.finished.includes(n)) &&
+    (!s.eligible || s.eligible.includes(n)) && !s.targeted.includes(n));
+}
+
+// Reserve at most one card per possible exchange. Next round's order is
+// still unknown, so a first mover can save a card for later rounds.
+function giftSlots(room,s) {
+  if (s.job!=='慈善家' || s.shadow) return 0;
+  const recipients=room.order.filter(n=>n!==s.seat && !s.targeted.includes(n)).length;
+  return Math.min(recipients,room.rounds-room.round+Number(swapTargets(room,s).length>0));
+}
+
 // Marginal value of one physical copy, after reserving this round's needs.
 function keep(room, s, item, incoming = false) {
   const held = count(s.bag,item) + Number(incoming);
+  if (item==='垃圾' && held<=giftSlots(room,s)) return held===1 ? 11 : held===2 ? 6 : 3;
   const final = room.round >= room.rounds;
   const style = styleFor(room,s.seat);
   // A bar cannot rescue a player who dies before the final conversion.
@@ -63,4 +81,4 @@ function cheapestSlot(room,s) {
   return best;
 }
 
-module.exports={keep,cheapestSlot};
+module.exports={keep,cheapestSlot,giftSlots,swapTargets};

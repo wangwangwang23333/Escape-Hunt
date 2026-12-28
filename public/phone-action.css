@@ -44,10 +44,10 @@
 .mobile #modal #build .primary{margin-top:4px;position:static;box-shadow:none}
 
 /* One seat per button or checkbox. Long nicknames never push out the seat number. */
-.mobile #modal :is(#skill,#makeupGift,#makeupStat,#juice,#donate,#effect,#bonus,#keep,#useItem){gap:9px}
-.mobile #modal :is(#skill,#makeupGift,#juice) .field-native{font-size:14px;color:#c4d8ee;line-height:1.4}
-.mobile #modal :is(#skill,#makeupGift,#juice) :is(.small,.seat-picks){font-size:14px;line-height:1.45}
-.mobile #modal :is(#skill,#makeupGift,#juice) .seat-picks{gap:6px;margin-top:-2px}
+.mobile #modal :is(#skill,#juice,#donate,#effect,#bonus,#keep,#useItem){gap:9px}
+.mobile #modal :is(#skill,#juice) .field-native{font-size:14px;color:#c4d8ee;line-height:1.4}
+.mobile #modal :is(#skill,#juice) :is(.small,.seat-picks){font-size:14px;line-height:1.45}
+.mobile #modal :is(#skill,#juice) .seat-picks{gap:6px;margin-top:-2px}
 .mobile #modal .pa-forecasts{gap:6px}
 .mobile #modal .pa-forecasts label{
   min-width:0;min-height:54px;padding:5px 8px;line-height:1.3;
@@ -68,7 +68,7 @@
 .mobile .pa-remote-title{font-size:15px;margin-top:8px;font-weight:600;color:#c4d8ee}
 .mobile .pa-remote{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .mobile .pa-remote button{padding:5px 3px;font-size:15px}
-.mobile #modal :is(#skill,#makeupGift,#bonus,#effect)>.primary{
+.mobile #modal :is(#skill,#bonus,#effect)>.primary{
   position:sticky;z-index:2;bottom:var(--form-base);min-height:48px;
   box-shadow:0 0 0 5px #121f35,0 -6px 12px #08152777
 }
@@ -106,8 +106,8 @@
 .mobile #modal #juice .juice-mode label{font-size:14px}
 .mobile #modal .pa-revoke{min-height:44px;color:#ffc49f;font-size:14px}
 @media(max-width:350px){
-  .mobile #modal :is(#skill,#makeupGift,#juice) .seat-picks button{gap:4px;padding-inline:5px}
-  .mobile #modal :is(#skill,#makeupGift,#juice) .seat-picks .avatar{width:27px}
+  .mobile #modal :is(#skill,#juice) .seat-picks button{gap:4px;padding-inline:5px}
+  .mobile #modal :is(#skill,#juice) .seat-picks .avatar{width:27px}
   .mobile #modal .pa-forecasts label{gap:5px;padding-inline:6px}
   .mobile #modal .pa-forecasts .avatar{width:27px}
   .mobile #modal .gene-line>span{flex-direction:column;gap:2px}
@@ -115,7 +115,7 @@
   .mobile .pa-shadow{gap:5px;font-size:13px}
 }
 @media(max-height:495px){
-  .mobile #modal :is(#skill,#makeupGift,#bonus,#effect)>.primary{position:static;box-shadow:none}
+  .mobile #modal :is(#skill,#bonus,#effect)>.primary{position:static;box-shadow:none}
 }
 
 .mobile .role-skill{display:grid;gap:7px;color:#ebf4ff;background:linear-gradient(123deg,#1b3956,#172b49);border:1px solid #426581;border-radius:14px;padding:12px 13px 0;line-height:1.5}
@@ -136,10 +136,10 @@
 .mobile .skill-action span,.mobile .skill-action .ico:last-child{color:#9bf3e6;font-size:14px}
 .mobile .skill-action .ico:first-child{color:#ffb670;width:17px}
 .mobile .skill-back{min-height:44px;align-self:flex-start;color:#90ebe3}
-.mobile #modal[data-hub=skill] :is(#skill,#makeupGift)>.primary,.mobile #modal #juice>.primary{
+.mobile #modal[data-hub=skill] #skill>.primary,.mobile #modal #juice>.primary{
  position:static;box-shadow:none;white-space:normal;line-height:1.35
 }
-.mobile #modal[data-hub=skill] :is(#skill,#makeupGift)>.primary{margin:0}
+.mobile #modal[data-hub=skill] #skill>.primary{margin:0}
 .mobile #modal[data-hub=skill] .role-when{line-height:1.3}
 @media(max-height:700px){
  .mobile #modal[data-hub=skill] .role-skill{padding:9px 11px 0;gap:4px}

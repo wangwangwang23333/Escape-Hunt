@@ -127,7 +127,7 @@ test('一部手机与八个人机完整六轮，48 次人机行动，水粮和�
   assert.equal(s.checks.ranks.length,9);
 });
 
-test('人机受赠时自动选择可转移属性，交易占重与奖励加点不会卡在讨论阶段', () => {
+test('人机在行动结束后用原有同名牌交换，交易占重与奖励加点不会卡在讨论阶段', () => {
   const sheets = require('../server/sheets.cjs');
   const stock = require('../server/stock.cjs');
   const bots = require('../server/bots.cjs');
@@ -151,19 +151,22 @@ test('人机受赠时自动选择可转移属性，交易占重与奖励加点�
   assert.deepEqual(room.game.trades,[]);
   sheets.modify(room,'b',{op:'offer',to:1,item:'金条'});
   sheets.modify(room,'a',{op:'accept',from:2});
-  room.phase='turn'; room.current=1;
+  room.phase='turn'; room.order=[3,1,2];room.finished=[3];room.current=1;
   sheets.modify(room,'a',{op:'move',path:['104']});
   sheets.modify(room,'a',{op:'skill',to:3,item:'金条'});
   bots.respond(room);
-  const key = giver.plan.gift.stat;
-  assert.ok(['power','speed','load'].includes(key));
-  const old = bot[key];
-  room.finished=[1,2,3];
+  assert.ok(!sheets.view(room,'c').gift);
+  room.finished.push(1);
+  bots.respond(room);
+  assert.ok(!sheets.view(room,'c').gift);
+  assert.deepEqual(giver.targeted,[3]);
   assert.equal(sheets.blockers(room),'');
+  room.current=2;room.finished.push(2);
   sheets.resolve(room);
-  assert.equal(bot[key],old-1);
-  assert.ok(bot.speed>=1);
-  assert.deepEqual(bot.bag,['金条','金条']);
+  assert.deepEqual(giver.targeted,[3]);
+  assert.deepEqual(giver.bag,['金条']);
+  assert.deepEqual(bot.bag,['金条']);
+  assert.equal(bot.power+bot.speed+bot.load,10);
   room.phase='talk';room.round=2;room.finished=[];
   sheets.onRound(room);
   bot.points=2;

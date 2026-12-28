@@ -30,14 +30,13 @@ test('交易选择器按库存列出水粮互换，赠送和顺位不附带索�
   assert.deepEqual(send('顺位卡'),{op:'offer',to:2,item:'顺位卡'});
   assert.doesNotMatch(tradePanel(player(1,[],[])),/换水|换粮食/);
 });
-test('替换旧请求可复用已预留的卡，但不能动用补发中的赠品',()=>{
+test('替换旧请求可复用已预留的卡，背包中的水、粮食都可选',()=>{
   const s=player(1,['水','粮食']);
   s.sheet.loot.give={};
-  s.sheet.makeup={stage:'sent',item:'粮食'};
   const html=tradePanel(s);
   assert.match(html,/value="水换粮食"/);
   assert.match(html,/替换已发出/);
-  assert.doesNotMatch(html,/value="粮食换水"|value="粮食"/);
+  assert.match(html,/value="粮食换水".*value="粮食"/);
 });
 test('双方交易卡各自显示付出和获得，接受必须带原请求编号与本人的代价',()=>{
   const from=player(1,['水']),to=player(2,['粮食']);

@@ -35,10 +35,10 @@
 .mobile .field-native{display:block;min-width:0}
 .mobile .field-native select[hidden]{display:none}
 .mobile #modal[data-hub=skill] .dialog-body{gap:8px;padding:10px 12px 16px}
-.mobile #modal :is(#skill,#makeupGift,#offer){gap:7px}
+.mobile #modal :is(#skill,#offer){gap:7px}
 .mobile #modal [data-find-room]{min-height:48px;color:#a4f3ec;font-size:16px;margin-top:-3px}
 .mobile #modal .field-native.is-blank+[data-find-room]{color:#c0d5e9}
-.mobile #modal :is(#skill,#makeupGift,#offer) .seat-picks [data-target-seat]{min-height:48px;padding-block:4px}
+.mobile #modal :is(#skill,#offer) .seat-picks [data-target-seat]{min-height:48px;padding-block:4px}
 .mobile .field-native select{display:block;min-width:0;width:100%;text-overflow:ellipsis;cursor:pointer;appearance:auto;margin-top:6px;padding:9px 10px;color:#eff9ff;min-height:48px;font-size:16px;line-height:1.4;border-color:#496a8f;border-radius:11px;background:#1c3351}
 .mobile .field-native.is-blank select{color:#b7cce3;font-weight:500}
 .mobile .seat-picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:-4px}
@@ -83,10 +83,10 @@
 .mobile #modal .vote-grid .primary{box-shadow:inset 0 0 0 2px #ffd8b6}
 .mobile #modal{--form-base:max(8px,var(--safe));scroll-padding-bottom:calc(var(--form-base) + 65px)}
 .mobile #modal[data-hub=skill]{--form-base:calc(var(--dock) + 8px)}
-.mobile #modal :is(.fd-action,#keep>.primary,#pick>.primary,#build>.primary,#juice>.primary,.fd-reveal>[data-act=collect]){
+.mobile #modal :is(.fd-action,#keep>.primary,#pick>.primary,#donate>.primary,#build>.primary,#juice>.primary,.fd-reveal>[data-act=collect]){
   position:sticky;z-index:3;bottom:var(--form-base);box-shadow:0 0 0 6px #121f35,0 -7px 14px #081527a6
 }
-.mobile #modal :is(#keep,#build,#skill,#makeupGift,#makeupStat,#juice,#offer)>.primary:disabled{opacity:1;color:#b1c6dd;background:#344965}
+.mobile #modal :is(#keep,#build,#skill,#donate,#juice,#offer)>.primary:disabled{opacity:1;color:#b1c6dd;background:#344965}
 .mobile #modal .fd-action{background:#14253d;border-radius:9px}
 .mobile #modal .fd-action button:disabled{opacity:1;filter:none;color:#b4c8df;background:#324967}
 .mobile #modal input:not([type=checkbox],[type=radio]),.mobile #reference :is(input,textarea){font-size:max(16px,1em)}

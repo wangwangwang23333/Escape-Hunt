@@ -167,7 +167,7 @@ function accept(room,result){
   localStorage.floorName=result.state.players.find(p=>p.id===result.state.me).name;
   location.replace('/join/'+room);
 }
-const expectedTypes=['initiative','settings','addBot','fillBots','botAct','roll','start','demo','remove','order','advance','pause','resume','extend','publish','undo','redo','reset','approveMakeup','rejectMakeup'];
+const expectedTypes=['initiative','settings','addBot','fillBots','botAct','roll','start','demo','remove','order','advance','pause','resume','extend','publish','undo','redo','reset'];
 async function perform(type,data={}){
   const used=token;
   if(host&&type==='advance'&&state.guided&&!state.demo){
@@ -306,22 +306,14 @@ function paint(s){
     const faces=new Map(old.players.map(p=>[p.id,p.avatar]));
     s={...s,avatarRevision:old.avatarRevision,players:s.players.map(p=>({...p,avatar:faces.get(p.id)}))};
   }
-  const changed=old&&((s.phase==='turn'&&done(s)!==done(old))||s.initiative?.pending!==old.initiative?.pending||s.checks?.openingPending!==old.checks?.openingPending||s.checks?.dice?.id!==old.checks?.dice?.id||s.phase!==old.phase||s.current!==old.current||s.round!==old.round);
+  const changed=old&&(s.swapPending!==old.swapPending||s.sheet?.swapUse!==old.sheet?.swapUse||(s.phase==='turn'&&done(s)!==done(old))||s.initiative?.pending!==old.initiative?.pending||s.checks?.openingPending!==old.checks?.openingPending||s.checks?.dice?.id!==old.checks?.dice?.id||s.phase!==old.phase||s.current!==old.current||s.round!==old.round);
   const review=JSON.stringify(old?.recoveryRequests)!==JSON.stringify(s.recoveryRequests);
   state=s;
-  if(host&&modal.open&&modal.dataset.kind==='reviewMakeup'&&old?.version!==s.version){
-    if(!s.giftReview||old?.giftReview?.stat)modal.close();
-    else dialog('核对补送',view.reviewMakeup(s.giftReview),'reviewMakeup');
-  }
-  if(phone&&old&&JSON.stringify(old.sheet?.makeup)!==JSON.stringify(s.sheet?.makeup)){
-    if(modal.open&&['makeupStat','skill','bag','trade'].includes(modal.dataset.page)){
-      picker.close();modal.close();
-    }
-    const request=s.sheet?.makeup;
-    if(request?.stage==='receive'&&!request.stat)notify('收到补送，请选择转移的基因');
-    else if(request?.stage==='sent'&&request.stat)notify('对方已选择基因，等待房主确认');
-    else if(!request?.from&&old.sheet?.makeup?.from&&s.round===old.round)
-      notify(s.sheet?.log?.at(-1)||'补送状态已更新');
+  const pendingSwap=ui.needsSwapReply(s);
+  if(phone&&old&&JSON.stringify(s.sheet?.gift)!==JSON.stringify(old.sheet?.gift)){
+    if(modal.open&&modal.dataset.page==='donate')modal.close();
+    if(pendingSwap)notify('收到强制交换，请选择交出的道具');
+    else if(old.sheet?.gift&&/^收到强制交换/.test($('#toast').textContent))$('#toast').className='';
   }
   if(jobInfo.open&&(s.phase==='lobby'||!s.publicJobs?.includes(jobInfo.dataset.job)||s.me!==old?.me))jobInfo.close();
   if(host&&s.phase==='lobby'){
@@ -362,9 +354,10 @@ function paint(s){
   if(changed&&modal.open&&['confirm','order','publish','settings','floor'].includes(modal.dataset.kind))modal.close();
   if(phone&&modal.open&&modal.dataset.kind==='advice'&&
     (!s.checks?.openingPending||s.sheet?.ready||s.sheet?.job!==old?.sheet?.job))modal.close();
+  if(host&&s.swapPending&&s.checks?.warning!==old?.checks?.warning&&modal.open&&modal.dataset.kind==='confirm')modal.close();
   if(phone)updateReference(s,old);
-  if(phone&&s.autoAdvance&&reference.open&&reference.dataset.hub==='plaza'&&
-      (s.giftDecision||s.sheet?.gift&&!s.sheet.gift.stat||s.phase==='playback'&&old?.phase==='turn'))reference.close();
+  if(phone&&reference.open&&reference.dataset.hub==='plaza'&&
+      (pendingSwap||s.sheet?.swapUse||s.autoAdvance&&s.phase==='playback'&&old?.phase==='turn'))reference.close();
   if(modal.open&&modal.dataset.kind==='confirm'&&['items','rations'].includes(s.phase)&&s.version!==editVersion)modal.close();
   if(phone)refreshTrade(s,old);
   if(phone&&alertTurn(s,navigator,!document.hidden)){
@@ -390,7 +383,7 @@ function paint(s){
   }else if(phone&&s.phase==='talk'&&s.sheet&&old?.round===s.round&&!s.initiative?.pending&&
     !s.checks?.openingPending&&old.sheet&&!old.initiative?.pending&&!s.sheet.plan.tradeReply&&s.order.indexOf(s.sheet.seat)!==old.order.indexOf(s.sheet.seat)){
     notify('顺位已调整，你现在是第 '+(s.order.indexOf(s.sheet.seat)+1)+' 位');
-  }else if(phone&&changed&&s.phase==='turn'&&s.sheet&&s.order[s.finished.length+1]===s.sheet.seat)notify('下一位是你，请准备');
+  }else if(phone&&changed&&!s.swapPending&&s.phase==='turn'&&s.sheet&&s.order[s.finished.length+1]===s.sheet.seat)notify('下一位是你，请准备');
   if(phone||host||path==='screen')showRoll(s,old);
   if(!phone)ui.showCheers();
   if(host||watching)sound.cue(s,old);
@@ -421,7 +414,7 @@ function tick(){
     return;
   }
   const s=state, paused=s.remaining!==null;
-  if(s.guided&&s.phase==='turn'&&done(s)){
+  if(s.guided&&s.phase==='turn'&&done(s)&&!s.swapPending){
     referenceAction(s);
     return;
   }
@@ -467,12 +460,12 @@ function referenceAction(s){
     const item=s.phase==='items'&&s.checks.items.required.includes(me()?.seat)&&!s.sheet?.plan.items;
     const trades=s.phase==='talk'&&incoming(s).length;
     const opening=s.checks?.openingPending&&s.sheet&&!s.sheet.ready;
-    const gift=s.sheet?.makeup?.stage==='receive'&&!s.sheet.makeup.stat||s.sheet?.gift&&!s.sheet.gift.stat;
+    const gift=ui.needsSwapReply(s);
     const arranging=s.phase==='talk'&&!s.initiative?.pending&&!s.checks?.openingPending;
     const prep=arranging&&s.sheet&&(s.sheet.over?'整理背包':s.sheet.points?'分配奖励':
       s.sheet.job==='意见领袖'&&!s.sheet.shadow&&!s.sheet.plan.orderSet&&s.order.length>1?'排顺位':
       s.discussion&&!s.discussion.confirmed.includes(s.sheet.seat)?'结束讨论':'');
-    const action=opening?'选出生地':gift?'选择基因':s.giftDecision?'赠送道具':trades?trades+' 条交易':
+    const action=opening?'选出生地':gift?'选择交换道具':s.sheet?.swapUse?'使用新道具':trades?trades+' 条交易':
       s.initiative?.pending&&!myCard(s)?'抽顺位':item?'确认道具':mine?'轮到你':ration?'交水粮':dice?'投骰':prep;
     if(action&&reference.dataset.hub){
       const el=call||document.createElement('button');
@@ -616,10 +609,15 @@ function saveNotes(f,quiet=false){
   return noteQueue;
 }
 async function sheet(d){
-  const previous=JSON.stringify(state.sheet?.scan);
+  const previous=JSON.stringify(state.sheet?.scan),usingSwap=state.sheet?.swapUse;
   const expectedVersion=modal.open?editVersion:state.version;
   await perform('sheet',{...d,expectedVersion});
   if(!state?.sheet)return;
+  if(usingSwap&&['use','rocket','recycle','passSwapUse'].includes(d.op)){
+    if(d.op==='passSwapUse')return notify('已跳过使用');
+    if(d.op==='recycle')return notify(state.sheet.log.at(-1)||'已回收');
+    return notify(d.op==='rocket'?'已锁定 '+d.room:'已安排使用'+usingSwap);
+  }
   if(state.sheet.scan&&JSON.stringify(state.sheet.scan)!==previous){
     const [title,body]=play.panes('scan',state);
     dialog(title,body,'sheet');return;
@@ -639,13 +637,14 @@ async function sheet(d){
     if(d.op==='skill'){
       const x=state.sheet;
       const key=x.job==='黑客'?(d.mode==='block'?'block':'remote'):x.job==='化学家'?'chemical':skills[x.job]?.key;
-      notify(skillReceipt(x,key)||(x.plan.gift?'已预留'+x.plan.gift.item+'，等待对方选基因':'已使用技能'));
+      notify(skillReceipt(x,key)||(x.plan.gift?(x.plan.gift.locked?'已锁定交换':'已预留'+x.plan.gift.item):'已使用技能'));
     }else notify(d.op==='use'||d.op==='juice'?'已更新预选':state.sheet.log.at(-1)||'完成');
   }else if(d.op==='offer'){
     const sent=state.sheet.trades.find(t=>t.from===state.sheet.seat);
     notify(sent?'已发给 '+sent.to+' 号，等待对方确认':state.sheet.plan.tradeReply?.text||'请核对交易状态');
     window.scrollTo(0,0);
   }else if(['accept','reject'].includes(d.op))notify(state.sheet.plan.tradeReply?.text||'已更新交易');
+  else if(d.op==='donate')notify('交换完成');
   else if(!['build','vote','ration','items'].includes(d.op))notify('已确认');
 }
 function swipeBy(direction){
@@ -689,7 +688,7 @@ async function click({act,id,seat,tab,tradeId}){
     }
     act=tab;
   }
-  if(['build','bonus','skill','bag','logs','effect','scan','trade','use','rocket','vote','donate','juice','makeupStat'].includes(act)){
+  if(['build','bonus','skill','bag','logs','effect','scan','trade','use','rocket','vote','donate','juice'].includes(act)){
     if(!s?.sheet)return;
     if(modal.open)drafts.hold();
     if(drafts.restore(act,act==='build'?'':id)){
@@ -799,13 +798,12 @@ async function click({act,id,seat,tab,tradeId}){
     case 'clearJuice':
       if(s.phase==='items'){drafts.clear();items.changeDrink(s);modal.close();return paint(s)}
       return sheet({op:'juice',cancel:true});
-    case 'cancelGift':case 'cancelMakeup':return sheet({op:act});
-    case 'reviewMakeup':
-      if(host&&s.giftReview)return dialog('核对补送',view.reviewMakeup(s.giftReview),'reviewMakeup');
-      return;
-    case 'approveMakeup':case 'rejectMakeup':
-      if(!host||!s.giftReview||modal.dataset.kind!=='reviewMakeup')return;
-      await perform(act,pos);return notify(act==='approveMakeup'?'补送已完成':'已取消补送');
+    case 'swapUse':{
+      const action=play.swapUseAction(s);
+      if(!action)return;
+      return action.act?click(action):sheet(action);
+    }
+    case 'passSwapUse':case 'cancelGift':return sheet({op:act});
     case 'recycle':return confirm('回收 1 张道具？','从已消耗的道具中随机抽取。'+(s.sheet.weight>=s.sheet.load&&!s.sheet.bag.includes('次元口袋')?'装不下也会用掉本轮机会。':''),'recycleOK','确认回收');
     case 'recycleOK':return sheet({op:'recycle'});
     case 'dogOK':
@@ -962,7 +960,6 @@ async function click({act,id,seat,tab,tradeId}){
     case 'discussion':
       if(!s.discussion)return;
       return perform('discussion',{...pos,expectedVersion:s.version,ready:!s.discussion.confirmed.includes(s.sheet.seat)});
-    case 'passGift':return sheet({op:'passGift'});
     case 'done':
       if(s.guided){
         confirmPos=pos;
@@ -971,7 +968,7 @@ async function click({act,id,seat,tab,tradeId}){
       return perform('done',pos);
     case 'doneOK':
       await perform('done',{...confirmPos,expectedVersion:editVersion});
-      if(state?.plaza&&!state.giftDecision&&state.phase==='turn'&&state.round===s.round&&state.sheet?.plan?.vote&&
+      if(state?.plaza&&!state.swapPending&&!ui.needsSwapReply(state)&&state.phase==='turn'&&state.round===s.round&&state.sheet?.plan?.vote&&
          state.finished.includes(me()?.seat)&&!reference.open&&!modal.open)return click({act:'plaza'});
       return;
     case 'advance':
@@ -995,10 +992,13 @@ async function click({act,id,seat,tab,tradeId}){
       }
       if(s.guided&&s.phase==='talk'&&s.checks.warning)return confirm('还有玩家未就绪',s.checks.warning+'继续后，未加点的玩家将从 103 出发，武力 3、速度 3、负重 4。超重仍需先整理背包。','force','仍要推进');
       if(s.checks?.openingPending)return confirm('锁定加点和出生房？','先结算同房战斗，再抽第 1 轮顺位卡。','advanceOK','结算并公示');
-      if(s.guided&&s.phase==='turn'&&done(s)&&s.checks.warning)return confirm('仍有玩家未确认',s.checks.warning+'强制结算将取消未确认的赠礼。','force','取消未确认赠礼并结算');
+      if(s.swapPending){
+        if(s.checks.warning?.includes('回牌'))return confirm('随机代交？','将从对方原背包随机交出 1 张非垃圾道具，交换后无法撤回。','force','随机代交');
+        if(s.checks.warning?.includes('新道具'))return confirm('跳过使用？','玩家将保留新道具，放弃这次使用机会。','force','跳过使用');
+        return notify('等待确认');
+      }
       if(s.guided&&s.phase==='turn'&&done(s)){
-        const reminder=!s.demo&&s.publicJobs?.includes('慈善家')?'请先确认慈善家已送礼或放弃。':'';
-        return confirm('开始八步结算',reminder+(s.checks.interactive?'播放到需确认的步骤时，玩家在手机上选择。':'结果将在大屏公示。'),'advanceOK','开始结算');
+        return confirm('开始八步结算',s.checks.interactive?'播放到需确认的步骤时，玩家在手机上选择。':'结果将在大屏公示。','advanceOK','开始结算');
       }
       if(s.discussion&&s.discussion.total>s.discussion.confirmed.length)
         return confirm('提前结束讨论？','还有 '+(s.discussion.total-s.discussion.confirmed.length)+' 人未结束，未确认的交易将取消。','advanceOK','进入行动');

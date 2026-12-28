@@ -1,4 +1,5 @@
 'use strict';
+const exchange = require('./forced-exchange.cjs');
 
 const { randomBytes, randomInt, randomUUID } = require('node:crypto');
 const sheets = require('./sheets.cjs');
@@ -81,7 +82,9 @@ function inventoryBlocker(room) {
     if (s.shadow) continue;
     const finished = room.phase === 'turn' && room.finished.includes(s.seat);
     if (room.phase === 'turn' && s.seat !== room.current && !finished) continue;
-    if (!s.goldOpen && !s.choices?.length && !over(s)) continue;
+    // A completed exchange can split a package or remove a pocket. That
+    // excess is handled in the next preparation, never on another seat's turn.
+    if (!s.goldOpen && !s.choices?.length && (!over(s) || finished&&s.swapResult?.success)) continue;
     // An older save may already have skipped an unfinished inventory.
     if (finished) return '请先撤销到 ' + s.seat + ' 号的行动，让玩家回座处理背包。';
     pending.push(s.seat);
@@ -94,7 +97,9 @@ function project(room, me) {
   const players = roster(room).map(p => byPlayer?.has(p.id) ? {...p, job:byPlayer.get(p.id)} : p);
   const demo = room.examples.length > 0 && !room.players.size;
   const checks = room.guided ? sheets.summary(room) : null;
-  const gift = room.game.makeup;
+  // A pending reply is private. Only the host needs to see why settlement is waiting.
+  const swapPending=room.phase==='turn' && !!checks?.warning;
+  if (swapPending && me !== 'host') checks.warning = '';
   const advanceBlocked = me === 'host' && inventoryBlocker(room);
   const journeys = journey.view(room);
   const playback = room.phase === 'playback' ? room.game.playback : null;
@@ -120,7 +125,7 @@ function project(room, me) {
     ...(room.game.autoAdvance ? {autoAdvance:true} : {}),
     ...(room.game.skipDiscussion ? {skipDiscussion:true} : {}),
     ...(discussion ? {discussion} : {}),
-    ...(flow.canStillGive(room,me) ? {giftDecision:true} : {}),
+    ...(swapPending ? {swapPending:true} : {}),
     ...(room.game.publicJobs ? {publicJobs: room.game.publicJobs} : {}),
     ...(room.guided ? {steps: sheets.steps(room), checks} : {}),
     ...(playback ? {playback: {from:playback.from, to:playback.to, next:playback.next}} : {}),
@@ -131,7 +136,6 @@ function project(room, me) {
     ...(room.pins.has(me) ? { recoveryCode: room.pins.get(me) } : {}),
     ...(me === 'host' ? {
       ...(advanceBlocked ? {advanceBlocked} : {}),
-      ...(gift ? {giftReview:{from:gift.from,to:gift.to,stat:gift.stat}} : {}),
       ...(room.phase === 'lobby' ? {prefs: room.prefs ?? null} : {}),
       undoLabel: room.undo.at(-1)?.label || '', redoLabel: room.redo.at(-1)?.label || '',
       savedAt: room.savedAt ?? null,
@@ -573,8 +577,6 @@ function clearSteps(room) {
 }
 
 function stepLabel(room, type, seatNumber) {
-  if(type==='approveMakeup')return '确认补送';
-  if(type==='rejectMakeup')return '取消补送';
   if (type === 'advance' && room.game.openingPending) return '出生战斗';
   if(type==='initiative')return seatNumber ? seatNumber+' 号抽取顺位卡' : '房主代抽顺位';
   // Identify the turn without revealing what a player did in private.
@@ -638,7 +640,7 @@ function rewind(room, backwards) {
     step.participants.every(p => room.players.get(p.id)?.seat === p.seat), '座位已变，无法恢复这一步', 409);
   const opposite = capture(room, step.type, step.seat);
   // A phase change names its destination on redo. An individual sheet edit
-  // keeps its specific action label, such as withdrawing a makeup request.
+  // keeps its original action label.
   if(step.type==='sheet')opposite.label=step.label;
   to.push(opposite);
   from.pop();
@@ -743,17 +745,6 @@ function applyAction(room, me, data) {
     return reviewRequest(room, data);
   }
   if (host && navigating) return rewind(room, type === 'undo');
-  if (type === 'approveMakeup' || type === 'rejectMakeup') {
-    check(host,'只有房主可以处理补送',403);
-    check(data.expectedVersion === room.version,'补送状态已更新，请重新核对',409);
-    requirePhase(room,'talk');
-    const before=capture(room,type);
-    const recipient=room.game.makeup?.to;
-    sheets.reviewMakeup(room,type==='approveMakeup');
-    if(type==='approveMakeup')bots.arrangeBag(room,recipient);
-    remember(room,before);
-    return;
-  }
   if (type === 'roll') {
     requirePhase(room, 'dice');
     checkPosition(room, data);
@@ -771,17 +762,9 @@ function applyAction(room, me, data) {
   }
   if (type === 'sheet') {
     const before = capture(room, type, room.players.get(me).seat);
-    if(data.op==='passGift'){
-      check(flow.canStillGive(room,me),'当前没有待处理的赠送',409);
-      room.sheets.get(me).plan.passGift=true;
-    }else sheets.modify(room, me, data);
-    if(data.op==='makeupGift'){
-      before.label='申请补送';
-      bots.respondMakeup(room);
-    }
-    if(data.op==='makeupStat')before.label='选择补送基因';
-    if(data.op==='cancelMakeup')before.label='撤回补送';
-    if (data.op === 'skill') bots.respond(room);
+    const swapping=room.phase==='turn' && !!exchange.warning(room);
+    sheets.modify(room, me, data);
+    if (swapping) continueExchange(room);
     remember(room, before);
     return;
   }
@@ -814,7 +797,6 @@ function enterSettlement(room, phase = 'review', showSteps = false) {
 function advance(room, data) {
   requirePhase(room, 'talk', 'turn', 'playback', 'rations', 'items', 'dice', 'review');
   checkPosition(room, data, true);
-  check(!room.game.makeup,'有一份补送待处理，请先确认或取消',409);
   if (room.phase === 'playback') {
     // Resume the exact pending operation without resolving the round again.
     const {next, to} = room.game.playback;
@@ -830,6 +812,11 @@ function advance(room, data) {
     check(!pending, pending, 409);
     const warning = sheets.blockers(room);
     check(!warning || data.force === true, warning, 409);
+    if (room.phase==='turn' && warning) {
+      exchange.forceStep(room);
+      continueExchange(room);
+      return;
+    }
     // Upgrade only an uncommitted round, inside its normal undo checkpoint.
     // A review (including one loaded from an older archive) stays untouched.
     if (data.itemStage === true && room.players.size && !room.game.itemStage &&
@@ -869,6 +856,7 @@ function advance(room, data) {
         if (example) sheets.auto(room, example.id);
       }
       room.finished.push(room.current);
+      if (room.guided && hasExchange(room)) return continueExchange(room);
       // Skipping the last seat must not also spend items or resolve combat.
       if (data.waitForSettlement===true && room.guided && room.players.size &&
           room.finished.length===room.order.length) return;
@@ -922,10 +910,26 @@ function publish(room, data) {
   }
 }
 
+function hasExchange(room) {
+  return [...room.sheets.values()].some(p=>p.plan.gift && room.finished.includes(p.seat));
+}
+function continueExchange(room) {
+  exchange.lock(room);
+  bots.respond(room);
+  // Keep the acting seat until its exchange is complete. Each human decision
+  // has its own clock. Expiry is a reminder only, even in automatic mode.
+  const hold=room.remaining!==null;
+  if (exchange.warning(room)) return enter(room,'turn',room.current,hold);
+  const next=room.order[room.finished.length];
+  if (next) enter(room,'turn',next,hold);
+}
+
 function markDone(room, id) {
   if (room.guided) sheets.validateDone(room, id);
   room.finished.push(room.current);
-  if (!room.guided || room.finished.length === room.order.length) return;
+  if (!room.guided) return;
+  if (hasExchange(room)) return continueExchange(room);
+  if (room.finished.length === room.order.length) return;
   // A phone may finish while paused. Keep the next automated seat on hold.
   const hold = room.remaining!==null && (room.game.autoAdvance || room.game.skipDiscussion || room.examples.some(p=>p.bot));
   enter(room, 'turn', room.order[room.finished.length], hold);
