@@ -4,11 +4,14 @@ export function turnAlert() {
   let last='';
   return (s,device,visible=true)=>{
     const seat=s?.players?.find(p=>p.id===s.me)?.seat;
-    if(!seat||s.phase!=='turn'||seat!==s.current||s.finished.includes(seat)){
+    const g=s?.star;
+    const mine=g?g.current===seat||g.stage==='bid'&&g.eligible.includes(seat)&&g.self?.bid===null:
+      s?.phase==='turn'&&seat===s.current&&!s.finished.includes(seat);
+    if(!seat||!mine){
       last='';
       return false;
     }
-    const key=[s.code,s.round,s.me,seat].join('/');
+    const key=[s.code,s.round,s.me,seat,g?.stage,g?.next,g?.bidRound].join('/');
     if(last===key||s.remaining!=null||!visible)return false;
     last=key;
     try{

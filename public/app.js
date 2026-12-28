@@ -1,3 +1,15 @@
+import {clockState} from './match-clock.js';
+import {starClockStatus} from './star-clock.js';
+import {isStarDiscussion} from './star-rules.js';
+import {createStarAudio,audioPanel} from './star-audio.js';
+import {createReview,flashBoard} from './star-review.js';
+import {starTask,botDelay,nextSpeed} from './star-auto.js';
+import {createNotePanel} from './star-notes.js';
+import {phoneAction,starBag} from './star-phone.js';
+import {starGuide,starLog,skipWarning} from './star-desk.js';
+import {itemGuide} from './star-item-guide.js';
+import {getGame,ESCAPE_HUNT,STARWAR} from './games.js';
+import {homePath,canCreate} from './game-entry.js';
 import {restorePrefs,settings,bindSettings,readSettings,startOptions,startSummary} from './match-settings.js';
 import {skills,skillReceipt} from './skill-card.js';
 import {bindChoices} from './choice-menu.js';
@@ -14,7 +26,7 @@ import {faceId,facePicker,joinFace} from './avatars.js';
 import * as items from './items.js';
 import {initNotebook,syncNotebook,restoreNotebook,focusPlayer,recordScan,noteStatus} from './notebook.js';
 import {spawnChoice} from './atlas.js';
-import {showItemRule} from './room-info.js';
+import {showItemRule,showRulePanel} from './room-info.js';
 import {spawn} from './routes.mjs';
 import * as ui from './handset.js';
 import {reveal,initCards,pileLabel} from './cards.js';
@@ -31,6 +43,7 @@ const pathKey=(device,id)=>'floor:'+device+':'+id;
 let key=pathKey(path,code), api='/api/rooms/'+code;
 let music;
 const watching=path==='screen';
+let chosen,recent; // Only the home page has a choice. Room URLs always follow the server.
 let token=host||phone?localStorage.getItem(key)||'':watching&&code?sessionStorage.getItem(key)||'':'';
 let guest=null,awaitingScreen=false;
 let pendingMove;
@@ -39,7 +52,15 @@ let editVersion, noteTimer, noteQueue=Promise.resolve(), lastCommand=0;
 const reference=$('#reference'),picker=$('#touch-picker'),jobInfo=$('#job-info');
 const itemRule=$('#item-rule');
 const drafts=paneMemory(modal);
+const notes=phone&&createNotePanel({
+  panel:reference,
+  storage:{getItem:k=>sessionStorage.getItem(k),setItem:(k,v)=>sessionStorage.setItem(k,v),removeItem:k=>sessionStorage.removeItem(k)},
+  save:async data=>(await request(api+'/action',data,token)).state.star.self.notebook,
+  refresh:async ()=>(await request(api,undefined,token)).star?.self?.notebook,
+  repaint:()=>{if(state?.star)paint(state)}
+});
 const topPanel=()=>reference.open?reference:modal;
+const starUI={paused:false,speed:1};
 let robotTimer,likeAfter=0,showFinalMap=location.hash==='#journey';
 // Older builds only saved pre-game preferences in this host tab.
 let tabPrefs;
@@ -53,11 +74,18 @@ function notify(text){
   const toast=$('#toast');toast.textContent=text;toast.className='show';
   clearTimeout(toastId);toastId=setTimeout(()=>toast.className='',3200);
 }
+const starSound=createStarAudio(phone?'player':host?'host':'screen',notify);
+const playback=createReview({
+  root,host,watching,clock:now,notify,sound:starSound,
+  redraw:()=>{if(state?.star)paint(state)},
+  send:data=>request(api+'/replay',data,token)
+});
 let plaza;
 function dialog(title,body,kind='',hub=''){
-  const tools=phone&&state?.me&&['plaza','map','floor','public','personal','guide','book','history'].includes(kind);
+  if(phone&&state?.star?.review&&kind!=='starAudio')playback.pause();
+  const tools=phone&&state?.me&&['plaza','map','floor','public','personal','guide','book','history','starLog','starGuide','starNotes'].includes(kind);
   const el=tools?reference:modal;
-  const hubs={plaza:'plaza',map:'map',floor:'map',personal:'private',public:'public',guide:'guide',book:'guide'};
+  const hubs={starNotes:'starNotes',starLog:'starLog',starGuide:'starGuide',plaza:'plaza',map:'map',floor:'map',personal:'private',public:'public',guide:'guide',book:'guide'};
   const backToForm=tools&&modal.open&&!modal.dataset.hub;
   const active=phone&&state?.me&&!backToForm&&(hub||tools&&hubs[kind])||'';
   el.dataset.hub=active||'';
@@ -65,7 +93,7 @@ function dialog(title,body,kind='',hub=''){
   if(!tools)editVersion=state?.version;
   el.dataset.kind=kind;
   delete el.dataset.page;
-  const timed=phone&&state?.me&&(active||['sheet','draw','order','confirm'].includes(kind)||kind==='records'&&state.phase!=='ended');
+  const timed=phone&&state?.me&&(active||['sheet','draw','order','confirm','starBag'].includes(kind)||kind==='records'&&state.phase!=='ended');
   const clock=timed?'<span class="panel-time" data-panel-time></span>':'';
   // Primary tabs already have a way out. A reference opened in a form must return to that form.
   const dismiss=body.includes('data-act="close"')||kind==='draw'&&body.includes('data-act="collect"');
@@ -93,7 +121,9 @@ function showOpeningAdvice(){
     dialog(job+' · 职业技能',tips,'advice');
 }
 function closePrivate(){
+  playback.sync(null);starSound.dispose();
   pendingAdvice=null;
+  if(phone)notes.reset();
   drafts.clear();
   clearTimeout(noteTimer);itemRule.close();jobInfo.close();picker.close();reference.close();modal.close();
 }
@@ -108,6 +138,11 @@ function updateReference(s,old){
   if(kind==='guide'&&(s.sheet?.job!==old?.sheet?.job||s.sheet?.shadow!==old?.sheet?.shadow)){
     const tab=Number(reference.querySelector('[data-act=guide].on')?.dataset.id||0);
     body.innerHTML=guide(tab,true,s);
+  }
+  if(kind==='starNotes')notes.draw(s);
+  if(kind==='starLog'){
+    if(!s.star)return reference.close();
+    body.innerHTML=starLog(s,!!body.querySelector('#sl-private:checked'));
   }
   if(kind==='public'){
     const open=[...body.querySelectorAll('details')].map(d=>d.open), offset=reference.scrollTop;
@@ -167,7 +202,7 @@ function accept(room,result){
   localStorage.floorName=result.state.players.find(p=>p.id===result.state.me).name;
   location.replace('/join/'+room);
 }
-const expectedTypes=['initiative','settings','addBot','fillBots','botAct','roll','start','demo','remove','order','advance','pause','resume','extend','publish','undo','redo','reset'];
+const expectedTypes=['starBot','star','initiative','settings','addBot','fillBots','botAct','roll','start','demo','remove','order','advance','pause','resume','extend','publish','undo','redo','reset'];
 async function perform(type,data={}){
   const used=token;
   if(host&&type==='advance'&&state.guided&&!state.demo){
@@ -184,7 +219,7 @@ async function perform(type,data={}){
   }
   if(!used||used!==token)return;
   if(type==='leave'){erase();location.replace('/join');return}
-  if(modal.open)modal.close();
+  if(modal.open&&modal.dataset.kind!=='starAudio')modal.close();
   paint(r.state);
 }
 // A temporary seat-picker grant cannot read a private hand or play a turn.
@@ -228,7 +263,12 @@ function render(html){
   const pending=phone&&root.querySelector('#move');
   const scroll=pending?.querySelector?.('.am-scroll');
   const offset=scroll&&[scroll.scrollLeft,scroll.scrollTop];
-  root.innerHTML=view.header(state,host,phone)+html;
+  const expanded=phone&&state?.star&&state.phase==='ended'&&root.querySelectorAll('.sr-standings details[open]');
+  root.innerHTML=view.header(state,host,phone,chosen)+html;
+  if(expanded?.length){
+    const seats=new Set([...expanded].map(el=>el.dataset.seat));
+    for(const el of root.querySelectorAll('.sr-standings details'))el.open=seats.has(el.dataset.seat);
+  }
   if(music&&state)root.querySelector('[data-act=toggleCheers]')?.before(music.panel);
   const move=phone&&root.querySelector('#move');
   if(move){
@@ -250,9 +290,15 @@ function render(html){
   syncJourney(state);
   if(showFinalMap&&state?.phase==='ended'&&state.journeys?.length){showFinalMap=false;openJourney(state)}
 }
+function home(game){
+  chosen=game;
+  document.title=game.name+' · 客厅主持台';
+  render(view.home(recent,cfg.persistent,game,canCreate(game,cfg)));
+}
 function entry(){
   alertTurn(null);
   state=null;
+  document.title='加入房间 · 客厅主持台';
   render(view.entry(code,localStorage.floorName||'',localStorage.floorAvatar));
   if(code)rec.inspect(code,$('.launch')).catch(e=>{if(e.status!==401)notify(e.message)});
 }
@@ -261,7 +307,7 @@ function screenEntry(){
   sequence++;stream?.abort();clearTimeout(retry);
   closeJourney();sound.detach();erase();status('');state=null;
   music?.dispose();music=null;
-  document.title='大屏模式 · 禁闭逃杀';
+  document.title='大屏模式 · 客厅主持台';
   render(screenForm(code));
 }
 function fail(msg){
@@ -295,18 +341,19 @@ function refreshTrade(s,old){
   if(added)notify(num(added.from)+' 号'+(added.want?'想用'+added.item+'换你的'+added.want:'请求交易'+added.item+'，请确认'));
   else if(next&&next.id!==old?.sheet?.plan?.tradeReply?.id)notify(next.text);
 }
-const roomTitle=s=>code+' · '+ui.stage(s)+(phone?' · 禁闭逃杀':watching?' · 大屏':' · 主持台');
+const roomTitle=s=>code+' · '+getGame(s.gameId).name+' · '+ui.stage(s)+(phone?'':watching?' · 大屏':' · 主持台');
 function paint(s){
   if(state&&s.version<state.version)return;
   if(phone&&!s.me){erase();modal.close();entry();return}
   const old=state;
+  if(phone&&(s.star||old?.star))s=notes.sync(s);
   // Profile updates don't invalidate a game action. An older HTTP response
   // can arrive after a newer portrait has already arrived on the event stream.
   if(old&&s.version===old.version&&(s.avatarRevision??0)<(old.avatarRevision??0)){
     const faces=new Map(old.players.map(p=>[p.id,p.avatar]));
     s={...s,avatarRevision:old.avatarRevision,players:s.players.map(p=>({...p,avatar:faces.get(p.id)}))};
   }
-  const changed=old&&(s.swapPending!==old.swapPending||s.sheet?.swapUse!==old.sheet?.swapUse||(s.phase==='turn'&&done(s)!==done(old))||s.initiative?.pending!==old.initiative?.pending||s.checks?.openingPending!==old.checks?.openingPending||s.checks?.dice?.id!==old.checks?.dice?.id||s.phase!==old.phase||s.current!==old.current||s.round!==old.round);
+  const changed=old&&(s.star?.stage!==old.star?.stage||s.star?.current!==old.star?.current||s.star?.bidRound!==old.star?.bidRound||s.swapPending!==old.swapPending||s.sheet?.swapUse!==old.sheet?.swapUse||(s.phase==='turn'&&done(s)!==done(old))||s.initiative?.pending!==old.initiative?.pending||s.checks?.openingPending!==old.checks?.openingPending||s.checks?.dice?.id!==old.checks?.dice?.id||s.phase!==old.phase||s.current!==old.current||s.round!==old.round);
   const review=JSON.stringify(old?.recoveryRequests)!==JSON.stringify(s.recoveryRequests);
   state=s;
   const pendingSwap=ui.needsSwapReply(s);
@@ -317,7 +364,7 @@ function paint(s){
   }
   if(jobInfo.open&&(s.phase==='lobby'||!s.publicJobs?.includes(jobInfo.dataset.job)||s.me!==old?.me))jobInfo.close();
   if(host&&s.phase==='lobby'){
-    prefs=s.prefs||legacyPrefs;
+    prefs=s.prefs||(getGame(s.gameId).id!==ESCAPE_HUNT?{}:legacyPrefs);
     if(modal.open&&modal.dataset.kind==='settings'&&old){
       if(s.capacity!==old.capacity||s.passwordRequired!==old.passwordRequired||JSON.stringify(s.prefs)!==JSON.stringify(old.prefs)){
         modal.close();notify('设置已更改，请重新打开查看。');
@@ -356,6 +403,18 @@ function paint(s){
     (!s.checks?.openingPending||s.sheet?.ready||s.sheet?.job!==old?.sheet?.job))modal.close();
   if(host&&s.swapPending&&s.checks?.warning!==old?.checks?.warning&&modal.open&&modal.dataset.kind==='confirm')modal.close();
   if(phone)updateReference(s,old);
+  const guide=topPanel();
+  if(guide.open&&guide.dataset.kind==='starGuide'&&JSON.stringify(s.starRules)!==JSON.stringify(old?.starRules)){
+    guide.querySelector('.dialog-body').innerHTML=starGuide(s);
+  }
+  if(modal.open&&modal.dataset.kind==='starLog'){
+    if(s.star)modal.querySelector('.dialog-body').innerHTML=starLog(s);
+    else modal.close();
+  }
+  if(modal.open&&modal.dataset.kind==='starBag'){
+    if(!s.star?.self||s.phase==='ended')modal.close();
+    else if(s.version!==old?.version)modal.querySelector('.dialog-body').innerHTML=starBag(s);
+  }
   if(phone&&reference.open&&reference.dataset.hub==='plaza'&&
       (pendingSwap||s.sheet?.swapUse||s.autoAdvance&&s.phase==='playback'&&old?.phase==='turn'))reference.close();
   if(modal.open&&modal.dataset.kind==='confirm'&&['items','rations'].includes(s.phase)&&s.version!==editVersion)modal.close();
@@ -363,9 +422,13 @@ function paint(s){
   if(phone&&alertTurn(s,navigator,!document.hidden)){
     itemRule.close();jobInfo.close();
     if(modal.open && !['personal','waiting','pin'].includes(modal.dataset.kind))modal.close();
-    if(reference.open?!reference.dataset.hub:modal.open)notify('轮到你行动');
+    if(s.star){
+      if(reference.open&&reference.dataset.hub&&reference.dataset.hub!=='starNotes')reference.close();
+    }else if(reference.open?!reference.dataset.hub:modal.open)notify('轮到你行动');
   }
-  render(phone?view.phoneView(s):view.board(s,host,cfg,invite(),prefs));
+  if(s.gameId===STARWAR&&s.phase==='lobby')starUI.paused=false;
+  starUI.review=playback.sync(s);
+  render(phone?view.phoneView(s,starUI):view.board(s,host,cfg,invite(),prefs,starUI));
   if(phone){
     if(s.plaza){
       plaza??=createPlazaUI({notify,reference});
@@ -386,7 +449,8 @@ function paint(s){
   }else if(phone&&changed&&!s.swapPending&&s.phase==='turn'&&s.sheet&&s.order[s.finished.length+1]===s.sheet.seat)notify('下一位是你，请准备');
   if(phone||host||path==='screen')showRoll(s,old);
   if(!phone)ui.showCheers();
-  if(host||watching)sound.cue(s,old);
+  if((host||watching)&&getGame(s.gameId).id===ESCAPE_HUNT)sound.cue(s,old);
+  if(s.gameId===STARWAR)flashBoard(root,starSound.live(s,old),s.star?.event);
   if(host)scheduleBot(s);
   music?.update(s,old);
   if(changed&&phone)window.scrollTo(0,0);
@@ -394,8 +458,27 @@ function paint(s){
   document.title=roomTitle(s);
   tick();
 }
+async function starStep(s){
+  const task=starTask(s);
+  if(!task||!host)return;
+  const {type,...fields}=task;
+  try{await perform(type,{...fields,expectedVersion:s.version})}
+  catch(e){
+    if(e.status!==409&&state===s){starUI.paused=true;paint(s)}
+    throw e;
+  }
+}
 function scheduleBot(s){
   clearTimeout(robotTimer);
+  if(s.star){
+    if(starUI.paused||!starTask(s))return;
+    robotTimer=setTimeout(()=>{
+      if(state!==s||starUI.paused||document.body.classList.contains('offline'))return;
+      if(busy||modal.open&&modal.dataset.kind!=='starAudio'){scheduleBot(s);return}
+      lock(()=>starStep(s));
+    },botDelay(s,starUI.speed));
+    return;
+  }
   if(s.autoAdvance||s.phase!=='turn'||s.remaining!==null||done(s)||!s.players.some(p=>p.bot&&p.seat===s.current))return;
   robotTimer=setTimeout(()=>{
     if(state!==s||document.body.classList.contains('offline'))return;
@@ -403,27 +486,41 @@ function scheduleBot(s){
     lock(()=>click({act:'botAct'}));
   },1800);
 }
+let announcedDeadline;
 function tick(){
   const face=$('[data-time]');
-  if(!face||!state){
+  const clock=face&&state&&clockState(state,now());
+  if(!clock){
     const compact=phone&&$('[data-compact-clock]');
     if(compact)compact.hidden=true;
-    if(phone&&state&&((state.phase==='turn'&&done(state))||ui.prepOnly(state)))referenceAction(state);
+    if(phone&&state&&(state.star||(state.phase==='turn'&&done(state))||ui.prepOnly(state)))referenceAction(state);
     else reference.querySelector('.ref-turn')?.remove();
     for(const clock of document.querySelectorAll('dialog[open] [data-panel-time]'))clock.textContent='';
     return;
   }
-  const s=state, paused=s.remaining!==null;
+  const s=state,{paused,left,expired,due}=clock;
   if(s.guided&&s.phase==='turn'&&done(s)&&!s.swapPending){
     referenceAction(s);
     return;
   }
-  const left=Math.max(0,Math.ceil((paused?s.remaining:s.deadline-now())/1000));
-  if(host||watching)sound.timeout(s,left);
+  if(s.star){
+    const discussing=isStarDiscussion(s.star.stage);
+    const status=$('[data-star-clock-status]');
+    const label=starClockStatus(discussing,clock);
+    if(status&&status.textContent!==label)status.textContent=label;
+    face.classList.toggle('due',due);
+    if(!discussing&&expired&&announcedDeadline!==s.deadline){
+      announcedDeadline=s.deadline;
+      const g=s.star;
+      const active=g.stage==='bid'?g.eligible.includes(me()?.seat)&&!g.submitted.includes(me()?.seat):g.current===me()?.seat;
+      if(!phone||active)starSound.cue('timeout');
+    }
+  }else if(host||watching)sound.timeout(s,left);
   music?.timer(s,left);
   const hint=$('[data-hint]');
   const info=paused?'已暂停':!left?'时间到':'';
   const reading=time(left);
+  const compactText=paused?'已暂停':s.star&&expired?'时间到':reading;
   if(face.textContent!==reading)face.textContent=reading;
   const compact=phone&&$('[data-compact-clock]');
   if(compact){
@@ -431,24 +528,22 @@ function tick(){
     face.classList.toggle('in-header',scrolled);
     compact.hidden=!scrolled;
     if(scrolled){
-      const text=paused?'已暂停':reading;
-      if(compact.textContent!==text)compact.textContent=text;
-      compact.classList.toggle('due',!paused&&left<=10);
+      if(compact.textContent!==compactText)compact.textContent=compactText;
+      compact.classList.toggle('due',due);
     }
   }
-  if(phone&&(modal.open||reference.open)){
+  if(phone&&(modal.open||reference.open||itemRule.open)){
     for(const timer of document.querySelectorAll('dialog[open] [data-panel-time]')){
-      const text=paused?'已暂停':time(left);
-      if(timer.textContent!==text)timer.textContent=text;
-      timer.classList.toggle('due',!paused&&left<=10);
+      if(timer.textContent!==compactText)timer.textContent=compactText;
+      timer.classList.toggle('due',due);
     }
   }
   if(hint&&hint.textContent!==info)hint.textContent=info;
   const container=face.closest('.clockface,.phone-phase')||face.parentElement;
-  container.classList.toggle('urgent',!paused&&left<=10);
-  container.classList.toggle('expired',!paused&&!left);
+  container.classList.toggle('urgent',due);
+  container.classList.toggle('expired',expired);
   referenceAction(s);
-  const caption=(!left&&!paused?'时间到 · ':'')+roomTitle(s);
+  const caption=(expired?'时间到 · ':'')+roomTitle(s);
   if(document.title!==caption)document.title=caption;
 }
 function referenceAction(s){
@@ -465,7 +560,9 @@ function referenceAction(s){
     const prep=arranging&&s.sheet&&(s.sheet.over?'整理背包':s.sheet.points?'分配奖励':
       s.sheet.job==='意见领袖'&&!s.sheet.shadow&&!s.sheet.plan.orderSet&&s.order.length>1?'排顺位':
       s.discussion&&!s.discussion.confirmed.includes(s.sheet.seat)?'结束讨论':'');
-    const action=opening?'选出生地':gift?'选择交换道具':s.sheet?.swapUse?'使用新道具':trades?trades+' 条交易':
+    const g=s.star;
+    const starTurn=g&&(g.current===me()?.seat||g.stage==='bid'&&g.eligible.includes(me()?.seat)&&g.self?.bid===null);
+    const action=starTurn?(g.stage==='bid'?'去出价':'轮到你'):opening?'选出生地':gift?'选择交换道具':s.sheet?.swapUse?'使用新道具':trades?trades+' 条交易':
       s.initiative?.pending&&!myCard(s)?'抽顺位':item?'确认道具':mine?'轮到你':ration?'交水粮':dice?'投骰':prep;
     if(action&&reference.dataset.hub){
       const el=call||document.createElement('button');
@@ -482,6 +579,19 @@ function referenceAction(s){
 function status(text){
   const online=$('.online');if(online)online.textContent=text||'已连接';
   document.body.classList.toggle('offline',!!text);
+}
+// The shared entry and other games must work without the Escape Hunt manual.
+let book;
+function prepareEscapeHunt(){
+  if(book)return book;
+  if(phone){initCards();initRitual();initNotebook()}
+  if(code)for(const src of ['/map.png','/supplies.png','/backs.png']){
+    const image=new Image();
+    image.fetchPriority='low';
+    image.src=src;
+  }
+  book=play.loadBook().catch(error=>{book=null;throw error});
+  return book;
 }
 async function connect(){
   if(!code||awaitingScreen||((host||phone)&&!token))return;
@@ -505,9 +615,15 @@ async function connect(){
           if(phone){sequence++;erase();entry();notify('请重新加入房间');return}
         }
         if(line.startsWith(':cheer ')&&!phone){ui.fly(JSON.parse(line.slice(7)));continue}
+        if(watching&&line.startsWith(':starView ')){playback.receive(JSON.parse(line.slice(10)));continue}
         if(!line.startsWith('data:'))continue;
         const s=JSON.parse(line.slice(5));
         if(phone&&!s.me){sequence++;erase();modal.close();entry();notify('此座位已退出或已在其他设备登录');return}
+        if(!state&&getGame(s.gameId).id===ESCAPE_HUNT){
+          if(host||watching)await initMusic();
+          await prepareEscapeHunt();
+          if(gen!==sequence)return;
+        }
         status('');paint(s);
       }
     }
@@ -569,7 +685,7 @@ async function archives(){
   }
   rooms.sort((a,b)=>(b.savedAt||0)-(a.savedAt||0));
   dialog('本机存档',
-    (rooms.length?rooms.map(r=>'<a class="archive" href="/host/'+r.code+'"><span><b>'+r.code+'</b>　'+(r.demo?'演示 · ':'')+(r.round?'第 '+r.round+' 轮 · ':'')+stages[r.phase]+'<small>'+r.players.length+' 人　'+(r.savedAt?new Date(r.savedAt).toLocaleString('zh-CN'):'')+'</small></span>'+icon('next')+'</a>').join(''):'<p>暂无可继续的房间</p>'),'archives');
+    (rooms.length?rooms.map(r=>'<a class="archive" href="/host/'+r.code+'"><span><b>'+r.code+'</b>　'+esc(getGame(r.gameId).name)+' · '+(r.demo?'演示 · ':'')+(r.round?'第 '+r.round+' 轮 · ':'')+stages[r.phase]+'<small>'+r.players.length+' 人　'+(r.savedAt?new Date(r.savedAt).toLocaleString('zh-CN'):'')+'</small></span>'+icon('next')+'</a>').join(''):'<p>暂无可继续的房间</p>'),'archives');
 }
 function draftKey(s){return key+':draft:'+s.me}
 function forgetDraft(s){try{if(s?.me)sessionStorage.removeItem(draftKey(s))}catch{}}
@@ -649,9 +765,9 @@ async function sheet(d){
 }
 function swipeBy(direction){
   const panel=topPanel();
-  if(!phone||!state?.me||picker.open||jobInfo.open||(panel.open&&!panel.dataset.hub))return;
+  if(!phone||!state?.me||picker.open||jobInfo.open||itemRule.open||(panel.open&&!panel.dataset.hub))return;
   const active=panel.open?panel.dataset.hub:'home';
-  const pages=['home',...(state.plaza?['plaza']:[]),'map',state.sheet?'skill':'guide','public','private'];
+  const pages=ui.phoneTabs(state).map(([act])=>act);
   const index=pages.indexOf(active==='guide'&&state.sheet?'skill':active);
   if(index===-1)return;
   const tab=pages[(index+direction+pages.length)%pages.length];
@@ -663,7 +779,8 @@ function swipeBy(direction){
     }
   });
 }
-async function click({act,id,seat,tab,tradeId}){
+async function click(dataset){
+  let {act,id,seat,tab,tradeId}=dataset;
   if(act==='tab'&&tab===topPanel().dataset.hub&&topPanel().open){
     if(!['book','floor'].includes(topPanel().dataset.kind)){
       topPanel().scrollTo(0,0);return;
@@ -677,7 +794,19 @@ async function click({act,id,seat,tab,tradeId}){
     if(Date.now()-lastCommand<450&&key===click.previous)return;
     lastCommand=Date.now();click.previous=key;
   }
+  if(!state&&['guide','map'].includes(act))await prepareEscapeHunt();
   const s=state,pos=s&&locationFields(s);
+  if(s?.gameId===STARWAR){
+    starSound.interact(act);
+    if(act==='stAudio'){dialog('音乐与音效',audioPanel(),'starAudio');starSound.update();return}
+    if(['stMusic','stFx','stSample'].includes(act))return starSound.action(act,id);
+    if(act==='srSave'&&host&&s.star?.review){
+      playback.pause();
+      const {saveReview}=await import('./star-export.js');
+      return saveReview(s);
+    }
+    if(act.startsWith('sr'))return playback.action(act,id);
+  }
   if(host&&s?.advanceBlocked&&['advance','force','advanceOK'].includes(act)){
     return dialog('请先处理背包','<p>'+esc(s.advanceBlocked)+'</p>'+btn('close','知道了','primary'),'blocked');
   }
@@ -687,6 +816,18 @@ async function click({act,id,seat,tab,tradeId}){
       if(modal.open&&modal.dataset.hub==='skill')return;
     }
     act=tab;
+  }
+  if(phone&&s?.star&&act.startsWith('sn'))return notes.action(s,dataset);
+  if(phone&&reference.open&&reference.dataset.kind==='starNotes'&&act!=='starNotes'){
+    void notes.flush();
+    if(state?.star)paint(state);
+  }
+  if(phone&&s?.star&&act.startsWith('sw')){
+    // Adding the last special mine can put the submit button under the same finger.
+    if(act==='swAdd')click.mineAdded=Date.now();
+    if(act==='swMine'&&Date.now()-click.mineAdded<350)return;
+    const send=(op,fields={})=>op?perform('star',{op,...fields,expectedVersion:s.version}):paint(state);
+    return phoneAction(notes.withNotes(s),dataset,send,notify);
   }
   if(['build','bonus','skill','bag','logs','effect','scan','trade','use','rocket','vote','donate','juice'].includes(act)){
     if(!s?.sheet)return;
@@ -733,6 +874,7 @@ async function click({act,id,seat,tab,tradeId}){
     case 'home':{
       const wasHome=!reference.open&&!modal.open;
       reference.close();drafts.hold();modal.close();
+      if(s.star?.review)playback.action('srTab','rank');
       if(wasHome)window.scrollTo(0,0);
     }
       return;
@@ -823,7 +965,15 @@ async function click({act,id,seat,tab,tradeId}){
     case 'gold':return confirm('使用 1 根金条？','查看全部道具，额外拿 1 张非金条牌。不占抽卡次数。','goldOK','使用金条');
     case 'goldOK':return sheet({op:'gold'});
     case 'reload':return location.reload();
-    case 'create':return dialog('创建房间',createForm(),'create');
+    case 'chooseGame':{
+      const game=getGame(id);
+      if(!game||game===chosen)return;
+      window.history.replaceState(null,'',homePath(game));
+      home(game);
+      $('.game-choice[aria-pressed=true]').focus({preventScroll:true});
+      return;
+    }
+    case 'create':return dialog('创建房间 · '+chosen.name,createForm(chosen),'create');
     case 'revealPass':return togglePassword((topPanel().open?topPanel():root).querySelector('input[name=password]'));
     case 'leaveScreen':sessionStorage.removeItem(key);location.replace('/screen');return;
     case 'full':
@@ -835,9 +985,10 @@ async function click({act,id,seat,tab,tradeId}){
       const label=act==='undo'?'撤销':'重做';
       const target=act==='undo'?s.undoLabel:s.redoLabel;
       if(!target)return;
-      return confirm(label+'上一步',label+'「'+target+'」？全员进度都会改变，计时将暂停。',act==='undo'?'applyUndo':'applyRedo','确认'+label);
+      return confirm(label+'上一步',label+'「'+target+'」？全员进度都会改变'+(s.gameId===STARWAR?'。':'，计时将暂停。'),act==='undo'?'applyUndo':'applyRedo','确认'+label);
     }
     case 'applyUndo':case 'applyRedo':{
+      if(s.gameId===STARWAR)starUI.paused=true;
       await perform(act==='applyUndo'?'undo':'redo');
       return notify('已'+(act==='applyUndo'?'撤销':'重做')+'，请核对进度');
     }
@@ -905,10 +1056,10 @@ async function click({act,id,seat,tab,tradeId}){
     case 'remove':{
       const player=s.players.find(p=>p.id===id);
       if(!player)return;
-      return confirm('移出 '+num(player.seat)+' 号 · '+player.name+'？',player.bot?'将空出这个座位。':'该玩家的笔记会被删除，原回座码也会失效。','removeOK','确认移出',id);
+      return confirm('移出 '+num(player.seat)+' 号 · '+player.name+'？',player.bot?'将空出这个座位。':getGame(s.gameId).id!==ESCAPE_HUNT?'原回座码将失效。':'该玩家的笔记会被删除，原回座码也会失效。','removeOK','确认移出',id);
     }
     case 'removeOK':return perform('remove',{id});
-    case 'leave':return confirm('离开房间','离开后会释放你的座位并删除你的私人笔记。','leaveOK','离开');
+    case 'leave':return confirm('离开房间',getGame(s.gameId).id!==ESCAPE_HUNT?'离开后会释放你的座位。':'离开后会释放你的座位并删除你的私人笔记。','leaveOK','离开');
     case 'leaveOK':return perform('leave');
     case 'sortScan':{
       if(!s.sheet?.scan||!modal.querySelector('.gp-scan'))return;
@@ -939,9 +1090,46 @@ async function click({act,id,seat,tab,tradeId}){
     }
     case 'private':return memo();
     case 'public':return dialog('公示',view.publicInfo(s),'public');
+    case 'starNotes':{
+      if(!s?.star?.self?.notebook)return notify('请重启主持台以启用星图笔记');
+      dialog('星图笔记',notes.open(id),'starNotes');
+      notes.draw(s);
+      return;
+    }
+    case 'starItem':{
+      if((s?.gameId??chosen?.id)!==STARWAR)return;
+      const content=itemGuide(id);
+      if(!content)return;
+      showRulePanel('道具图解',content,phone&&!!s?.star);
+      return tick();
+    }
+    case 'starGuide':return dialog('星际之战 · 规则与道具',starGuide(s),'starGuide');
+    case 'starLog':return dialog(phone?'战况':'对局记录',starLog(s),'starLog');
+    case 'starBag':return phone&&s.star?.self&&dialog('我的背包',starBag(s),'starBag');
+    case 'starMore':return dialog('更多','<div class="swp-more-actions">'+btn('stAudio','音乐与音效','secondary','settings')+
+      btn('cheer','点赞','secondary like-key','like')+btn('pin','回座码','secondary','lock')+'</div>','starMore');
+    case 'saPause':starUI.paused=!starUI.paused;return paint(s);
+    case 'saSpeed':starUI.speed=nextSpeed(starUI.speed);return paint(s);
+    case 'saStep':{
+      clearTimeout(robotTimer);starUI.paused=true;
+      if(!starTask(s))return paint(s);
+      return starStep(s);
+    }
+    case 'starStart':{
+      const {resources,discussion,actions}=view.starLobbySummary(s);
+      const rules='最多 4 轮，'+resources+'。'+discussion+'。'+actions;
+      if(s.players.every(p=>p.bot))return confirm('开始人机演示',s.players.length+' 位人机。'+rules+'主持台可暂停、单步或加速，请保持此页打开。','starBegin','开始演示');
+      const waiting=s.players.filter(p=>!p.ready).length;
+      return confirm('开始星际之战',s.players.length+' 人入座，'+(waiting?waiting+' 人还未准备。':'全员已准备。')+
+        rules+'开局后无法新增玩家。'+(s.players.some(p=>p.bot)?'请保持主持台打开，人机会自动行动。':''),'starBegin','确认开局');
+    }
+    case 'starBegin':return perform('star',{op:'start'});
+    case 'starAdvance':return perform('star',{op:'advance'});
+    case 'starSkip':return confirm('由房主代行',skipWarning(s.star),'starSkipOK','确认代行');
+    case 'starSkipOK':return perform('star',{op:'skip'});
     case 'history':return dialog('回合记录',view.history(s,true),'history');
     case 'settings':
-      dialog('对局设置',settings(prefs,s),'settings');
+      dialog(getGame(s.gameId).id!==ESCAPE_HUNT?'房间设置':'对局设置',settings(prefs,s),'settings');
       refreshSeats=bindSettings(modal.querySelector('#settings'));return;
     case 'start':case 'demo':{
       return dialog(act==='demo'?'体验主持流程':'确认开局',startSummary(prefs,s.players,act==='demo'),'confirm');
@@ -1011,6 +1199,7 @@ async function click({act,id,seat,tab,tradeId}){
   }
 }
 document.addEventListener('click',e=>{
+  if(state?.gameId===STARWAR&&!e.target.closest('[data-act]'))starSound.prime();
   const start=e.target.closest('[data-birth],[data-start-room]');
   if(start){
     const id=start.dataset.birth||start.dataset.startRoom;
@@ -1045,7 +1234,8 @@ document.addEventListener('submit',e=>{
     if(f.dataset.sheet!==undefined)return sheet(play.sheetData(f,fd));
     if(f.id==='claim'||f.classList.contains('approve-seat'))return rec.submit(f,d);
     if(f.id==='new-room'){
-      const room=await request('/api/rooms',{password:d.password});
+      if(d.gameId!==chosen.id||!canCreate(chosen,cfg))throw Error('请刷新后重新选择游戏。');
+      const room=await request('/api/rooms',{gameId:d.gameId,password:d.password});
       localStorage.setItem(pathKey('host',room.code),room.token);
       localStorage.floorLast=room.code;location.href='/host/'+room.code;return;
     }
@@ -1060,7 +1250,6 @@ document.addEventListener('submit',e=>{
       else sessionStorage.removeItem(key);
       f.reset();
       window.history.replaceState(null,'','/screen/'+code);
-      await initMusic();
       awaitingScreen=false;
       void connect();return;
     }
@@ -1075,14 +1264,20 @@ document.addEventListener('submit',e=>{
       const data=readSettings(f,state.players);
       if(data.capacity<state.players.length)throw Error('已有 '+state.players.length+' 人入座，请提高人数上限。');
       await perform('settings',data);
-      notify('对局设置已保存');
+      notify(getGame(state.gameId).id!==ESCAPE_HUNT?'房间设置已保存':'对局设置已保存');
     }else if(f.id==='publish'){
       await perform('publish',{...locationFields(state),notice:d.notice,flags:fd.getAll('flag'),scores:state.guided?[]:state.players.map(p=>({seat:p.seat,score:Number(d['score'+p.seat])}))});
       notify('已公示');
     }
   });
 });
+document.addEventListener('change',e=>{
+  if(e.target.matches('[data-sr-range]'))playback.action('srSeek',e.target.value);
+});
 document.addEventListener('input',e=>{
+  if(e.target.dataset.volume)return starSound.input(e.target);
+  if(e.target.matches('[data-sr-range]'))return playback.action('srScrub',e.target.value);
+  if(phone&&e.target.dataset.sn)return notes.input(e.target);
   if(e.target.closest('.gene-set'))play.tally();
   if(e.target.name==='code'&&['watch','join'].includes(e.target.form?.id)){
     const input=e.target.form.elements.password;
@@ -1110,6 +1305,7 @@ modal.addEventListener('cancel',()=>{if(phone)drafts.hold()});
 modal.addEventListener('close',()=>{if(!modal.open){refreshSeats=null;picker.close();showOpeningAdvice()}});
 reference.addEventListener('close',()=>{
   if(reference.open)return;
+  if(phone&&reference.dataset.kind==='starNotes')void notes.flush();
   reference.replaceChildren();
   showOpeningAdvice();
 });
@@ -1128,12 +1324,14 @@ reference.addEventListener('cancel',e=>{
   }
 });
 function shield(){
+  if(phone)playback.pause();
+  if(phone&&state?.star)void notes.flush();
   if(reference.open&&reference.dataset.kind==='personal'&&$('#notes')?.dataset.dirty){
     clearTimeout(noteTimer);void saveNotes($('#notes'),true);
   }
   itemRule.close();jobInfo.close();picker.close();reference.close();
   if(phone)drafts.hold();
-  if(['draw','sheet','order','confirm'].includes(modal.dataset.kind)&&phone){modal.replaceChildren();modal.close()}
+  if(['draw','sheet','order','confirm','starBag'].includes(modal.dataset.kind)&&phone){modal.replaceChildren();modal.close()}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)shield();else if(code)connect()});
 window.addEventListener('pagehide',shield);
@@ -1145,17 +1343,14 @@ async function initMusic(){
 }
 async function boot(){
   if(host||watching)sound.wireSound(watching,notify);
-  if(phone){initCards();initRitual();initNotebook();ui.wireSwipe(swipeBy)}
-  await play.loadBook();
+  if(phone)ui.wireSwipe(swipeBy);
   cfg=await request('/api/config');skew=cfg.serverTime-Date.now();
-  if(code&&(watching||host&&token))await initMusic();
-  if(!path){
+  if(!path||path==='index.html'){
     const last=localStorage.floorLast;
-    let recent='';
     if(last&&/^\d{4}$/.test(last)){
-      try{const r=await request('/api/rooms/'+last,undefined,localStorage.getItem(pathKey('host',last)));if(r.me==='host')recent=last}catch{}
+      try{const r=await request('/api/rooms/'+last,undefined,localStorage.getItem(pathKey('host',last)));if(r.me==='host')recent={code:last,gameId:r.gameId}}catch{}
     }
-    return render(view.home(recent,cfg.persistent));
+    return home(getGame(new URLSearchParams(location.search).get('game'))||getGame());
   }
   if(code||watching)setInterval(tick,250);
   if(watching&&!code)return screenEntry();

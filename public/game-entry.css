@@ -1,0 +1,55 @@
+.gate-home .game-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.game-choice{
+  position:relative;text-align:left;padding:14px 12px;display:grid;gap:3px;min-height:48px;align-content:center;
+  border-radius:13px;background:#112138;border:1px solid #496483;color:#daeafa
+}
+.game-choice strong{font-size:clamp(16px,1.2vw,20px);letter-spacing:.035em}
+.game-choice small{color:#a7bfdc;font-size:13px}
+.game-choice .ico{
+  position:absolute;top:50%;transform:translateY(-50%);right:9px;width:17px;height:17px;padding:2px;
+  border:1px solid #57708e;border-radius:50%;stroke:transparent
+}
+.game-choice:hover{border-color:#9ac9f6}
+.game-choice[aria-pressed=true]{background:#3b2c30;border-color:#ff9663;box-shadow:inset 0 0 0 1px #ff9663;color:#ffdfc9}
+.game-choice[aria-pressed=true] small{color:#ffb187}
+.game-choice[aria-pressed=true] .ico{background:#ff9663;border-color:#ff9663;stroke:#2b1e1a;stroke-width:3.5}
+.gate-home .primary:disabled{opacity:.55;box-shadow:none}
+.gate-home .game-note{display:flex;align-items:center;gap:9px;font-size:14px;color:#bdd9fb;min-height:32px}
+.gate-home .game-note .ico{color:var(--cyan);width:20px;height:20px}
+.gate-home .start-history{column-gap:8px;row-gap:0}
+.gate-home .start-history .text{gap:5px}
+.gate-home .start-intro{margin-bottom:0}
+.hero[data-game=starwar]{
+  background:#0c1832 url(/orbit.svg) 67% center / cover no-repeat;border-color:#466493
+}
+.hero[data-game=starwar] h1{
+  color:#fff9ed;-webkit-text-stroke-color:currentColor;
+  text-shadow:0 .4cqw #25466f,.28cqw .56cqw #132347;filter:drop-shadow(0 .3cqw .5cqw #070d20a6)
+}
+.hero[data-game=starwar] h1 span{color:#ffc46e;-webkit-text-stroke-color:currentColor}
+.hero[data-game=starwar] .comic-tag{background:#6be2dc;color:#0e2242}
+.hero[data-game=starwar] .comic-tag i{background:repeating-linear-gradient(90deg,#153053 0 21%,transparent 21% 35%)}
+.hero[data-game=starwar] .ribbon{box-shadow:-5px 0 #70ede2}
+.game-caption{color:#a4e6f0;font-size:14px;font-weight:650;margin-bottom:10px}
+.launch [data-join-game] .hero{min-height:0;aspect-ratio:2.5;border-radius:12px}
+.launch [data-join-game] .hero h1{margin:0;font-size:13cqw;text-align:left}
+.launch [data-join-game] .hero .party{max-height:115%}
+.mobile .launch>h1{margin-top:0}
+.mobile .launch>h1+p{font-size:14px;margin-top:0}
+@media(min-width:951px){
+  .df-lobby[data-game=starwar] .slots{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .df-lobby[data-game=starwar] .person{min-height:clamp(58px,8svh,96px);padding-block:clamp(6px,.95svh,11px)}
+}
+@media(max-width:850px){
+  header:has(+ .gate-home){justify-content:space-between}
+  header:has(+ .gate-home .startbox [data-act=starGuide]) nav{display:none}
+  .gate-home .word h1{font-size:11.6cqw}
+  .gate-home .hero :is(.ribbon,.comic-tag){font-size:clamp(9px,2.55vw,14px)}
+  .game-choice{padding:10px 12px;gap:1px}
+  .gate-home .game-note{font-size:13px}
+}
+@media(max-width:360px){
+  .game-choice .ico{width:15px;height:15px;right:7px}
+  .game-choice strong{font-size:15px}
+  .gate-home .start-history .text{font-size:13px}
+}

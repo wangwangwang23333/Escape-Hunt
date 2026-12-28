@@ -1,3 +1,5 @@
+import {starStage} from './star-rules.js';
+import {getGame,STARWAR} from './games.js';
 import {MAX_SEATS} from './seats.js';
 import {forecastsLeft} from './role-limits.js';
 import {btn,icon,num,esc,stages,done,seat,publicJobs,publicJobTag,seatJob,hpTone} from './shared.js';
@@ -6,16 +8,24 @@ import {floor,name} from './routes.mjs';
 import {avatar,isShadow,statusBadges} from './avatars.js';
 import {offerCaption} from './trade.js';
 
-export function dock(s,active='home') {
-  const actions=[
+export function phoneTabs(s){
+  const common=[
     ['home',s.phase==='lobby'?'座位':s.phase==='ended'?'排名':'行动','act'],
-    ...(s.plaza?[['plaza','广场','people']]:[]),
+    ...(s.plaza?[['plaza','广场','people']]:[])
+  ];
+  if(s.gameId===STARWAR)return [...common,...(s.star?.self?.notebook?[['starNotes','笔记','notes']]:[]),...(s.star?[['starLog','战况','list','查看全桌公开战况和控制权成交价，也可切换到我的记录']]:[]),['starGuide','规则','book']];
+  if(getGame(s.gameId).lobbyOnly)return common;
+  return [...common,
     ['map','地图','map'],
     s.sheet?['skill','技能','skill']:['guide','手册','book'],
     ['public','公示','notice'],['private','笔记','notes']
   ];
-  return '<nav class="phone-dock" aria-label="玩家导航">'+actions.map(([act,title,svg])=>
-    btn(active==='home'?act:'tab','<span>'+title+'</span>','dock-key',svg,'data-tab="'+act+'" '+(act===active?'aria-current="page"':''))).join('')+'</nav>';
+}
+export function dock(s,active='home') {
+  const actions=phoneTabs(s);
+  if(actions.length===1)return '';
+  return '<nav class="phone-dock" aria-label="玩家导航">'+actions.map(([act,title,svg,label])=>
+    btn(active==='home'?act:'tab','<span>'+title+'</span>','dock-key',svg,'data-tab="'+act+'" '+(label?'aria-label="'+esc(label)+'" ':'')+(act===active?'aria-current="page"':''))).join('')+'</nav>';
 }
 export function shortcuts(kind) {
   const links=[['map','map','地图','map'],['public','public','公示','notice'],['personal','private','笔记','notes']];
@@ -24,6 +34,7 @@ export function shortcuts(kind) {
 }
 export const prepOnly=s=>s.phase==='talk'&&s.skipDiscussion&&!s.initiative?.pending&&!s.checks?.openingPending;
 export function stage(s) {
+  if(s.star)return starStage(s.star);
   if(s.initiative?.pending)return '抽取顺位';
   if(s.checks?.openingPending)return '出生准备';
   if(prepOnly(s))return '行动准备';

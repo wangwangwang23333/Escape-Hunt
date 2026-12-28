@@ -4,6 +4,8 @@ const exchange = require('./forced-exchange.cjs');
 const { randomBytes, randomInt, randomUUID } = require('node:crypto');
 const sheets = require('./sheets.cjs');
 const flow = require('./flow.cjs');
+const {setClock, restoreClock, adjustClock} = require('./clock.cjs');
+const {escapeTimes:DEFAULT_TIMES, openingSeconds:OPENING_TIME, escapeTimeRange, inRange, remainingAt} = require('../public/match-clock.js');
 const {segmentTime} = require('../public/recap-time.js');
 const bots = require('./bots.cjs');
 const {readBotSettings, configureBots} = require('./bot-style.cjs');
@@ -11,15 +13,20 @@ const trades = require('./bot-trade.cjs');
 const journey = require('./journey.cjs');
 const records = require('./personal-records.cjs');
 const access = require('./access.cjs');
+const starwar = require('./starwar.cjs');
+const starSettings = require('./star-settings.cjs');
+const starNotes = require('./star-notes.cjs');
+const starBots = require('./star-bots.cjs');
+const { plazaEnabled } = require('./plaza.cjs');
 const { over, restoreDraws } = require('./stock.cjs');
-const { MAX_SEATS, DEMO_SEATS, recommendedJobs, jobsFor } = require('../public/seats.js');
+const { DEFAULT_GAME, ESCAPE_HUNT, STARWAR, getGame } = require('../public/games.js');
+const { DEMO_SEATS, recommendedJobs, jobsFor } = require('../public/seats.js');
+const LOBBY_ACTIONS = new Set(['avatar', 'seat', 'ready', 'leave', 'remove', 'recovery', 'settings', 'capacity', 'undo', 'redo']);
 const IDLE_LIMIT = 12 * 60 * 60 * 1000;
 const REQUEST_LIFETIME = 90_000;
 const ATTEMPT_WINDOW = 60_000;
 const HISTORY_LIMIT = 160;
 const FLOORS = ['2F', '1F', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7'];
-const DEFAULT_TIMES = { talk: 300, turn: 60, review: 90 };
-const OPENING_TIME = 600;
 const BOT_NAMES = ['小林', '阿夏', '可可', '松子', '北辰', '青禾', '小乔', '阿乐', '风铃', '星河'];
 const AVATAR_UPDATE = Symbol('avatarUpdate');
 
@@ -92,9 +99,36 @@ function inventoryBlocker(room) {
   return pending.length ? pending.join('、') + ' 号还没整理好背包。请让玩家回座处理，或撤销到操作前。' : '';
 }
 
+// Room identity and recovery are shared. Add match data only for the owning game.
 function project(room, me) {
+  const base = {
+    code: room.code, gameId: room.gameId, me, version: room.version, phase: room.phase, capacity: room.capacity, players: roster(room),
+    ...(room.access ? {passwordRequired:true} : {}),
+    ...(plazaEnabled(room) ? {plaza:true} : {}),
+    ...(room.game.avatarRevision ? {avatarRevision:room.game.avatarRevision} : {}),
+    ...(room.pins.has(me) ? { recoveryCode: room.pins.get(me) } : {}),
+    ...(me === 'host' ? {
+      ...(room.phase === 'lobby' ? {prefs: room.prefs ?? null} : {}),
+      undoLabel: room.undo.at(-1)?.label || '', redoLabel: room.redo.at(-1)?.label || '',
+      savedAt: room.savedAt ?? null,
+      recoveryRequests: [...room.requests.values()]
+      .filter(r => !r.approved && r.expires > Date.now())
+      .map(({id, seat, expires}) => ({id, seat, expires})) } : {})
+  };
+  if (room.gameId === ESCAPE_HUNT) return projectEscapeHunt(room, me, base);
+  if (room.gameId === STARWAR) {
+    base.starRules = starSettings.rules(room);
+    if (room.phase === 'lobby') return base;
+    const star = starwar.project(room, me);
+    if (star.self) star.self.notebook = room.personal.get(me)?.notebook ?? starNotes.blank();
+    return {...base, round:room.round, rounds:room.rounds, star, deadline:room.deadline, remaining:room.remaining};
+  }
+  return base;
+}
+
+function projectEscapeHunt(room, me, base) {
   const byPlayer = room.game.publicJobSeats;
-  const players = roster(room).map(p => byPlayer?.has(p.id) ? {...p, job:byPlayer.get(p.id)} : p);
+  const players = base.players.map(p => byPlayer?.has(p.id) ? {...p, job:byPlayer.get(p.id)} : p);
   const demo = room.examples.length > 0 && !room.players.size;
   const checks = room.guided ? sheets.summary(room) : null;
   // A pending reply is private. Only the host needs to see why settlement is waiting.
@@ -108,11 +142,9 @@ function project(room, me) {
   // reveal the coming die, its owner or its target until the host opens it.
   if (playback) Object.assign(checks, {rations:null, items:null, dice:null});
   return {
-    code: room.code, me, version: room.version, phase: room.phase, players,
-    ...(room.access ? {passwordRequired:true} : {}),
-    ...(room.prefs?.plaza===true ? {plaza:true} : {}),
-    ...(room.game.avatarRevision ? {avatarRevision:room.game.avatarRevision} : {}),
-    demo, capacity: demo ? DEMO_SEATS : room.capacity, round: room.round, rounds: room.rounds,
+    ...base, players, demo, capacity: demo ? DEMO_SEATS : room.capacity,
+    ...(advanceBlocked ? {advanceBlocked} : {}),
+    round: room.round, rounds: room.rounds,
     order: room.game.openingPending ? players.map(p => p.seat) : room.order,
     ...(room.game.initiative ? { initiative: {
       pending:room.game.initiative.pending,
@@ -132,17 +164,13 @@ function project(room, me) {
     ...(room.phase === 'review' && room.game.playedThrough ? {playedThrough:room.game.playedThrough} : {}),
     ...(journeys ? {journeys} : {}),
     ...(room.guided && room.players.has(me) ? {sheet: {...sheets.view(room, me),records:records.view(room, me)}} : {}),
-    ...(room.players.has(me) ? { private: room.personal.get(me) || {job:'', notes:''} } : {}),
-    ...(room.pins.has(me) ? { recoveryCode: room.pins.get(me) } : {}),
-    ...(me === 'host' ? {
-      ...(advanceBlocked ? {advanceBlocked} : {}),
-      ...(room.phase === 'lobby' ? {prefs: room.prefs ?? null} : {}),
-      undoLabel: room.undo.at(-1)?.label || '', redoLabel: room.redo.at(-1)?.label || '',
-      savedAt: room.savedAt ?? null,
-      recoveryRequests: [...room.requests.values()]
-      .filter(r => !r.approved && r.expires > Date.now())
-      .map(({id, seat, expires}) => ({id, seat, expires})) } : {})
+    ...(room.players.has(me) ? { private: room.personal.get(me) || {job:'', notes:''} } : {})
   };
+}
+
+function checkSeat(room, seat) {
+  const {maxSeats} = getGame(room.gameId);
+  check(Number.isInteger(seat) && seat >= 1 && seat <= maxSeats, '请选择 1 至 ' + maxSeats + ' 号座位');
 }
 
 function findSeat(room, seat, id) {
@@ -151,7 +179,7 @@ function findSeat(room, seat, id) {
     seat = 1;
     while (taken.has(seat)) seat++;
   }
-  check(Number.isInteger(seat) && seat >= 1 && seat <= MAX_SEATS, '请选择 1 至 ' + MAX_SEATS + ' 号座位');
+  checkSeat(room, seat);
   check(!taken.has(seat), '这个座位刚被选走，请换一个', 409);
   return seat;
 }
@@ -180,7 +208,7 @@ function join(room, data) {
 // Automated seats have public IDs, but no device key, PIN or private notes.
 function addBots(room, data) {
   requirePhase(room, 'lobby');
-  check(room.players.size, '请至少一位真人入座后再添加人机', 409);
+  check(room.gameId === STARWAR || room.players.size, '请至少一位真人入座后再添加人机', 409);
   check(roster(room).length < room.capacity, '房间已满', 409);
   const fill = data.type === 'fillBots';
   do {
@@ -190,7 +218,7 @@ function addBots(room, data) {
     for (let i = 2; roster(room).some(p => p.name === name); i++) name = base + i;
     room.examples.push({id:randomUUID(), name, seat, ready:true, score:0, bot:true});
   } while (fill && roster(room).length < room.capacity);
-  clearSteps(room);
+  if (room.gameId !== STARWAR) clearSteps(room);
 }
 
 function revokeKeys(room, id) {
@@ -199,7 +227,7 @@ function revokeKeys(room, id) {
   }
   if (room.pins.has(id)) {
     room.retiredPins.push(room.pins.get(id));
-    if (room.retiredPins.length > MAX_SEATS * 2) room.retiredPins.shift();
+    if (room.retiredPins.length > getGame(room.gameId).maxSeats * 2) room.retiredPins.shift();
     room.pins.delete(id);
   }
 }
@@ -223,11 +251,11 @@ function remove(room, id) {
   const bot = room.examples.findIndex(p => p.bot && p.id === id);
   if (bot !== -1) {
     room.examples.splice(bot, 1);
-    clearSteps(room);
+    if (room.gameId !== STARWAR) clearSteps(room);
     return;
   }
   check(room.players.delete(id), '该玩家已离开', 409);
-  if (!room.players.size) room.examples = [];
+  if (room.gameId !== STARWAR && !room.players.size) room.examples = [];
   room.personal.delete(id);
   clearSteps(room);
   revokeKeys(room, id);
@@ -312,7 +340,7 @@ function recover(room, data, change) {
     return r.approved ? reclaim(room, r.owner, change) : { pending: true };
   }
   const {seat, code} = data;
-  check(Number.isInteger(seat) && seat >= 1 && seat <= MAX_SEATS, '请选择 1 至 ' + MAX_SEATS + ' 号座位');
+  checkSeat(room, seat);
   // Only this roster contains authenticated, human seats. Automated seats are kept
   // in a separate list and can never receive credentials.
   const player = [...room.players.values()].find(p => p.seat === seat);
@@ -340,9 +368,10 @@ function shuffle(items) {
 }
 
 function reset(room) {
+  const {maxSeats} = getGame(room.gameId);
   Object.assign(room, {
-    capacity: room.capacity ?? MAX_SEATS,
-    phase: 'lobby', round: 0, rounds: 6, order: [], current: null, finished: [],
+    capacity: room.capacity ?? maxSeats,
+    phase: 'lobby', round: 0, rounds: room.gameId === ESCAPE_HUNT ? 6 : 0, order: [], current: null, finished: [],
     guided: false, step: 0, sheets: new Map(), report: [], hazards: [], game: {},
     deadline: null, remaining: null, durations: {...DEFAULT_TIMES},
     flags: [], notice: '', history: [], examples: []
@@ -366,8 +395,7 @@ function enter(room, phase, current = null, paused = room.game.autoAdvance && ro
   const untimed = phase==='ended' || (phase==='playback' && !g.autoAdvance);
   const duration = g.autoAdvance && (phase==='playback' || phase==='review')
     ? segmentTime(room.report,g.playedThrough||0) : seconds*1000;
-  room.remaining = !untimed && paused ? duration : null;
-  room.deadline = untimed || paused ? null : Date.now()+duration;
+  setClock(room, untimed ? null : duration, paused);
   if (g.autoAdvance && phase==='talk') g.discussionOpenedAt=room.version+1;
 }
 
@@ -443,13 +471,13 @@ function readDurations(times, includeOpening) {
   const durations = {};
   for (const stage of Object.keys(DEFAULT_TIMES)) {
     const n = times?.[stage];
-    check(Number.isInteger(n) && n >= 15 && n <= 1800, '各阶段须为 15 至 1800 秒的整数');
+    check(inRange(n, escapeTimeRange), '各阶段须为 15 至 1800 秒的整数');
     durations[stage] = n;
   }
   if (includeOpening) {
     // Older clients set only talk for every discussion, including round one.
     const opening = Object.hasOwn(times, 'opening') ? times.opening : durations.talk;
-    check(Number.isInteger(opening) && opening >= 15 && opening <= 1800, '首轮准备须为 15 至 1800 秒的整数');
+    check(inRange(opening, escapeTimeRange), '首轮准备须为 15 至 1800 秒的整数');
     durations.opening = opening;
   }
   return durations;
@@ -463,6 +491,17 @@ function readJobs(values, count, guided = false) {
 }
 
 function readSettings(room, prefs) {
+  if (room.gameId === STARWAR) {
+    check(starSettings.validPrefs(prefs), '请检查星际之战设置，各阶段时长为 0～3600 秒，初始金币为 0～999，每轮行动点为 1～8');
+    // A previous client can still change the password or plaza without
+    // resetting any custom rules configured from another device.
+    const star = prefs.star ?? room.prefs?.star;
+    return star ? {plaza:prefs.plaza, star} : {plaza:prefs.plaza};
+  }
+  if (room.gameId !== ESCAPE_HUNT) {
+    check(typeof prefs?.plaza === 'boolean' && Object.keys(prefs).length === 1, '请仅设置是否开启游戏大厅');
+    return {plaza:prefs.plaza};
+  }
   check(prefs && typeof prefs.guided === 'boolean' && typeof prefs.showJobs === 'boolean', '请确认主持模式和职业公开设置');
   const {guided, rounds, opening, showJobs, showJobSeats, plaza} = prefs;
   check(plaza === undefined || typeof plaza === 'boolean', '请确认是否开启游戏大厅');
@@ -577,6 +616,8 @@ function clearSteps(room) {
 }
 
 function stepLabel(room, type, seatNumber) {
+  if (type === 'settings' && room.gameId !== ESCAPE_HUNT) return '修改大厅设置';
+  if (type === 'star') return '星际之战操作';
   if (type === 'advance' && room.game.openingPending) return '出生战斗';
   if(type==='initiative')return seatNumber ? seatNumber+' 号抽取顺位卡' : '房主代抽顺位';
   // Identify the turn without revealing what a player did in private.
@@ -587,6 +628,7 @@ function stepLabel(room, type, seatNumber) {
   if (type === 'roll') return room.current + ' 号掷骰';
   const names = {
     start: '开始主持', demo: '开始演示', reset: '返回大厅',
+    addBot: '添加人机', fillBots: '补齐人机', remove: '移除人机', starBot: '星际之战人机行动',
     order: '调整行动顺序', publish: '修改公示', capacity: '调整房间人数', settings: '修改开局设置'
   };
   if (Object.hasOwn(names, type)) return names[type];
@@ -599,7 +641,7 @@ function stepLabel(room, type, seatNumber) {
 function capture(room, type, seatNumber) {
   const { phase, round, rounds, order, current, finished, durations, flags, notice, history, examples } = room;
   const {journeys, personalRounds, avatarRevision, ...game} = room.game;
-  const remaining = room.deadline === null ? room.remaining : Math.max(0, room.deadline - Date.now());
+  const remaining = remainingAt(room);
   const flow = structuredClone({
     capacity: room.capacity,
     phase, round, rounds, order, current, finished, durations, flags, notice, history, examples,
@@ -614,7 +656,8 @@ function capture(room, type, seatNumber) {
   // Avoid copying the entire candidate list into every turn's checkpoint.
   if (type === 'settings') flow.prefs = room.prefs ?? null;
   const participants = [...room.players.values()].map(({id, seat, score, ready}) => ({id, seat, score, ready}));
-  const step = { type, label: stepLabel(room, type, seatNumber), flow, participants };
+  // Keep the game identity outside the state restored by Object.assign.
+  const step = { gameId:room.gameId, type, label: stepLabel(room, type, seatNumber), flow, participants };
   if (['sheet','done','discussion','ration','items','botAct','initiative'].includes(type)) step.seat = seatNumber ?? room.current;
   if (room.guided) {
     step.jobs = participants.map(({id}) => [id, room.personal.get(id)?.job || '']);
@@ -636,6 +679,8 @@ function rewind(room, backwards) {
   const to = backwards ? room.redo : room.undo;
   const step = from.at(-1);
   check(step, backwards ? '没有可撤销的操作' : '没有可重做的操作', 409);
+  check((step.gameId ?? DEFAULT_GAME) === room.gameId && !Object.hasOwn(step.flow, 'gameId'),
+    '该记录与当前游戏不符，无法恢复', 409);
   check(step.participants.length === room.players.size &&
     step.participants.every(p => room.players.get(p.id)?.seat === p.seat), '座位已变，无法恢复这一步', 409);
   const opposite = capture(room, step.type, step.seat);
@@ -684,9 +729,114 @@ function savePrivate(room, id, data) {
   }
 }
 
+// Only the rule engine gets a combined roster. Recovery, private streams,
+// notebooks and voice access continue to use the human-only room.players.
+function starMatch(room) {
+  const players = new Map(roster(room).map(p => [p.id, p]));
+  return {players, game:room.game, phase:room.phase, round:room.round, rounds:room.rounds,
+    starRules:starSettings.rules(room)};
+}
+
+function playStarBot(match) {
+  const view = starwar.project(match, null);
+  const bot = [...match.players.values()].find(p => p.bot && (view.stage === 'bid' ?
+    view.eligible.includes(p.seat) && !view.submitted.includes(p.seat) : view.current === p.seat));
+  check(bot, '当前没有待行动的人机', 409);
+  const own = starwar.project(match, bot.id);
+  const memory = match.game.botIntel?.get(bot.seat);
+  const action = starBots.choose(own, bot.seat, match.round, memory);
+  const next = starBots.remember(memory, own, action);
+  if (next) (match.game.botIntel ??= new Map()).set(bot.seat, next);
+  starwar.act(match, bot.id, action);
+}
+
+function starAction(room, me, data) {
+  const entering = data.type === 'star' && data.op === 'start';
+  const leaving = data.type === 'reset';
+  const automated = data.type === 'starBot';
+  if (entering || leaving) check(me === 'host', '仅房主可开始游戏或返回大厅', 403);
+  if (automated) check(me === 'host', '仅房主可以推进人机行动', 403);
+  // Sealed bids commute only within one auction. This live-only range covers
+  // consecutive accepted bids. Undo, redo and all other version changes break
+  // the range, and the game engine still requires an eligible, unbid seat.
+  const s = room.game.star;
+  const bidding = data.type === 'star' && data.op === 'bid' && s?.stage === 'bid';
+  const bidRound = s?.bidRound;
+  const earliest = room.bidWindow?.through === room.version ? room.bidWindow.from : room.version;
+  check(Number.isSafeInteger(data.expectedVersion) && data.expectedVersion >= (bidding ? earliest : room.version) &&
+    data.expectedVersion <= room.version, '房间已更新，请核对最新状态后再操作', 409);
+  if (entering) {
+    requirePhase(room, 'lobby');
+    check(room.players.size || room.examples.length, '请先邀请玩家或添加人机', 409);
+  } else if (leaving) requirePhase(room, 'starwar', 'ended');
+  else requirePhase(room, 'starwar');
+
+  const before = capture(room, data.type);
+  if (leaving) {
+    reset(room);
+    return remember(room, before);
+  }
+  const match = starMatch(room);
+  const previousTurn = starSettings.turnKey(room);
+  if (entering) {
+    starwar.start(match);
+    // Keep notebooks outside ordinary turn snapshots. The existing reset
+    // checkpoint restores them on undo, but a new match gets a new identity.
+    const id = randomBytes(12).toString('hex');
+    room.personal.clear();
+    for (const player of room.players.keys()) {
+      room.personal.set(player, {job:'', notes:'', notebook:starNotes.blank(id)});
+    }
+    clearSteps(room);
+  } else if (automated) playStarBot(match);
+  else starwar.act(match, me, data);
+  Object.assign(room, {phase:match.phase, round:match.round, rounds:match.rounds});
+  if (starSettings.turnKey(room) !== previousTurn) {
+    const seconds = starSettings.seconds(room, room.players);
+    setClock(room, seconds ? seconds * 1000 : null);
+  }
+  if (room.phase === 'ended' || room.game.star.stage === 'free') delete room.game.botIntel;
+  if ((bidding || automated) && s.stage === 'bid' && s.bidRound === bidRound) {
+    room.bidWindow = {from:earliest, through:room.version + 1};
+  }
+  remember(room, before);
+}
+
 function applyAction(room, me, data) {
   const type = data.type;
   const host = me === 'host';
+  const game = getGame(room.gameId);
+  if (type === 'starNote') {
+    check(game.id === STARWAR, '当前游戏不支持星际之战笔记', 409);
+    check(room.players.has(me), '只有玩家能修改本人的笔记', 403);
+    requirePhase(room, 'starwar', 'ended');
+    const previous = room.personal.get(me)?.notebook ?? starNotes.blank();
+    room.personal.set(me, {job:'', notes:'', notebook:starNotes.update(previous, data)});
+    return me;
+  }
+  if (game.id === STARWAR && (type === 'addBot' || type === 'fillBots' ||
+      (type === 'remove' && room.examples.some(p => p.id === data.id)))) {
+    check(host, '仅房主可以管理人机', 403);
+    requirePhase(room, 'lobby');
+    check(data.expectedVersion === room.version, '房间已更新，请核对最新座位后再操作', 409);
+    const before = capture(room, type);
+    hostAction(room, data);
+    return remember(room, before);
+  }
+  if (['pause','resume','extend'].includes(type)) {
+    check(host, '仅房主可以调整倒计时', 403);
+    // Older Escape Hunt hosts send only the phase and seat.
+    if (game.id !== ESCAPE_HUNT || 'expectedVersion' in data) {
+      check(data.expectedVersion === room.version, '房间已更新，请核对最新状态后再操作', 409);
+    }
+    checkPosition(room, data);
+    return adjustClock(room, type);
+  }
+  if (game.id !== ESCAPE_HUNT && !LOBBY_ACTIONS.has(type)) {
+    if (game.id === STARWAR && ['star','starBot','reset'].includes(type)) return starAction(room, me, data);
+    check(false, game.name + ' 不支持此操作', 409);
+  }
+  check(type !== 'star' && type !== 'starBot', '当前游戏不支持星际之战操作', 409);
   const navigating = type === 'undo' || type === 'redo';
   if (type === 'avatar') {
     const player = room.players.get(me);
@@ -938,15 +1088,17 @@ function markDone(room, id) {
 function hostAction(room, data) {
   switch (data.type) {
     case 'settings':
-    case 'capacity':
+    case 'capacity': {
       requirePhase(room, 'lobby');
       check(data.expectedVersion === room.version, '请核对最新房间人数后重试', 409);
-      check(Number.isInteger(data.capacity) && data.capacity >= 1 && data.capacity <= MAX_SEATS,
-        '房间人数须为 1 至 ' + MAX_SEATS + ' 的整数');
+      const {maxSeats} = getGame(room.gameId);
+      check(Number.isInteger(data.capacity) && data.capacity >= 1 && data.capacity <= maxSeats,
+        '房间人数须为 1 至 ' + maxSeats + ' 的整数');
       check(data.capacity >= roster(room).length, '房间人数不能小于已入座人数', 409);
       if (data.type === 'settings') room.prefs = readSettings(room, data.prefs);
       room.capacity = data.capacity;
       return;
+    }
     case 'addBot':
     case 'fillBots': return addBots(room, data);
     case 'botAct': {
@@ -974,24 +1126,6 @@ function hostAction(room, data) {
       check(Array.isArray(data.order) && data.order.length === room.order.length &&
         room.order.every(seat => data.order.includes(seat)), '顺序须包含全部座位且不能重复');
       sheets.setOrder(room, data.order);
-      return;
-    case 'pause':
-    case 'resume':
-    case 'extend':
-      if (!(room.phase==='playback' && room.game.autoAdvance)) {
-        requirePhase(room, 'talk', 'turn', 'rations', 'items', 'dice', 'review');
-      }
-      checkPosition(room, data);
-      if (data.type === 'pause') {
-        check(room.deadline !== null, '倒计时已暂停', 409);
-        room.remaining = Math.max(0, room.deadline - Date.now());
-        room.deadline = null;
-      } else if (data.type === 'resume') {
-        check(room.remaining !== null, '倒计时未暂停', 409);
-        room.deadline = Date.now() + room.remaining;
-        room.remaining = null;
-      } else if (room.remaining !== null) room.remaining += 30_000;
-      else room.deadline = Math.max(Date.now(), room.deadline) + 30_000;
       return;
     default:
       check(false, '不支持的房主操作');
@@ -1068,6 +1202,7 @@ function subscribe(room, me, res, key) {
     room.lastUsed = Date.now();
   });
   push(room, stream);
+  sendStarView(room, stream);
 }
 
 function update(room, recipient) {
@@ -1075,6 +1210,42 @@ function update(room, recipient) {
   for (const stream of room.streams) {
     if (recipient === undefined || stream.me === recipient) push(room, stream);
   }
+}
+
+// The display cursor is a transient instruction, not part of the match or
+// its undo history. A late-joining screen receives it after the public tape.
+const starViews = new WeakMap();
+function sendStarView(room, stream) {
+  const {res, me, key} = stream;
+  const event = starViews.get(room);
+  if (!event || me !== null || res.destroyed || res.writableEnded) return;
+  if (!access.allowed(room, key, 'screen')) return res.end(':locked\n\n');
+  if (res.writableNeedDrain) {
+    // A large final snapshot may still be flushing. Coalesce rapid seeks.
+    if (!stream.waitingView) {
+      stream.waitingView = true;
+      res.once('drain', () => {
+        stream.waitingView = false;
+        if (room.streams.has(stream)) sendStarView(room, stream);
+      });
+    }
+    return;
+  }
+  res.write(event);
+}
+
+function replay(room, me, data) {
+  check(me === 'host', '仅房主可以控制大屏回看', 403);
+  check(room.gameId === STARWAR && room.phase === 'ended', '当前没有可回看的星际之战终局', 409);
+  const events = starwar.project(room, null).review?.events;
+  const {match, tab, index, playing, speed} = data;
+  check(events?.length && match === events.at(-1).id, '终局记录已变更，请刷新后重试', 409);
+  check(Object.keys(data).length === 5 && ['rank','awards','replay'].includes(tab) &&
+    Number.isInteger(index) && index >= 0 && index < events.length &&
+    typeof playing === 'boolean' && [1,2,4].includes(speed), '回看参数无效');
+  const message = {match, tab, index, playing, speed, at:Date.now()};
+  starViews.set(room, ':starView ' + JSON.stringify(message) + '\n\n');
+  for (const stream of room.streams) sendStarView(room, stream);
 }
 
 // Cheers are transient spectator messages. They never touch the timeline,
@@ -1132,6 +1303,7 @@ function createRooms({storage,plaza} = {}) {
   const rooms = new Map();
   if (storage) {
     for (const room of storage.load()) {
+      if (!Object.hasOwn(room, 'gameId')) room.gameId = DEFAULT_GAME;
       room.capacity ??= 9; // Pre-capacity saves originally allowed nine seats.
       room.undo ??= [];
       room.redo ??= [];
@@ -1146,10 +1318,7 @@ function createRooms({storage,plaza} = {}) {
       room.requests = new Map();
       room.attempts = new Map();
       room.streams = new Set();
-      if (room.deadline !== null) {
-        room.remaining = Math.max(0, room.deadline - (room.savedAt ?? Date.now()));
-        room.deadline = null;
-      }
+      restoreClock(room);
       rooms.set(room.code, room);
     }
   }
@@ -1234,6 +1403,9 @@ function createRooms({storage,plaza} = {}) {
 
   const automatic=flow.scheduler(inventoryBlocker,(room,type)=>{
     if (rooms.get(room.code)!==room) return;
+    if (type === 'star') {
+      return change(room, draft=>applyAction(draft,'host',{type,op:'advance',expectedVersion:draft.version}));
+    }
     change(room, draft=>applyAction(draft,'host',{
       type,phase:draft.phase,round:draft.round,current:draft.current,
       expectedVersion:draft.version,showSteps:true
@@ -1260,6 +1432,7 @@ function createRooms({storage,plaza} = {}) {
     for (const [ticket, r] of requests) if (!draft.requests.has(ticket)) clearTimeout(r.timer);
     if (room.access?.salt !== draft.access?.salt) access.clear(room);
     Object.assign(room, draft);
+    if (room.phase !== 'ended') starViews.delete(room);
     // Revoke old voice routes immediately, including on undo and recovery.
     plaza?.sync(room);
     syncReplies(room);
@@ -1282,6 +1455,7 @@ function createRooms({storage,plaza} = {}) {
   }
 
   function dispose(room) {
+    starViews.delete(room);
     plaza?.drop(room);
     rooms.delete(room.code);
     automatic.cancel(room);
@@ -1296,13 +1470,13 @@ function createRooms({storage,plaza} = {}) {
   }
   const timer = storage ? null : setInterval(collect, 600_000).unref();
 
-  function create(res, protection) {
+  function create(res, gameId, protection) {
     collect();
     check(rooms.size < 9000, '房间号已用完，请稍后重试', 503);
     let code = String(randomInt(1000, 10000));
     while (rooms.has(code)) code = String(1000 + ((Number(code) - 999) % 9000));
     const room = {
-      code, version: 1, lastUsed: Date.now(),
+      code, gameId, version: 1, lastUsed: Date.now(),
       players: new Map(), personal: new Map(),
       undo: [], redo: [],
       keys: new Map(), streams: new Set(),
@@ -1317,13 +1491,17 @@ function createRooms({storage,plaza} = {}) {
   }
 
   async function route(req, res, path) {
-    const match = /^\/api\/rooms(?:\/(\d{4})(?:\/(join|events|action|recover|access))?)?\/?$/.exec(path);
+    const match = /^\/api\/rooms(?:\/(\d{4})(?:\/(join|events|action|recover|access|replay))?)?\/?$/.exec(path);
     check(match, '房间地址无效', 404);
     const [, code, mode] = match;
-    const post = !code || ['action','join','recover','access'].includes(mode);
+    const post = !code || ['action','join','recover','access','replay'].includes(mode);
     check(req.method === (post ? 'POST' : 'GET'), '请求方法无效', 405);
     const data = post ? await readBody(req, mode === 'action' ? 64 * 1024 : 4096) : null;
-    if (!code) return create(res, await access.protect(data.password));
+    if (!code) {
+      const {gameId = DEFAULT_GAME} = data;
+      check(getGame(gameId), '请选择支持的游戏');
+      return create(res, gameId, await access.protect(data.password));
+    }
     const room = rooms.get(code);
     if (!storage && room && expired(room)) dispose(room);
     check(rooms.has(code), '房间不存在或已过期', 404);
@@ -1348,6 +1526,10 @@ function createRooms({storage,plaza} = {}) {
     if (!mode) return send(res, 200, project(room, me));
     if (mode === 'events') return subscribe(room, me, res, bearer(req));
     check(me, '请先加入房间', 401);
+    if (mode === 'replay') {
+      replay(room, me, data);
+      return send(res, 200, {ok:true});
+    }
     if (data.type === 'cheer') {
       cheer(room, me);
       return send(res, 200, {ok:true});
@@ -1380,11 +1562,11 @@ function createRooms({storage,plaza} = {}) {
     handle, checkpoint,
     localVoiceHost(code,req) {
       const room=rooms.get(code);
-      return room?.prefs?.plaza===true && room.keys.get(bearer(req))==='host';
+      return plazaEnabled(room) && room.keys.get(bearer(req))==='host';
     },
     upgrade(code,req,socket,head) {
       const room=rooms.get(code);
-      if(!room || !plaza || room.prefs?.plaza!==true || (!storage && expired(room)))return socket.destroy();
+      if(!plaza || !plazaEnabled(room) || (!storage && expired(room)))return socket.destroy();
       plaza.upgrade(room,req,socket,head);
     },
     close() {

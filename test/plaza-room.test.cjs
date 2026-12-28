@@ -8,7 +8,7 @@ const {createServer}=require('../server.cjs');
 
 // All seats are ordinary HTTP clients. The WebSockets never see the room
 // object, so these assertions cover the actual committed game transitions.
-async function table(t,n,password,enable=true) {
+async function table(t,n,password,enable=true,gameId) {
   const server=createServer({HOST:'127.0.0.1'});
   server.listen(0,'127.0.0.1');
   await once(server,'listening');
@@ -32,7 +32,7 @@ async function table(t,n,password,enable=true) {
     assert.equal(response.status,status,data.error||body?.op||body?.type||path);
     return data;
   }
-  const {code,token}=await api('',{password});
+  const {code,token}=await api('',{password,gameId});
   tokens.set('host',token);
   const request=(tail,body,token,status)=>api('/'+code+tail,body,token,status);
   const grant=async purpose=>(await request('/access',{password,purpose})).token;
@@ -144,6 +144,34 @@ test('游戏大厅默认关闭。开关和回退立即停止连接，重新启�
   assert.deepEqual(b.world.booths.a,{count:0,locked:false});
   await host('redo');
   await b.closed;
+  await assert.rejects(connect(tokens.get(1)));
+});
+
+test('星际之战只在大厅与讨论时开放语音，竞拍或占领前断开，回退后重新鉴权',{timeout:15000},async t=>{
+  const {host,act,join,connect,tokens}=await table(t,1,undefined,false,'starwar');
+  await host('settings',{capacity:9,prefs:{plaza:true}});
+  const a=await join(1);
+  await host('star',{op:'start'});
+  await zone(a,'square');
+  const bid=await host('star',{op:'advance'});
+  assert.equal(bid.plaza,undefined);
+  await a.closed;
+  await assert.rejects(connect(tokens.get(1)));
+  assert.equal((await host('undo')).plaza,true);
+  const b=await join(1);
+  assert.equal(b.world.zone,'square');
+  await host('redo');
+  await b.closed;
+  const player=(op,fields)=>act(1,'star',{op,...fields});
+  await player('bid',{amount:0});
+  await player('order',{order:[1]});
+  await assert.rejects(connect(tokens.get(1)));
+  assert.equal((await player('mine',{cell:30})).plaza,true);
+  const c=await join(1);
+  assert.equal(c.world.zone,'square');
+  await voice(c);
+  await host('star',{op:'advance'});
+  await c.closed;
   await assert.rejects(connect(tokens.get(1)));
 });
 

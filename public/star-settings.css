@@ -1,0 +1,94 @@
+/* Discussion clocks advance automatically. Each action clock only gives a reminder. */
+dialog[data-kind=settings]:has(.ss-rules){width:min(94vw,622px);max-width:94vw;scroll-padding-block:72px 95px}
+.lobby-settings .match-general:has(.ss-rules){
+  display:grid;grid-template-columns:minmax(104px,.8fr) minmax(0,1.45fr);
+  gap:14px 18px;padding:16px 22px 20px
+}
+.lobby-settings:has(.ss-rules) .plaza-setting,.ss-rules{grid-column:1/-1}
+.lobby-settings:has(.ss-rules) .gate-input input{min-height:44px;padding-block:8px}
+.ss-rules{display:grid;gap:10px;padding-top:5px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.ss-title,.ss-title h3,.ss-title button,.ss-label,.ss-step,.ss-seconds{display:flex;align-items:center}
+.ss-title,.ss-label{justify-content:space-between}
+.ss-title h3{gap:7px;font-size:17px}
+.ss-title h3 .ico{color:var(--cyan)}
+.ss-title button{gap:5px;font-size:14px;color:#abd0f5;min-height:40px}
+.ss-title button .ico{width:1em}
+.ss-resources{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-bottom:5px}
+.ss-label{margin-bottom:6px}
+.ss-label small{font-size:13px}
+.ss-step,.ss-seconds{min-width:0;background:#0d1b30;border-radius:10px;border:1px solid #415a79}
+.ss-step:focus-within,.ss-seconds:focus-within{border-color:var(--cyan)}
+.ss-step button{display:grid;place-items:center;flex:none;width:46px;min-height:44px;background:#1d3551;color:#adcef6}
+.ss-step button:disabled{opacity:.44}
+.ss-step button:first-child{border-radius:9px 0 0 9px}
+.ss-step button:last-child{border-radius:0 9px 9px 0}
+.ss-step button .ico{width:18px;height:18px}
+#settings :is(.ss-rules,.ss-actions) input[type=number]{
+  flex:1;text-align:center;appearance:textfield;background:none;border:0;font-size:18px;font-weight:650;
+  min-height:44px;margin:0;padding:4px;font-variant-numeric:tabular-nums
+}
+:is(.ss-rules,.ss-actions) input::-webkit-inner-spin-button,:is(.ss-rules,.ss-actions) input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+:is(.ss-rules,.ss-actions) :focus-visible{outline-offset:-2px}
+.ss-time{display:grid;align-items:center;gap:12px;grid-template-columns:6.5em 1fr 92px}
+.ss-seconds{gap:3px;padding-inline:6px 10px}
+.ss-seconds span{font-size:14px;color:#a6beda}
+.ss-presets{display:grid;grid-template-columns:1.25fr repeat(4,1fr);gap:4px}
+.ss-presets button{font-size:14px;border-radius:8px;color:#bdd3ec;background:#233c5a;min-height:44px;white-space:nowrap}
+.ss-presets button[aria-pressed=true]{font-weight:650;background:#214951;color:#9bfff4;box-shadow:inset 0 0 0 1px #54bcb2}
+.ss-rules>small,.ss-actions small{font-size:13px;color:#aabfdd}
+.ss-actions{min-width:0;grid-column:1/-1;padding:0;border-bottom:0;border-top:1px solid var(--line)}
+.ss-actions summary,.ss-shortcuts{display:flex;align-items:center;gap:8px}
+.ss-actions summary{cursor:pointer;font-weight:650;min-height:46px;list-style:none;line-height:1.35}
+.ss-actions summary::-webkit-details-marker{display:none}
+.ss-actions summary .ico{color:var(--cyan)}
+.ss-actions summary .ico:last-child{width:16px;color:#bed0eb}
+.ss-actions[open] summary .ico:last-child{transform:rotate(180deg)}
+.ss-actions summary small{margin-left:auto;font-weight:500}
+.ss-actions summary em{color:#ffcf9b;font-size:12px;background:#463640;padding:3px 7px;border-radius:6px}
+.ss-action-fields{display:grid;gap:10px}
+.ss-actions .ss-time{grid-template-columns:5em 1fr 92px}
+.ss-shortcuts{justify-content:space-between;flex-wrap:wrap;gap:0}
+.ss-shortcuts button{min-height:40px;font-size:14px;color:#abd0f5}
+@media(min-width:1080px){
+  dialog[data-kind=settings]:has(.ss-actions[open]){width:min(94vw,1132px)}
+  .lobby-settings .match-general:has(.ss-actions[open]){grid-template-columns:minmax(100px,1fr) 1.8fr minmax(0,2.96fr)}
+  .match-general:has(.ss-actions[open]) :is(.plaza-setting,.ss-rules){grid-column:1/3}
+  .ss-actions[open]{grid-column:3;grid-row:1/4;border-top:0;border-left:1px solid var(--line);padding-left:18px}
+  .ss-actions[open] summary{min-height:34px;margin-bottom:8px}
+  .ss-actions[open] summary small{display:none}
+  .ss-actions[open] summary .ico:last-child{margin-left:auto}
+  .ss-actions[open] .ss-action-fields{gap:12px}
+  .match-general:has(.ss-actions[open]) .ss-time{grid-template-columns:5.4em 1fr 84px;gap:8px}
+}
+@media(hover:hover){
+  :is(.ss-rules,.ss-actions) button:enabled:hover{filter:brightness(1.25)}
+}
+@media(max-width:610px){
+  .lobby-settings .match-general:has(.ss-rules){padding:14px 16px;gap:12px}
+  .ss-resources{gap:12px}
+  .ss-step button{width:40px}
+  .ss-label small{font-size:12px}
+  .ss-time,.ss-actions .ss-time{grid-template-columns:1fr 96px;gap:6px}
+  .ss-presets{grid-column:1/-1;grid-row:2}
+  .ss-seconds{grid-row:1;grid-column:2}
+}
+@media(max-width:430px){
+  .lobby-settings .match-general:has(.ss-rules){gap:9px;padding:12px}
+  .ss-rules{gap:9px;padding-top:5px}
+  .ss-resources{gap:10px;margin-bottom:2px}
+  .ss-actions summary{display:grid;grid-template-columns:auto auto auto 1fr;gap:4px 8px;min-height:58px;padding-block:6px}
+  .ss-actions summary small{grid-row:2;grid-column:2/-1;margin:0}
+  .ss-actions summary .ico:last-child{justify-self:end}
+  .ss-actions summary em{justify-self:start}
+}
+@media(max-width:360px){
+  .lobby-settings .match-general:has(.ss-rules){grid-template-columns:1fr}
+  .ss-resources{grid-template-columns:1fr;gap:9px}
+  .ss-resources>div{display:grid;grid-template-columns:minmax(84px,.85fr) minmax(0,1.4fr);align-items:center;gap:6px}
+  .ss-label{flex-direction:column;align-items:flex-start;margin:0}
+  .ss-presets button{font-size:13px}
+}
+@media(max-height:500px){
+  .lobby-settings .match-general:has(.ss-rules){padding-block:10px}
+  .lobby-settings:has(.ss-rules) .match-save{padding-block:8px}
+}

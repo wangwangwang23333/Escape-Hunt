@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const qr = require('./vendor/qrcode.js');
 const { createRooms } = require('./server/rooms.cjs');
+const { games } = require('./public/games.js');
 const { createPlaza } = require('./server/plaza.cjs');
 const { localTLS } = require('./server/lan-https.cjs');
 const { createStorage, restoreBackup } = require('./server/persistence.cjs');
@@ -144,7 +145,8 @@ function createServer(env = {}) {
         const local = !req.socket.encrypted && origins.slice(0, 2).includes(current);
         const base = override || (local && origins.length>2 ? origins[2] : current);
         return send(200, {
-          app:'floor-desk', rules:2, build:'home-22', persistent: !!storage,
+          app:'floor-desk', rules:2, build:'home-27', persistent: !!storage,
+          gameIds: games.map(game=>game.id), playableGames: games.filter(game=>!game.lobbyOnly).map(game=>game.id),
           ...(localConsole(req)?{localVoice:true,voice:lan.info}:{}),
           base, lan: !!req.socket.encrypted || !origins.slice(0, 2).includes(base), serverTime: Date.now()
         });
@@ -226,7 +228,7 @@ function main() {
   process.once('SIGTERM', stop);
   server.listen(Number(port), host, () => {
     const port = server.address().port;
-    console.log('\n  禁闭逃杀   ·   客厅主持台\n\n  首页    http://127.0.0.1:' + port + '/');
+    console.log('\n  客厅主持台\n\n  首页    http://127.0.0.1:' + port + '/');
     console.log('  大屏    http://127.0.0.1:' + port + '/screen');
     if (host !== '127.0.0.1') {
       for (const ip of addresses()) console.log('  手机    http://' + ip + ':' + port + '/join');

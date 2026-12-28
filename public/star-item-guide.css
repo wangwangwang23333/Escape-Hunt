@@ -1,0 +1,41 @@
+.sig-guide{display:grid;gap:14px;min-width:0;color:#dce9f9;font-size:15px;line-height:1.55;overflow-wrap:anywhere;text-wrap:pretty}
+.sig-head{display:flex;align-items:center;gap:11px}
+.sig-head h3{color:#f6fbff;font-size:20px}
+.sig-icon{display:grid;place-items:center;flex:none;width:46px;height:46px;border-radius:14px;color:var(--cyan);border:1px solid #427183;background:linear-gradient(140deg,#21475d,#132c42)}
+.sig-icon .ico{width:28px;height:28px}
+.sig-price,.sig-when{font-size:13px}
+.sig-price{color:#ffc28c;font-variant-numeric:tabular-nums}
+.sig-when{margin-left:auto;padding:4px 9px;border-radius:7px;background:#173949;color:#87f5e9;font-weight:650}
+.sig-figure{display:grid;place-items:center;border:1px solid #34516e;border-radius:14px;padding:7px 0;background:radial-gradient(ellipse at 50% 0%,#193553,#0a182b 84%)}
+.sig-key,.sig-key span{display:flex;align-items:center;justify-content:center;gap:3px}
+.sig-key{gap:3px 11px;flex-wrap:wrap;font-size:12px;color:#b7cde6;padding:5px 4px 1px}
+.sig-key svg{width:16px;height:16px;color:#ffae76;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;fill:none}
+.sig-key .sig-f svg{color:#9ecaff}
+.sig-key :is(.sig-v,.sig-r) svg{color:#8bfff0}
+.sig-key .sig-x svg{color:#ff895f}
+.sig-picture{display:block;width:min(100%,350px);height:auto;text-anchor:middle}
+.sig-picture .sig-cell{fill:#152c49;stroke:#33506c;stroke-width:.9}
+.sig-picture .sig-lit{fill:#154952;stroke:#58d1ca}
+.sig-picture .sig-mark,.sig-route,.sig-arrow{color:#ffac70;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;fill:none}
+.sig-picture .sig-f{color:#9ecaff}
+.sig-picture .sig-a,.sig-picture .sig-v,.sig-picture .sig-r,.sig-arrow,.sig-route{color:#8bfff0}
+.sig-picture .sig-x{color:#ff895f}
+.sig-picture text{fill:#d5e9ff;font-size:12px;font-weight:600;stroke:none}
+.sig-picture .sig-mark text{fill:#ffd09c;font-size:15px;font-weight:800}
+.sig-route{stroke-dasharray:3 3}
+.sig-guide dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px 13px;margin:0}
+.sig-guide dt{color:var(--cyan);font-weight:650}
+.sig-guide dd{margin:0}
+.sig-note{padding:10px 13px;border-radius:9px;color:#f4daca;background:#ff9b5010;border-left:3px solid #ffa464}
+.sig-note b{color:#ffb578;margin-right:.7em}
+@media(max-width:480px){
+  .sig-guide{font-size:14px;gap:11px}
+  .sig-head{gap:8px}
+  .sig-head h3{font-size:17px}
+  .sig-icon{width:36px;height:36px;border-radius:11px}
+  .sig-icon .ico{width:23px;height:23px}
+  .sig-price,.sig-when{font-size:12px}
+  .sig-when{padding:4px 6px}
+  .sig-guide dl{gap:7px 9px}
+  .sig-note{padding:8px 10px}
+}

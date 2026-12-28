@@ -41,9 +41,12 @@ function chip([item,qty]){
 // Keep the underlying dialog intact, including map zoom, pending moves and search history.
 export function showItemRule(item){
   const content=entries.get(item);
-  if(!content)return;
+  if(content)showRulePanel('道具说明',content);
+}
+export function showRulePanel(title,content,timed=false){
   const panel=document.getElementById('item-rule');
-  panel.innerHTML='<div class="dialog-head"><h2 id="item-title">道具说明</h2>'+
+  panel.innerHTML='<div class="dialog-head"><h2 id="item-title">'+esc(title)+'</h2>'+
+    (timed?'<span class="panel-time" data-panel-time></span>':'')+
     '<button type="button" class="square" aria-label="关闭" autofocus>'+icon('close')+'</button></div>'+
     '<div class="dialog-body">'+content+'</div>';
   panel.querySelector('button').onclick=()=>panel.close();

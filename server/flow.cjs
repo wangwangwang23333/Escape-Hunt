@@ -1,7 +1,8 @@
 'use strict';
 
 const sheets = require('./sheets.cjs');
-
+const {remainingAt} = require('../public/match-clock.js');
+const {isStarDiscussion} = require('../public/star-rules.js');
 
 function options(source) {
   const out = {};
@@ -25,10 +26,13 @@ function discussion(room) {
 // No clock can submit another person's choice or use the host's force path.
 function next(room, inventoryBlocker) {
   const {phase,game:g,deadline,current,round} = room;
-  if ((!g.autoAdvance && !g.skipDiscussion) || !room.guided || room.remaining!==null ||
-      deadline===null || g.initiative?.pending) return null;
+  if (room.remaining!==null || deadline===null) return null;
   const ready = (key,delay=1200,type='advance') => ({key:[round,phase,current,key].join('/'),delay,type});
-  const timed = () => ready(deadline, Math.max(0,deadline-Date.now()));
+  const timed = (key=deadline,type='advance') => ready(key,remainingAt(room),type);
+  if (phase==='starwar') {
+    return isStarDiscussion(g.star?.stage) ? timed(g.star.stage+'/'+deadline,'star') : null;
+  }
+  if ((!g.autoAdvance && !g.skipDiscussion) || !room.guided || g.initiative?.pending) return null;
   if (phase==='talk' && !g.openingPending && g.skipDiscussion) {
     if (sheets.blockers(room) || inventoryBlocker(room)) return null;
     if (room.order.length>1 && [...room.sheets.values()].some(s=>

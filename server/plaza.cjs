@@ -3,6 +3,8 @@
 // Live-only side channel. No positions, voice buffers or connections enter
 // the match snapshots. Authorization always comes from the committed game.
 const {WebSocketServer,WebSocket}=require('../vendor/ws');
+const {isStarDiscussion}=require('../public/star-rules.js');
+const {STARWAR}=require('../public/games.js');
 const RADIUS=116, SPEED=185, FRAME=1280;
 const DOORS={a:80,b:240,c:400};
 const spawn=[[182,278],[270,278],[360,362],[153,375],[57,267],
@@ -30,8 +32,15 @@ function point(zone,x,y){
 const privateZone=zone=>Object.hasOwn(DOORS,zone);
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const near=(a,b)=>a!==b && a.zone!=='solo' && a.zone===b.zone && distance(a,b)<=RADIUS;
+// Use the same gate at HTTP upgrade, seat authentication and each transition.
+// A socket opened during discussion must not survive into private actions.
+function plazaEnabled(room) {
+  if (room?.prefs?.plaza!==true) return false;
+  return room.gameId!==STARWAR || ['lobby','ended'].includes(room.phase) ||
+    (room.phase==='starwar' && isStarDiscussion(room.game.star.stage));
+}
 function group(room,id) {
-  if (['lobby','talk','ended'].includes(room.phase)) return 'square';
+  if (room.gameId===STARWAR || ['lobby','talk','ended'].includes(room.phase)) return 'square';
   const seat=room.players.get(id).seat;
   // Ballots are editable until the action is committed. A skipped seat or
   // shadow may finish without a ballot, so both conditions are necessary.
@@ -101,7 +110,7 @@ function createPlaza() {
     } else publish(space);
   }
   function sync(room) {
-    if(room.prefs?.plaza!==true)return drop(room);
+    if(!plazaEnabled(room))return drop(room);
     const space=spaces.get(room);
     if (!space) return;
     let dirty=false;
@@ -226,7 +235,7 @@ function createPlaza() {
         let key;
         if(!binary)try{key=JSON.parse(buf.toString())?.token}catch{}
         const id=room.keys.get(key);
-        if(room.prefs?.plaza!==true || typeof key!=='string' || !room.players.has(id) || room.players.get(id).bot)
+        if(!plazaEnabled(room) || typeof key!=='string' || !room.players.has(id) || room.players.get(id).bot)
           return ws.close(4001,'seat required');
         clearTimeout(deadline);
         actor=join(room,id,key,ws);
@@ -254,4 +263,4 @@ function createPlaza() {
   }
   return {upgrade,sync,drop,close};
 }
-module.exports={createPlaza};
+module.exports={createPlaza,plazaEnabled};

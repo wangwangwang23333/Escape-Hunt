@@ -1,0 +1,856 @@
+'use strict';
+
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const {Readable} = require('node:stream');
+const {EventEmitter} = require('node:events');
+const {mkdtempSync, rmSync} = require('node:fs');
+const {tmpdir} = require('node:os');
+const {join} = require('node:path');
+const {createRooms} = require('../server/rooms.cjs');
+const {createStorage} = require('../server/persistence.cjs');
+
+// Exercise multiple rooms through the same router, including the SSE projection.
+function fixture(t, disk = false) {
+  const dir = disk && mkdtempSync(join(tmpdir(), 'floor-games-'));
+  let storage, rooms;
+  function open() {
+    if (dir) storage = createStorage(dir);
+    rooms = createRooms({storage});
+  }
+  function close() { rooms.close(); storage?.close(); }
+  open();
+  t.after(() => { close(); if (dir) rmSync(dir, {recursive:true, force:true}); });
+  function request(path, body, token, status = 200) {
+    const req = Readable.from(body ? [Buffer.from(JSON.stringify(body))] : []);
+    req.method = body ? 'POST' : 'GET';
+    req.headers = token ? {authorization:'Bearer ' + token} : {};
+    return new Promise((resolve,reject) => {
+      const res = new EventEmitter(), frames = [];
+      Object.defineProperty(frames, 'views', {value:[]});
+      res.writeHead = n => { res.status = n; };
+      res.write = chunk => {
+        if (chunk.startsWith('data: ')) frames.push(JSON.parse(chunk.slice(6)));
+        if (chunk.startsWith(':starView ')) frames.views.push(JSON.parse(chunk.slice(10)));
+        resolve(frames);
+      };
+      res.end = chunk => {
+        res.emit('close');
+        if (!chunk) return;
+        try {
+          const data = JSON.parse(chunk);
+          assert.equal(res.status, status, data.error || body?.type || path);
+          resolve(data);
+        } catch (err) { reject(err); }
+      };
+      assert.ok(rooms.handle(req, res, new URL('/api/rooms' + path, 'http://local')));
+    });
+  }
+  async function create(options) {
+    const {code, token:host, state} = await request('', options);
+    const call = (path, ...args) => request('/' + code + path, ...args);
+    const read = (token, status) => call('', null, token, status);
+    const act = async (token, type, fields = {}, status) =>
+      (await call('/action', {type, ...fields}, token, status)).state;
+    const run = async (type, fields, status) =>
+      act(host, type, {expectedVersion:(await read(host)).version, ...fields}, status);
+    const star = async (token, op, fields, status) =>
+      act(token, 'star', {expectedVersion:(await read(token)).version, op, ...fields}, status);
+    return {code, host, state, read, call, act, run, star};
+  }
+  return {request, create, restart(edit) { close(); edit?.(dir); open(); }};
+}
+
+test('同一服务按房号识别游戏，旧客户端默认禁闭逃杀，加入和推送都使用房主选定的游戏', async t => {
+  const {create, request} = fixture(t);
+  for (const gameId of ['unknown', '', null, false, ['starwar'], {}, '__proto__']) {
+    await request('', {gameId}, null, 400);
+  }
+  const original = await create({});
+  const star = await create({gameId:'starwar'});
+  assert.equal(original.state.gameId, 'escape-hunt');
+  assert.equal(original.state.capacity, 10);
+  assert.equal(star.state.gameId, 'starwar');
+  assert.equal(star.state.capacity, 9);
+  assert.equal(star.state.plaza, undefined);
+  assert.notEqual(original.code, star.code);
+  await star.read(original.host, 401);
+  const frames = await star.call('/events');
+  const player = await star.call('/join', {name:'甲', seat:9, gameId:'escape-hunt'});
+  assert.equal(player.state.gameId, 'starwar');
+  for (const field of ['sheet','private','guided','durations','rounds','flags','order','checks']) {
+    assert.ok(!Object.hasOwn(player.state, field), field);
+  }
+  await star.act(player.token, 'avatar', {avatar:'toon-3'});
+  await star.act(player.token, 'ready', {ready:true});
+  assert.ok(frames.length >= 4 && frames.every(s => s.gameId === 'starwar' && s.me === null && !s.private));
+  assert.equal(frames.at(-1).players[0].ready, true);
+  assert.equal(frames.at(-1).players[0].avatar, 'toon-3');
+  await original.run('star', {op:'start'}, 409);
+  await original.run('starBot', {}, 409);
+  const demo = await original.run('demo', {guided:true});
+  assert.equal(demo.gameId, 'escape-hunt');
+  assert.equal(demo.demo, true);
+  assert.equal((await original.run('reset')).gameId, 'escape-hunt');
+  assert.equal((await star.read()).phase, 'lobby');
+});
+
+test('星际之战拒绝禁闭逃杀指令、旧版演示、职业设置和越界座号', async t => {
+  const {create} = fixture(t);
+  const {call, run, act, host, read} = await create({gameId:'starwar'});
+  await run('star', {op:'start'}, 409);
+  await run('demo', {guided:true}, 409);
+  await run('capacity', {capacity:10}, 400);
+  await call('/join', {name:'甲', seat:10}, null, 400);
+  await run('capacity', {capacity:1});
+  const {token} = await call('/join', {name:'甲', seat:9});
+  await call('/join', {name:'乙'}, null, 409);
+  await act(token, 'seat', {seat:10}, 400);
+  await call('/recover', {seat:10, request:true}, null, 400);
+  await act(token, 'seat', {seat:7});
+  const before = await run('capacity', {capacity:9});
+  for (const type of ['start','demo','botAct','advance','publish','reset']) {
+    await run(type, {gameId:'escape-hunt', guided:true, rounds:6}, 409);
+  }
+  for (const type of ['sheet','initiative','save','done','roll']) await act(token, type, {}, 409);
+  for (const prefs of [null, {}, {plaza:1}, {plaza:true, guided:true}]) {
+    await run('settings', {capacity:4, prefs}, 400);
+  }
+  await act(token, 'settings', {capacity:3, prefs:{plaza:true}}, 403);
+  assert.deepEqual(await read(host), before);
+  assert.equal((await act(token, 'leave')).players.length, 0);
+});
+
+test('密码房共用大屏授权、回座和重启恢复，撤销与重做只影响当前大厅设置', async t => {
+  const {create, restart} = fixture(t, true);
+  const {call, run, read, host} = await create({gameId:'starwar'});
+  const player = await call('/join', {name:'甲', seat:8});
+  const password = '一起来玩';
+  const saved = await run('settings', {capacity:4, prefs:{plaza:true}, password});
+  assert.deepEqual(saved.prefs, {plaza:true});
+  await read(null, 401);
+  const screen = await call('/access', {purpose:'screen', password});
+  const view = await read(screen.token);
+  assert.equal(view.gameId, 'starwar');
+  assert.equal(view.plaza, true);
+  assert.equal(view.prefs, undefined);
+  restart();
+  assert.equal((await read(player.token)).gameId, 'starwar');
+  const undone = await run('undo');
+  assert.equal(undone.gameId, 'starwar');
+  assert.equal(undone.capacity, 9);
+  assert.equal(undone.plaza, undefined);
+  assert.ok(undone.passwordRequired);
+  restart();
+  const restored = await run('redo');
+  assert.equal(restored.gameId, 'starwar');
+  assert.equal(restored.capacity, 4);
+  assert.equal(restored.plaza, true);
+  const grant = await call('/access', {purpose:'seat', password});
+  const back = await call('/recover', {seat:8, code:player.state.recoveryCode}, grant.token);
+  assert.equal(back.state.gameId, 'starwar');
+  assert.equal(back.state.me, player.state.me);
+  await read(player.token, 401);
+  assert.equal((await read(host)).gameId, 'starwar');
+  assert.equal((await run('remove', {id:back.state.me})).players.length, 0);
+});
+
+test('存档拒绝未知游戏、跨游戏撤销记录和其他游戏的对局阶段', async t => {
+  const {create, restart} = fixture(t, true);
+  const {read, run} = await create({gameId:'starwar'});
+  await run('settings', {capacity:4, prefs:{plaza:false}});
+  restart(dir => {
+    const storage = createStorage(dir);
+    try {
+      const [room] = storage.load();
+      const [step] = room.undo;
+      for (const change of [
+        {gameId:'unknown'}, {phase:'talk'}, {prefs:{plaza:true, jobs:[]}},
+        {undo:[{...step, gameId:'escape-hunt'}]},
+        {redo:[{...step, flow:{...step.flow, phase:'turn'}}]}
+      ]) {
+        assert.throws(() => storage.save({...room, ...change}), {code:'FLOOR_STORAGE'});
+      }
+    } finally { storage.close(); }
+  });
+  assert.equal((await read()).gameId, 'starwar');
+  assert.equal((await run('undo')).capacity, 9);
+});
+
+test('星际之战按座位推送暗标和雷区，重启、撤销和回座保留隐私与公开进度', async t => {
+  const {create, restart} = fixture(t, true);
+  const {call, run, read, host, star, act} = await create({gameId:'starwar'});
+  const a = await call('/join', {name:'甲', seat:2});
+  const b = await call('/join', {name:'乙', seat:8});
+  const screen = await call('/events');
+  const owner = await call('/events', null, host);
+  const first = await call('/events', null, a.token);
+  await star(a.token, 'start', {}, 403);
+  await act(host, 'star', {op:'start'}, 409);
+  const start = await star(host, 'start');
+  assert.deepEqual([start.phase, start.round, start.rounds, start.star.stage], ['starwar', 1, 4, 'free']);
+  assert.equal(start.star.board.length, 144);
+  assert.equal(first.at(-1).star.self.gold, 100);
+  assert.equal(first.at(-1).star.self.ap, 4);
+  await star(a.token, 'advance', {}, 403);
+  await act(a.token, 'reset', {expectedVersion:start.version}, 403);
+  await run('advance', {}, 409);
+  await act(b.token, 'seat', {seat:3}, 409);
+  await call('/join', {name:'丙'}, null, 409);
+  const auction = await star(host, 'advance');
+  const bid = await star(a.token, 'bid', {amount:63});
+  assert.equal(bid.star.self.bid, 63);
+  assert.deepEqual(screen.at(-1).star.submitted, [2]);
+  assert.equal((await read(b.token)).star.self.bid, null);
+  await star(b.token, 'bid', {amount:14, expectedVersion:start.version}, 409);
+  assert.equal((await star(b.token, 'bid', {amount:14, expectedVersion:auction.version})).star.controller, 2);
+  await star(a.token, 'order', {order:[8,2]});
+  const planted = await star(b.token, 'mine', {cell:73});
+  assert.deepEqual(planted.star.self.mines[0].cells, [73]);
+  assert.deepEqual(first.at(-1).star.self.mines, []);
+  assert.equal(screen.at(-1).star.current, 2);
+  for (const view of [...owner, ...screen]) {
+    assert.doesNotMatch(JSON.stringify(view), /"(self|mines|gold|bag|stock|notes|people|radar|recoveryCode)":/);
+  }
+  restart(dir => {
+    const storage = createStorage(dir);
+    try {
+      const [room] = storage.load();
+      assert.throws(() => storage.save({...room, game:{}}), {code:'FLOOR_STORAGE'});
+      room.undo.at(-1).flow.game.star.board = [];
+      assert.throws(() => storage.save(room), {code:'FLOOR_STORAGE'});
+    } finally { storage.close(); }
+  });
+  assert.deepEqual((await read(b.token)).star, planted.star);
+  assert.equal((await run('undo')).star.current, 8);
+  assert.deepEqual((await read(b.token)).star.self.mines, []);
+  assert.equal((await run('redo')).star.current, 2);
+  const back = await call('/recover', {seat:8, code:b.state.recoveryCode});
+  assert.deepEqual(back.state.star, planted.star);
+  await read(b.token, 401);
+  assert.equal((await star(a.token, 'mine', {cell:73})).star.stage, 'discuss');
+  await star(host, 'advance');
+  await star(a.token, 'order', {order:[8,2]});
+  await star(back.token, 'claim', {cell:72});
+  assert.equal((await read()).star.board[72], 8);
+  const blast = await star(back.token, 'claim', {cell:73});
+  assert.equal(blast.star.board[72], 0);
+  assert.equal(blast.star.current, 2);
+  assert.equal(blast.star.self.gold, 110);
+  assert.equal((await read(a.token)).star.self.gold, 47);
+  assert.deepEqual((await read()).star, (await read(host)).star);
+});
+
+test('星际之战允许同场并发暗标，重拍、撤销、重做或重启后拒绝旧版本', async t => {
+  const {create, restart} = fixture(t, true);
+  const {call, run, read, host, star, act} = await create({gameId:'starwar'});
+  const players = [];
+  for (let seat = 1; seat <= 4; seat++) {
+    players.push((await call('/join', {name:'玩家' + seat, seat})).token);
+  }
+  const bid = (who, expectedVersion, amount, status) =>
+    act(players[who-1], 'star', {op:'bid', expectedVersion, amount}, status);
+  await star(host, 'start');
+  const first = await star(host, 'advance');
+  await Promise.all([101,2,3,4].map((amount, i) => bid(i + 1, first.version, amount)));
+  const second = await read();
+  assert.equal(second.star.bidRound, 2);
+  assert.deepEqual(second.star.eligible, [2,3,4]);
+  await bid(2, second.version - 1, 10, 409);
+  const accepted = await bid(2, second.version, 10);
+  await bid(2, second.version, 99, 409);
+  await bid(3, second.version + 0.5, 20, 409);
+  await bid(3, accepted.version + 1, 20, 409);
+  await star(host, 'skip', {expectedVersion:second.version}, 409);
+  await act(host, 'reset', {expectedVersion:second.version}, 409);
+  await run('undo');
+  await bid(2, second.version, 99, 409);
+  const redone = await run('redo');
+  await bid(3, accepted.version, 20, 409);
+  const beforeRestart = await bid(3, redone.version, 20);
+  restart();
+  await bid(4, redone.version, 30, 409);
+  const resolved = await bid(4, beforeRestart.version, 30);
+  assert.equal(resolved.star.controller, 4);
+  assert.equal(resolved.star.stage, 'order');
+  assert.equal((await read(players[1])).star.self.bid, 10);
+});
+
+test('星战大厅可无真人补齐人机，凭证隔离，增删、行动与返回大厅均可撤销和重做', async t => {
+  const {create, restart} = fixture(t, true);
+  const {call, run, read, host, act, star} = await create({gameId:'starwar'});
+  await run('capacity', {capacity:3});
+  await act(host, 'addBot', {seat:9}, 409);
+  await run('addBot', {seat:10}, 400);
+  const added = await run('addBot', {seat:9});
+  const [bot] = added.players;
+  assert.ok(bot.bot && bot.ready);
+  assert.equal(bot.seat, 9);
+  await call('/recover', {seat:9, request:true}, null, 403);
+  await call('/join', {name:'甲', seat:9}, null, 409);
+  await read(bot.id, 401);
+  const full = await run('fillBots');
+  assert.deepEqual(full.players.map(p => p.seat), [1,2,9]);
+  assert.ok(full.players.every(p => p.bot && p.ready));
+  await run('fillBots', {}, 409);
+  await run('addBot', {}, 409);
+  assert.equal((await run('undo')).players.length, 1);
+  assert.deepEqual((await run('redo')).players, full.players);
+  assert.equal((await run('remove', {id:bot.id})).players.length, 2);
+  restart();
+  assert.deepEqual((await run('undo')).players, full.players);
+  await run('starBot', {}, 409);
+  await star(host, 'start');
+  await run('remove', {id:bot.id}, 409);
+  await run('starBot', {}, 409);
+  const open = await star(host, 'advance');
+  const first = await run('starBot');
+  assert.deepEqual(first.star.submitted, [1]);
+  assert.equal(first.star.self, undefined);
+  await run('starBot', {expectedVersion:open.version}, 409);
+  restart(dir => {
+    const storage = createStorage(dir);
+    try {
+      const [room] = storage.load();
+      assert.deepEqual([room.players.size, room.keys.size, room.pins.size, room.personal.size], [0,1,0,0]);
+      room.examples[0].bot = false;
+      assert.throws(() => storage.save(room), {code:'FLOOR_STORAGE'});
+    } finally { storage.close(); }
+  });
+  assert.deepEqual((await run('undo')).star, open.star);
+  assert.deepEqual((await run('redo')).star, first.star);
+  assert.equal((await run('reset')).players.length, 0);
+  restart();
+  assert.deepEqual((await run('undo')).players, full.players);
+  assert.equal((await run('redo')).players.length, 0);
+});
+
+for (const human of [false,true]) {
+  test('星战四轮' + (human ? '混合对局，人机等待真人操作且不覆盖笔记' : '全人机对局，主持人仅推进讨论和人机步骤'), async t => {
+    const {create} = fixture(t);
+    const {call, run, read, host, act, star} = await create({gameId:'starwar'});
+    await run('capacity', {capacity:3});
+    const player = human && await call('/join', {seat:9, name:'甲'});
+    if (human) await act(player.token, 'fillBots', {expectedVersion:player.state.version}, 403);
+    await run('fillBots');
+    let state = await star(host, 'start');
+    const seats = state.players.map(p => p.seat);
+    const privateText = '只给本人看的预案';
+    if (human) {
+      const {id} = (await read(player.token)).star.self.notebook;
+      await act(player.token, 'starNote', {id, revision:0, text:privateText});
+      await act(player.token, 'starBot', {expectedVersion:state.version}, 403);
+    }
+    const steps = new Set();
+    let opened;
+    for (let i = 0; i < 400 && state.phase !== 'ended'; i++) {
+      const g = state.star;
+      assert.equal(g.self, undefined);
+      assert.doesNotMatch(JSON.stringify(state), /只给本人看的预案|"(botIntel|mines|stock|bag|notebook)":/);
+      steps.add(g.stage === 'order' ? 'order-' + g.next : g.stage);
+      if (['free','discuss'].includes(g.stage)) {
+        state = await star(host, 'advance');
+        if (state.star.stage === 'bid') opened = state.version;
+        continue;
+      }
+      const botsBidding = g.eligible.some(seat => seat !== 9 && !g.submitted.includes(seat));
+      if (human && (g.stage === 'bid' ? !botsBidding : g.current === 9)) {
+        await run('starBot', {}, 409);
+        switch (g.stage) {
+          case 'bid': await star(player.token, 'bid', {amount:0, expectedVersion:opened}); break;
+          case 'order': await star(player.token, 'order', {order:seats}); break;
+          case 'mine': await star(player.token, 'mine', {cell:g.board.indexOf(0)}); break;
+          case 'claim': await star(player.token, 'end'); break;
+          case 'shop': await star(player.token, 'buy', {item:''}); break;
+          default: assert.fail(g.stage);
+        }
+        state = await read(host);
+      } else {
+        const version = state.version;
+        state = await act(host, 'starBot', {expectedVersion:version});
+        assert.equal(state.version, version + 1);
+      }
+    }
+    assert.equal(state.phase, 'ended');
+    assert.equal(state.round, 4);
+    assert.equal(state.star.ranks.length, 3);
+    assert.ok(state.star.log.some(line => line.includes('占领 ')));
+    assert.deepEqual(steps, new Set(['free','bid','order-mine','mine','discuss','order-claim','claim','order-shop','shop']));
+    assert.deepEqual((await read()).star, state.star);
+    if (human) assert.equal((await read(player.token)).star.self.notebook.text, privateText);
+    const lobby = await run('reset');
+    assert.equal(lobby.players.length, Number(human));
+  });
+}
+
+test('星战笔记仅发给本人，回座、读档和回退保留，新局拒绝旧局延迟写入', async t => {
+  const {create, restart} = fixture(t, true);
+  const {call, run, read, host, star, act} = await create({gameId:'starwar'});
+  const a = await call('/join', {name:'甲', seat:1});
+  const b = await call('/join', {name:'乙', seat:9});
+  const book = state => state.star.self.notebook;
+  await act(a.token, 'starNote', {revision:0, text:'准备'}, 409);
+  const start = await star(host, 'start');
+  const screen = await call('/events');
+  const owner = await call('/events', null, host);
+  const other = await call('/events', null, b.token);
+  const self = await call('/events', null, a.token);
+  const {id} = book(self[0]);
+  assert.match(id, /^[0-9a-f]{24}$/);
+  assert.deepEqual(book(self[0]), {id, revision:0, text:'', cells:{}});
+  const text = '  私密 <b>行动</b>\r\n  ';
+  const fields = {id, revision:0, text, cell:0, mark:'danger', comment:'  疑似叠雷 '};
+  await act(host, 'starNote', fields, 403);
+  await act(null, 'starNote', fields, 401);
+  const saved = await act(a.token, 'starNote', fields);
+  assert.equal(saved.version, start.version);
+  assert.deepEqual(book(saved), {id, revision:1, text, cells:{0:{mark:'danger', text:fields.comment}}});
+  assert.deepEqual(self.at(-1), saved);
+  assert.deepEqual([self.length, other.length, screen.length, owner.length], [2,1,1,1]);
+  await act(a.token, 'starNote', fields, 409);
+  assert.equal(self.length, 2);
+  await star(host, 'advance', {expectedVersion:start.version});
+  for (const frames of [screen, owner, other]) {
+    assert.doesNotMatch(JSON.stringify(frames), /私密|疑似叠雷/);
+  }
+  assert.deepEqual(book(other.at(-1)).cells, {});
+  assert.equal(book(other.at(-1)).text, '');
+  assert.doesNotMatch(JSON.stringify([screen,owner]), /"notebook"/);
+  assert.equal((await run('undo')).star.stage, 'free');
+  const edited = await act(a.token, 'starNote', {id, revision:1, cell:143, mark:'plan', comment:''});
+  assert.equal((await run('redo')).star.stage, 'bid');
+  assert.deepEqual(book(await read(a.token)), book(edited));
+  const back = await call('/recover', {seat:1, code:a.state.recoveryCode});
+  await read(a.token, 401);
+  assert.deepEqual(book(back.state), book(edited));
+  restart();
+  assert.deepEqual(book(await read(back.token)), book(edited));
+  assert.equal((await run('reset')).phase, 'lobby');
+  assert.equal((await read(back.token)).star, undefined);
+  await act(back.token, 'starNote', fields, 409);
+  restart();
+  await run('undo');
+  assert.deepEqual(book(await read(back.token)), book(edited));
+  await act(back.token, 'starNote', {id, revision:2, text:'更新私密记录'});
+  await run('redo');
+  await run('undo');
+  assert.equal(book(await read(back.token)).text, '更新私密记录');
+  await run('reset');
+  await star(host, 'start');
+  const fresh = book(await read(back.token));
+  assert.notEqual(fresh.id, id);
+  assert.deepEqual(fresh, {id:fresh.id, revision:0, text:'', cells:{}});
+  await act(back.token, 'starNote', fields, 409);
+  assert.deepEqual(book(await read(back.token)), fresh);
+});
+
+test('星战笔记严格校验格号、标记和 UTF-16 长度，正文保留原样，空格注释可移除', async t => {
+  const {create} = fixture(t);
+  const {call, act, host, star, read} = await create({gameId:'starwar'});
+  const {token} = await call('/join', {name:'甲'});
+  const {version} = await star(host, 'start');
+  const {id} = (await read(token)).star.self.notebook;
+  const note = async (revision, fields, status) =>
+    (await act(token, 'starNote', {id, revision, ...fields}, status))?.star.self.notebook;
+  const cell = {cell:1, mark:'safe', comment:''};
+  for (const fields of [
+    {}, {text:null}, {text:'🪐'.repeat(501)}, {text:'\u0000'}, {text:'\ud800'},
+    {text:'记录', mark:'plan'}, {cell:1, comment:'缺少标记'}, {cell:1, mark:'safe'},
+    {...cell, mark:'__proto__'}, {...cell, comment:false}, {...cell, comment:'🪐'.repeat(41)},
+    {...cell, cells:{}}, {...cell, seat:2}, {...cell, ['__proto__']:{danger:true}},
+    ...[-1, 144, 0.5, null, '1', '__proto__', 'constructor', {}].map(i => ({...cell, cell:i}))
+  ]) await note(0, fields, 400);
+  assert.equal((await read(token)).version, version);
+  const text = '🪐'.repeat(500), comment = '🪐'.repeat(40);
+  const saved = await note(0, {...cell, text, comment});
+  assert.deepEqual(saved, {id, revision:1, text, cells:{1:{mark:'safe', text:comment}}});
+  const unmarked = await note(1, {cell:1, mark:'', comment:' '});
+  assert.deepEqual(unmarked.cells, {1:{mark:'', text:' '}});
+  const cleared = await note(2, {cell:1, mark:'', comment:''});
+  assert.deepEqual(cleared, {id, revision:3, text, cells:{}});
+  const original = await create({});
+  const other = await original.call('/join', {name:'乙'});
+  await original.act(other.token, 'starNote', {id, revision:0, text:'误操作'}, 409);
+});
+
+test('旧星战存档可补记，损坏的格子笔记及重置快照无法入库', async t => {
+  const {create, restart} = fixture(t, true);
+  const {call, act, host, star, read, run} = await create({gameId:'starwar'});
+  const {token, state} = await call('/join', {name:'甲'});
+  await star(host, 'start');
+  restart(dir => {
+    const storage = createStorage(dir);
+    try {
+      const [room] = storage.load();
+      const book = room.personal.get(state.me).notebook;
+      book.cells['01'] = {mark:'safe', text:''};
+      assert.throws(() => storage.save(room), {code:'FLOOR_STORAGE'});
+      room.personal.clear();
+      storage.save(room);
+    } finally { storage.close(); }
+  });
+  const legacy = (await read(token)).star.self.notebook;
+  assert.deepEqual(legacy, {id:'legacy', revision:0, text:'', cells:{}});
+  await act(token, 'starNote', {id:legacy.id, revision:0, text:'旧局私记'});
+  await run('reset');
+  restart(dir => {
+    const storage = createStorage(dir);
+    try {
+      const [room] = storage.load();
+      room.undo.at(-1).personal[0][1].notebook.cells[1] = {mark:'未知', text:''};
+      assert.throws(() => storage.save(room), {code:'FLOOR_STORAGE'});
+    } finally { storage.close(); }
+  });
+  await run('undo');
+  assert.equal((await read(token)).star.self.notebook.text, '旧局私记');
+});
+
+test('星际之战单人练习可托管四轮，结算后重启或返回大厅均能恢复', async t => {
+  const {create, restart} = fixture(t, true);
+  const {call, run, read, host, star, act} = await create({gameId:'starwar'});
+  const {token} = await call('/join', {name:'甲', seat:9});
+  await run('settings', {capacity:1, prefs:{plaza:true}});
+  let view = await star(host, 'start');
+  const shops = [];
+  for (let i = 0; i < 60 && view.phase !== 'ended'; i++) {
+    const {stage} = view.star;
+    const discussing = ['free','discuss'].includes(stage);
+    assert.equal(!!view.plaza, discussing);
+    if (stage === 'shop') shops.push(view.round);
+    view = await star(host, discussing ? 'advance' : 'skip');
+  }
+  assert.deepEqual(shops, [1,2,3]);
+  assert.equal(view.phase, 'ended');
+  assert.equal(view.round, 4);
+  assert.equal(view.plaza, true);
+  assert.equal(view.star.ranks[0].seat, 9);
+  const {id} = (await read(token)).star.self.notebook;
+  await act(token, 'starNote', {id, revision:0, text:'终局复盘'});
+  restart();
+  assert.equal((await read(token)).star.self.notebook.text, '终局复盘');
+  assert.deepEqual((await read()).star, view.star);
+  await star(host, 'advance', {}, 409);
+  const lobby = await run('reset');
+  assert.equal(lobby.phase, 'lobby');
+  assert.equal(lobby.star, undefined);
+  assert.equal(lobby.capacity, 1);
+  assert.equal(lobby.plaza, true);
+  restart();
+  assert.deepEqual((await run('undo')).star, view.star);
+  assert.equal((await run('redo')).phase, 'lobby');
+  await star(host, 'start');
+  assert.equal((await read(token)).star.self.gold, 100);
+});
+
+test('终局回看只联动同房间投屏，无版本、存档或历史变动，离开终局及重启清空', async t => {
+  const {create, restart} = fixture(t, true);
+  const {call, run, read, host, star} = await create({gameId:'starwar'});
+  const other = await create({});
+  const {token} = await call('/join', {name:'甲'});
+  await call('/replay', {}, host, 409);
+  await other.call('/replay', {}, other.host, 409);
+  let state = await star(host, 'start');
+  await call('/replay', {}, host, 409);
+  while (state.phase !== 'ended') {
+    state = await star(host, ['free','discuss'].includes(state.star.stage) ? 'advance' : 'skip');
+  }
+  const events = state.star.review.events;
+  const command = {match:events.at(-1).id, tab:'replay', index:0, playing:true, speed:2};
+  const screen = await call('/events');
+  const owner = await call('/events', null, host);
+  const phone = await call('/events', null, token);
+  const foreign = await other.call('/events');
+  await call('/replay', null, host, 405);
+  await call('/replay', command, null, 401);
+  await call('/replay', command, other.host, 401);
+  await call('/replay', command, token, 403);
+  await call('/replay', {...command, match:events[0].id}, host, 409);
+  for (const bad of [{tab:'hidden'}, {index:-1}, {index:0.1}, {index:events.length}, {index:'0'},
+    {playing:1}, {speed:3}, {speed:'1'}, {at:12}, {type:'cheer'}]) {
+    await call('/replay', {...command, ...bad}, host, 400);
+  }
+  assert.deepEqual(screen.views, []);
+  const before = Date.now();
+  assert.deepEqual(await call('/replay', command, host), {ok:true});
+  const {at} = screen.views[0];
+  assert.ok(Number.isSafeInteger(at) && at >= before && at <= Date.now());
+  assert.deepEqual(screen.views, [{...command, at}]);
+  const late = await call('/events');
+  assert.deepEqual(late.views, screen.views);
+  for (const [tab,speed] of [['awards',1],['rank',4]]) {
+    const paused = {...command, tab, playing:false, index:events.length-1, speed};
+    await call('/replay', paused, host);
+    assert.deepEqual(screen.views.at(-1), {...paused, at:screen.views.at(-1).at});
+    assert.deepEqual(late.views, screen.views);
+  }
+  assert.deepEqual([screen.length, late.length, owner.length, phone.length, foreign.length], [1,1,1,1,1]);
+  assert.deepEqual([owner.views, phone.views, foreign.views], [[],[],[]]);
+  assert.deepEqual(await read(host), state);
+  assert.equal((await run('undo')).phase, 'starwar');
+  assert.deepEqual((await call('/events')).views, []);
+  assert.equal((await run('redo')).phase, 'ended');
+  assert.deepEqual((await call('/events')).views, []);
+  await call('/replay', command, host);
+  assert.equal((await call('/events')).views.length, 1);
+  restart();
+  assert.equal((await read(host)).phase, 'ended');
+  assert.deepEqual((await call('/events')).views, []);
+});
+
+test('旧档和旧撤销记录没有游戏字段时，按禁闭逃杀恢复并继续对局', async t => {
+  const {DatabaseSync} = require('node:sqlite');
+  const {serialize, deserialize} = require('node:v8');
+  const {createHash} = require('node:crypto');
+  const {create, restart} = fixture(t, true);
+  const {call, read, run} = await create({gameId:'escape-hunt'});
+  const player = await call('/join', {name:'甲', seat:10});
+  await run('start', {guided:true, rounds:2});
+  restart(dir => {
+    for (const name of ['rooms.sqlite', 'rooms.backup.sqlite']) {
+      const db = new DatabaseSync(join(dir, name));
+      try {
+        const room = deserialize(db.prepare('SELECT payload FROM rooms').get().payload);
+        delete room.gameId;
+        for (const step of room.undo) delete step.gameId;
+        const bytes = serialize(room);
+        db.prepare('UPDATE rooms SET payload=?, digest=?').run(bytes, createHash('sha256').update(bytes).digest('hex'));
+      } finally { db.close(); }
+    }
+  });
+  const current = await read(player.token);
+  assert.equal(current.gameId, 'escape-hunt');
+  assert.equal(current.sheet.seat, 10);
+  assert.equal((await run('undo')).phase, 'lobby');
+  assert.equal((await run('redo')).gameId, 'escape-hunt');
+});
+
+test('星战房规按桌保存并公开，支持旧客户端、设置撤销、重启和开新局', async t => {
+  const {defaultStarRules} = require('../public/star-rules.js');
+  const {create, restart} = fixture(t, true);
+  const {state, call, read, run, star, act, host} = await create({gameId:'starwar'});
+  assert.deepEqual(state.starRules, defaultStarRules);
+  const {token} = await call('/join', {name:'甲', seat:5});
+  const rules = {...defaultStarRules, initialGold:0, actionPoints:7, freeSeconds:0, discussSeconds:0, bidSeconds:11};
+  const changes = {capacity:4, prefs:{plaza:true, star:rules}};
+  await act(token,'settings',{expectedVersion:(await read()).version,...changes},403);
+  for(const invalid of [null, {}, {...rules,claimSeconds:0.1}, {...rules,initialGold:-1},
+    {...rules,orderSeconds:'3'}, {...rules,actionPoints:9}, {...rules,other:0}]) {
+    await run('settings',{capacity:4,prefs:{plaza:false,star:invalid}},400);
+  }
+  assert.deepEqual((await read()).starRules, defaultStarRules);
+  const result = await run('settings', changes);
+  assert.deepEqual(result.prefs, changes.prefs);
+  assert.deepEqual((await read(token)).starRules, rules);
+  assert.equal((await read()).prefs, undefined);
+  assert.deepEqual((await run('undo')).starRules, defaultStarRules);
+  restart();
+  assert.deepEqual((await run('redo')).starRules, rules);
+  assert.deepEqual((await run('settings',{capacity:4,prefs:{plaza:false}})).starRules, rules);
+  const start = await star(host,'start',{initialGold:999});
+  assert.equal(start.deadline,null);
+  assert.deepEqual(start.starRules,rules);
+  const self = (await read(token)).star.self;
+  assert.equal(self.gold,0);
+  assert.equal(self.ap,7);
+  await run('settings', changes,409);
+  await run('extend',{},409);
+  const lobby = await run('reset');
+  assert.deepEqual(lobby.starRules,rules);
+  assert.equal(lobby.deadline,undefined);
+  restart();
+  assert.deepEqual((await star(host,'start')).starRules,rules);
+});
+
+test('星战两段讨论自动结束，暂停、加时、恢复、撤销及提前结束不会重放旧回调', async t => {
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:1740000000000});
+  const tick=ms=>t.mock.timers.tick(ms);
+  const {create,restart}=fixture(t,true);
+  const {host,read,call,run,star,act}=await create({gameId:'starwar'});
+  const {token}=await call('/join',{seat:2,name:'第一位'});
+  const frames=await call('/events');
+  const start=await star(host,'start');
+  assert.equal(start.deadline,Date.now()+300000);
+  assert.equal(start.deadline,frames.at(-1).deadline);
+  assert.equal(start.deadline,(await read(token)).deadline);
+  await act(token,'pause',{expectedVersion:start.version},403);
+  await act(host,'pause',{},409);
+  tick(25000);
+  const paused=await run('pause');
+  assert.equal(paused.remaining,275000);
+  assert.equal(paused.deadline,null);
+  tick(310000);
+  assert.equal((await read()).star.stage,'free');
+  assert.equal((await run('extend')).remaining,305000);
+  const resumed=await run('resume');
+  assert.equal(resumed.deadline,Date.now()+305000);
+  tick(304999);
+  assert.equal((await read()).star.stage,'free');
+  tick(1);
+  const bid=await read();
+  assert.equal(bid.star.stage,'bid');
+  assert.equal(bid.deadline,Date.now()+60000);
+  await act(host,'extend',{expectedVersion:resumed.version},409);
+  tick(120000);
+  assert.equal((await read()).version,bid.version);
+  assert.equal((await star(token,'bid',{amount:2})).star.stage,'order');
+  await star(token,'order',{order:[2]});
+  const discussion=await star(token,'mine',{cell:31});
+  assert.equal(discussion.star.stage,'discuss');
+  assert.equal(discussion.deadline,Date.now()+300000);
+  tick(8000);
+  const extended=await run('extend');
+  assert.equal(extended.deadline,discussion.deadline+30000);
+  restart();
+  assert.equal((await read()).remaining,322000);
+  tick(400000);
+  assert.equal((await read()).star.stage,'discuss');
+  await run('resume');
+  tick(322000);
+  const claimed=await read();
+  assert.equal(claimed.star.stage,'order');
+  assert.equal(claimed.star.next,'claim');
+  const back=await run('undo');
+  assert.equal(back.star.stage,'discuss');
+  assert.equal(back.remaining,0);
+  assert.equal((await run('extend')).remaining,30000);
+  await run('resume');
+  const manual=await star(host,'advance');
+  tick(31000);
+  assert.equal((await read()).version,manual.version);
+  assert.equal((await read()).star.next,'claim');
+  assert.equal((await run('reset')).phase,'lobby');
+  tick(600000);
+  assert.equal((await read()).phase,'lobby');
+});
+
+test('星战行动时限只提示，重新竞拍及换人重计时，同一玩家多步占领不重置',async t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:1740000000000});
+  const tick=ms=>t.mock.timers.tick(ms);
+  const {create}=fixture(t);
+  const {host,read,call,run,star}=await create({gameId:'starwar'});
+  const a=(await call('/join',{seat:1,name:'第一位'})).token;
+  const b=(await call('/join',{seat:2,name:'第二位'})).token;
+  const rules={freeSeconds:3,discussSeconds:4,bidSeconds:5,orderSeconds:6,mineSeconds:7,claimSeconds:8,
+    shopSeconds:9,initialGold:45,actionPoints:5};
+  await run('settings',{capacity:2,prefs:{star:rules,plaza:false}});
+  await star(host,'start');
+  tick(3000);
+  const first=await read();
+  assert.equal(first.deadline,Date.now()+5000);
+  tick(1000);
+  assert.equal((await star(a,'bid',{amount:46})).deadline,first.deadline);
+  tick(6000);
+  const second=await star(b,'bid',{amount:1});
+  assert.equal(second.star.bidRound,2);
+  assert.equal(second.deadline,Date.now()+5000);
+  const order=await star(b,'bid',{amount:0});
+  assert.equal(order.deadline,Date.now()+6000);
+  tick(9000);
+  assert.equal((await read()).version,order.version);
+  const mine=await star(b,'order',{order:[1,2]});
+  assert.equal(mine.deadline,Date.now()+7000);
+  tick(9100);
+  const mine2=await star(a,'mine',{cell:143});
+  assert.equal(mine2.deadline,Date.now()+7000);
+  const discuss=await star(b,'mine',{cell:142});
+  assert.equal(discuss.deadline,Date.now()+4000);
+  tick(4000);
+  const claim=await star(b,'order',{order:[1,2]});
+  assert.equal(claim.deadline,Date.now()+8000);
+  tick(11000);
+  assert.equal((await read()).version,claim.version);
+  assert.equal((await star(a,'claim',{cell:0})).deadline,claim.deadline);
+  assert.equal((await run('extend')).deadline,Date.now()+30000);
+  tick(2000);
+  await run('pause');
+  assert.equal((await star(a,'claim',{cell:1})).remaining,28000);
+  const next=await star(a,'end');
+  assert.equal(next.deadline,Date.now()+8000);
+  assert.equal(next.remaining,null);
+  await star(b,'end');
+  const shop=await star(b,'order',{order:[1,2]});
+  assert.equal(shop.deadline,Date.now()+9000);
+  tick(16000);
+  assert.equal((await read()).star.current,1);
+  assert.equal((await star(a,'buy',{item:''})).deadline,Date.now()+9000);
+  const round=await star(b,'buy',{item:''});
+  assert.equal(round.round,2);
+  assert.equal(round.deadline,Date.now()+3000);
+  assert.equal((await read(a)).star.self.ap,8);
+});
+
+test('旧星战对局升级后不新增倒计时，回大厅再开始使用新版默认规则，全人机局按演示速度推进',async t=>{
+  const {create,restart}=fixture(t,true);
+  const {host,call,read,star,run}=await create({gameId:'starwar'});
+  const {token}=await call('/join',{name:'原座位'});
+  await star(host,'start');
+  restart(dir=>{
+    const db=createStorage(dir);
+    try{
+      const [room]=db.load();
+      delete room.game.star.rules;
+      room.deadline=room.remaining=null;
+      db.save(room);
+    }finally{db.close()}
+  });
+  const legacy=await read(token);
+  assert.equal(legacy.deadline,null);
+  assert.equal(legacy.remaining,null);
+  assert.equal(legacy.starRules.freeSeconds,0);
+  assert.equal(legacy.star.self.gold,100);
+  assert.equal((await star(host,'advance')).deadline,null);
+  assert.equal((await run('reset')).starRules.freeSeconds,300);
+  assert.ok((await star(host,'start')).deadline>Date.now());
+  const demo=await create({gameId:'starwar'});
+  await demo.run('addBot');
+  assert.equal((await demo.star(demo.host,'start')).deadline,null);
+  assert.equal((await demo.star(demo.host,'advance')).deadline,null);
+  await demo.run('extend',{},409);
+});
+
+test('共用时钟区分不限时、暂停在零秒和已到期，用同一时间基准向上取整', () => {
+  const {clockState} = require('../public/match-clock.js');
+  const reading = (deadline,remaining=null) => clockState({deadline,remaining},20000);
+  assert.equal(reading(null),null);
+  assert.deepEqual(reading(null,0),{left:0,paused:true,due:false,expired:false});
+  assert.deepEqual(reading(19999),{left:0,paused:false,due:true,expired:true});
+  assert.deepEqual(reading(20001),{left:1,paused:false,due:true,expired:false});
+  assert.deepEqual(reading(30001),{left:11,paused:false,due:false,expired:false});
+});
+
+test('同一服务两桌计时互不影响，星战讨论与禁闭逃杀行动同时到点时仅讨论自动结束', async t => {
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:1740000000000});
+  const {create} = fixture(t);
+  const hunt = await create({gameId:'escape-hunt'});
+  const star = await create({gameId:'starwar'});
+  const {token} = await hunt.call('/join', {seat:1,name:'旧桌玩家'});
+  await star.call('/join', {seat:1,name:'新桌玩家'});
+  const talk = await hunt.run('start', {rounds:1, durations:{talk:300, turn:60, review:90}});
+  const free = await star.star(star.host,'start');
+  assert.equal(free.deadline, talk.deadline);
+  await star.act(hunt.host,'pause',{expectedVersion:free.version},401);
+
+  // Delaying only the new table by a minute puts both different phases on the same deadline.
+  t.mock.timers.tick(15000);
+  assert.equal((await star.run('pause')).remaining,285000);
+  assert.equal((await star.run('extend')).remaining,315000);
+  t.mock.timers.tick(30000);
+  const resumed = await star.run('resume');
+  assert.equal(resumed.deadline,talk.deadline+60000);
+  t.mock.timers.tick(255000);
+  assert.equal((await star.read()).star.stage,'free');
+  assert.equal((await hunt.read()).version,talk.version);
+  const turn = await hunt.run('advance',{phase:'talk', round:1, current:null});
+  assert.equal(turn.deadline,resumed.deadline);
+
+  t.mock.timers.tick(60000);
+  const bid = await star.read();
+  assert.equal(bid.star.stage,'bid');
+  assert.equal((await hunt.read()).version,turn.version);
+  const position = {phase:'turn', round:1, current:1};
+  await hunt.run('advance',position,409);
+  assert.equal((await hunt.run('extend')).deadline,Date.now()+30000);
+  await hunt.act(token,'done',position);
+  assert.equal((await hunt.run('advance',position)).phase,'review');
+  assert.deepEqual(await star.read(),bid);
+});

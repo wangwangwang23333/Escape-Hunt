@@ -1,3 +1,5 @@
+import {extensionSeconds} from './match-clock.js';
+
 export const $=s=>document.querySelector(s);
 export const esc=(s='')=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 export const num=n=>String(n).padStart(2,'0');
@@ -9,7 +11,7 @@ export function rankRule(ranks){
 }
 export const hpTone=value=>value<=3?'danger':value<=6?'warn':'safe';
 export const floors=['2F','1F','B1','B2','B3','B4','B5','B6','B7'];
-export const stages={lobby:'等待入座',talk:'自由讨论',turn:'依次行动',playback:'结算播放',items:'道具确认',rations:'上交水粮',dice:'果汁投骰',review:'结算确认',ended:'本局结束'};
+export const stages={starwar:'对局中',lobby:'等待入座',talk:'自由讨论',turn:'依次行动',playback:'结算播放',items:'道具确认',rations:'上交水粮',dice:'果汁投骰',review:'结算确认',ended:'本局结束'};
 const paths={
   act:'M4 5h16v16H4zM8 3v4m8-4v4M8 14l3 3 5-6',
   skill:'m14 2-11 12h8l-1 8 11-13h-8z',
@@ -33,6 +35,11 @@ const paths={
 };
 export const icon=id=>'<svg class="ico" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[id]+'"/></svg>';
 export const btn=(act,text,cls='subtle',ic='',attrs='')=>'<button type="button" data-act="'+act+'" class="'+cls+'" '+attrs+'>'+(ic?icon(ic):'')+text+'</button>';
+export function clockControls(paused,{extend=true,suffix=''}={}){
+  const toggle=btn(paused?'resume':'pause',(paused?'继续':'暂停')+suffix,'secondary',paused?'play':'pause');
+  const label=extensionSeconds+' 秒';
+  return toggle+(extend?btn('extend',label,'secondary','plus','aria-label="加时 '+label+'"'):'');
+}
 export const tag=txt=>'<span class="tag">'+txt+'</span>';
 // Only public player data can link a profession to a seat. Never infer one
 // from the position of a name in the separately sorted list.

@@ -1,3 +1,4 @@
+import {getGame} from './games.js';
 import {btn,esc,icon} from './shared.js';
 
 export function passwordField(kind,locked=false){
@@ -14,8 +15,9 @@ export function roomField(code=''){
   return '<label>房间号<input name="code" type="text" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="4 位数字" '+
     'autocomplete="off" required enterkeyhint="next" value="'+esc(code)+'"></label>';
 }
-export function createForm(){
-  return '<form id="new-room" method="post">'+passwordField('create')+
+export function createForm(game=getGame()){
+  const note=game.lobbyOnly?'<p>最多 '+game.maxSeats+' 人入座，目前仅开放大厅。</p>':'';
+  return '<form id="new-room" method="post"><input type="hidden" name="gameId" value="'+game.id+'">'+note+passwordField('create')+
     '<button class="primary">创建房间'+icon('next')+'</button></form>';
 }
 export function screenForm(code=''){
