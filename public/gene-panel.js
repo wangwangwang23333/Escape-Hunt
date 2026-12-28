@@ -24,8 +24,8 @@ export function genePanel(s,key='0'){
       btn('noteSeat',avatar(n,isShadow(s,n),s.players.find(p=>p.seat===n)?.avatar)+'<b>'+num(n)+'</b><span>'+esc(label)+'</span>','gp-player','','data-id="'+n+'" aria-label="'+esc(num(n)+' 号 '+label+' · 记笔记')+'"')+
       '</th>'+values.map((v,i)=>'<td><b'+(v>0&&v===peak[i+1]?' class="gp-high"':'')+'>'+v+'</b></td>').join('')+'</tr>';
   }).join('');
-  return '<section class="gp-scan"><div class="gp-summary"><strong>第 '+s.round+' 轮 · 基因快照</strong><span>三项各 +1</span></div>'+
-    '<table aria-label="基因库扫描结果"><thead><tr>'+header+'</tr></thead><tbody>'+rows+'</tbody></table>'+
+  return '<section class="gp-scan"><div class="gp-summary"><strong>第 '+s.round+' 轮 · 全员基因</strong><span>你的基因各 +1</span></div>'+
+    '<table aria-label="全员基因"><thead><tr>'+header+'</tr></thead><tbody>'+rows+'</tbody></table>'+
     btn('saveScan','存入笔记 · 补全空白速度和负重','secondary gp-save','notes')+'</section>';
 }
 export function geneSnapshot(s){

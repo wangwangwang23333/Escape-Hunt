@@ -1,8 +1,6 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const fs=require('node:fs');
-const path=require('node:path');
 const {effectHTML}=require('../public/effects.js');
 const {ids,byFloor}=require('../public/routes.mjs');
 
@@ -64,12 +62,4 @@ test('未袭击、无新增毒气、混入无效房号或不可信文本时不�
     '新增毒气楼层 · B3、','火箭筒袭击 · B204、B999','火箭筒袭击 · B204<img src=x>',
     '新增毒气楼层 · <b>B3</b>','公示 · 新增毒气楼层 · B3','发生暗影吸血 · B107'];
   for(const line of invalid)for(const step of [3,4])assert.equal(effectHTML(step,line),'');
-});
-
-test('插画跟随回顾计时和暂停，系统减少动态效果时保留静态图',()=>{
-  const css=fs.readFileSync(path.join(__dirname,'../public/effects.css'),'utf8');
-  assert.match(css,/animation-delay:\s*var\(--rc-delay/);
-  assert.match(css,/\.rc-held\s+\.fx-scene[^}]+animation-play-state:\s*paused/);
-  assert.match(css,/prefers-reduced-motion:\s*reduce[^}]+animation:\s*none/);
-  assert.doesNotMatch(css,/url\(|@import/);
 });

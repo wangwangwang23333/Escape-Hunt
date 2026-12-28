@@ -98,7 +98,9 @@ function validate(room, code) {
   requireValid(room.game && typeof room.game === 'object' && !Array.isArray(room.game));
   if (room.phase === 'playback') {
     const {from, to, next} = room.game.playback || {};
-    requireValid(room.guided && room.deadline === null && room.remaining === null && room.current === null &&
+    const clock = room.game.autoAdvance === true ? (room.deadline === null) !== (room.remaining === null) :
+      room.deadline === null && room.remaining === null;
+    requireValid(room.guided && clock && room.current === null &&
       Number.isInteger(from) && from >= 0 && from < to && to === room.report.length &&
       ['rations','items','dice'].includes(next) && room.game.settlement?.stage === next);
   }

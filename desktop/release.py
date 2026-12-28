@@ -55,6 +55,7 @@ def release(cache, output, version):
             raise ValueError('缺少游戏测试')
         build.run(work / 'tests/node', '--no-warnings', '--test', '--test-reporter=dot', *tests, cwd=build.SOURCE)
         build.run('go', 'test', '-count=1', './...', cwd=build.HERE / 'windows')
+        build.run('go', 'test', '-count=1', '-ldflags=-linkmode=external', './...', cwd=build.HERE / 'lan-cert')
         print('编译并检查 Windows 和 Mac 版', flush=True)
         staged = work / 'packages'
         staged.mkdir()

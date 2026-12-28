@@ -1,3 +1,4 @@
+import {pileLabel} from './cards.js';
 import {roomFacts} from './room-info.js';
 import {esc, icon} from './shared.js';
 import {ids, spawn, floor, name, bounds, passages, neighbors, pathTo, air} from './routes.mjs';
@@ -60,8 +61,8 @@ export function spawnChoice(id) {
   for(const b of form.querySelectorAll('[data-start-room],[data-birth]')){
     b.setAttribute('aria-pressed',String((b.dataset.startRoom||b.dataset.birth)===id));
   }
-  form.querySelector('.primary').textContent='确认加点 · 出生在 '+id;
-  form.querySelector('.spawn-info').textContent=id+' 出生点 · 普通房，无固定物资。可直达 '+neighbors(id,{basic:true}).map(label).join('、');
+  form.querySelector('.primary').textContent='确认出生 · '+id;
+  form.querySelector('.spawn-info').textContent=id+' 无固定物资，可直达 '+neighbors(id,{basic:true}).map(label).join('、');
 }
 function controls() {
   return '<div class="am-tools"><button type="button" data-am-zoom="out" aria-label="缩小地图">'+icon('minus')+'</button>'+
@@ -79,8 +80,8 @@ function attrs(values) {
 }
 function legendNote() {
   return '<details class="am-note"><summary>图例与特殊通路</summary>'+
-    '<p>以原图房号为准。B204 下方楼梯按可到 B304 和 B305 处理。绳索和暗影按上下直接相接的房间判定，大仓库的顶面与 B301、B302、B303 相接。</p>'+
-    '<p>回收站的管道只通往垃圾场。传送室的普通房间按图中未标房名的房间处理，包含出生点。停机坪的直升机在下一轮使用。暗影不能使用房间功能。</p></details>';
+    '<p>从 B204 下楼可到 B304 或 B305。暗影或携带绳索的玩家可在上下相接的房间跨层，例如从大仓库直达 B301、B302 或 B303。</p>'+
+    '<p>回收站只能单向滑到垃圾场。传送室可到任意普通房（只有房号，含出生点）。停在停机坪，下轮可乘直升机。暗影不能使用房间功能。</p></details>';
 }
 function verticalExits(id,route){
   if(!route||route.basic||!(route.rope||route.shadow))return [];
@@ -106,7 +107,7 @@ export function atlas(s,f='') {
   const focus=f?'':me;
   const route=me?planOptions(s.sheet).travel:null;
   const options={...playerOptions(s),level:f,me,focus,routeInfo:route,adjacent:focus?[...neighbors(me,{basic:true}),...verticalExits(me,route)]:[]};
-  const locate=me?'<button type="button" class="locate-me" data-am-ref="'+me+'"><i></i>我在 '+label(me)+'<span>定位自己</span></button>':
+  const locate=me?'<button type="button" class="locate-me" data-am-ref="'+me+'"><i></i>我在 '+label(me)+'<span>'+(pileLabel(s)||'定位自己')+'</span></button>':
     s?.sheet?'<span class="no-position">尚未选择出生房</span>':'';
   return '<div class="am-map" data-atlas'+attrs(options)+'>'+locate+browserMap(options)+legend(s,options.clearedGas)+
     '<div class="am-info" aria-live="polite">'+roomInfo(focus,false,route)+'</div>'+legendNote()+'</div>';

@@ -1,0 +1,25 @@
+:root{color-scheme:dark;font:16px/1.5 -apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;color:#f4f8ff;background:#0a1426;--cyan:#71e5dd}
+*{box-sizing:border-box}
+body{margin:0;display:grid;place-items:center;min-height:100vh;min-height:100svh;padding:calc(18px + env(safe-area-inset-top)) 14px calc(18px + env(safe-area-inset-bottom));background:radial-gradient(ellipse at top,#213c5e,transparent 76%),linear-gradient(115deg,#101e33,#081325)}
+main{width:min(100%,410px)}
+.brand,.label{display:flex;align-items:center}
+.brand{font-weight:800;letter-spacing:.06em;font-size:19px;margin:0 0 14px 4px}
+.brand span{color:#abc0de;margin-left:14px;padding-left:14px;border-left:1px solid #526989;font-size:14px;font-weight:500}
+section{text-align:center;border-radius:20px;border:1px solid #365071;padding:clamp(18px,6vw,28px);background:linear-gradient(145deg,#192e4a,#101e34);box-shadow:0 16px 48px #0309184d}
+.icon{width:66px;height:66px;margin:auto;display:grid;place-items:center;border-radius:50%;background:#192938;color:var(--cyan);border:1px solid #355d72}
+.icon svg{width:34px}
+h1{font-size:25px;margin:10px 0 4px}
+#status{font-size:15px;color:#c5d8ee;min-height:3em;margin:0;display:grid;place-items:center}
+#status[data-error]{color:#ffbe90}
+.label{justify-content:space-between;font-size:14px;margin-top:12px}
+#time,footer{font-size:13px;color:#acc2db;font-variant-numeric:tabular-nums}
+#level{height:21px;margin:9px 0 25px;background:#344b65;mask:repeating-linear-gradient(to right,#000 0 calc(5% - 3px),transparent calc(5% - 3px) 5%);-webkit-mask:repeating-linear-gradient(to right,#000 0 calc(5% - 3px),transparent calc(5% - 3px) 5%)}
+#level div{height:100%;background:linear-gradient(to right,#51d7ce,#92ffe2 70%,#ffb36e);clip-path:inset(0 var(--rest,100%) 0 0);transition:clip-path .06s linear}
+button,a{display:grid;width:100%;place-items:center;min-height:50px;font:inherit;font-weight:650;border-radius:12px;cursor:pointer;text-decoration:none;touch-action:manipulation}
+button{background:var(--cyan);color:#0e2e39;border:1px solid #a4ede8}
+button:disabled{background:#283c53;border-color:#405d79;color:#90a4bf;cursor:default}
+button[data-active]{background:#553134;color:#ffd8ca;border-color:#e68a75}
+a{color:#deeaff;border:1px solid #425e7d;background:#1d324c;margin-top:10px}
+a:focus-visible,button:focus-visible{outline:3px solid #82c9ff;outline-offset:3px}
+footer{text-align:center;margin-top:16px}
+@media(max-height:520px){.icon{display:none}h1{margin-top:0}section{padding-block:16px}}

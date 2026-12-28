@@ -1,6 +1,6 @@
 import {btn, esc, icon, num} from './shared.js';
 
-import {thumbnail} from './cards.js';
+import {thumbnail,juiceEffects} from './cards.js';
 const waterArt=thumbnail('水').replace('fd-thumb ','fd-thumb rt-art '),foodArt=thumbnail('粮食').replace('fd-thumb ','fd-thumb rt-art ');
 const gesture = '<svg class="rt-gesture" viewBox="0 0 72 64" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+
   '<path d="M13 25a23 23 0 0 1 24-16M9 17l4 8 8-5" stroke="#83e9ee" stroke-width="3.3"/>'+
@@ -83,7 +83,7 @@ export function phoneConfirmations(s,roster,confirmed,total) {
   const shown=globalThis.document?.querySelector?.('.rt-confirmations[open]')?.dataset.stage===key;
   const progress=(s.phase==='rations'?'已提交':'已确认')+' <b>'+confirmed+'</b> / '+total;
   return '<details class="rt-confirmations" data-stage="'+esc(key)+'"'+(shown?' open':'')+'><summary class="rt-head"><span>'+progress+'</span>'+
-    (confirmed===total?'<small>等待房主继续</small>':'')+icon('down')+'</summary>'+
+    (confirmed===total?'<small>'+(s.autoAdvance?(s.remaining===null?'即将结算':'已暂停'):'等待房主继续')+'</small>':'')+icon('down')+'</summary>'+
     '<ul class="rt-roster">'+roster+'</ul></details>';
 }
 
@@ -110,7 +110,7 @@ function rations(s, viewer) {
     '<strong>水粮确认</strong><span>已提交 <b>'+count+'</b> / '+total+'</span></div>'+
     '<div class="rt-progress"><i style="width:'+(total ? count*100/total : 100)+'%"></i></div>'+
     '<ul class="rt-roster">'+roster+'</ul>'+
-    (!viewer ? '<div class="rt-foot">'+(pending ? '还需 '+pending+' 人在手机确认' : '等待房主结算')+'</div>' : '');
+    (!viewer ? '<div class="rt-foot">'+(pending ? '还需 '+pending+' 人在手机确认' : s.autoAdvance?(s.remaining===null?'即将结算':'已暂停'):'等待房主结算')+'</div>' : '');
 }
 
 // Each pair of opposite faces adds to seven. The inverse face rotation
@@ -125,7 +125,6 @@ const cube = faces.map(([x,y,pips],i)=>{
     '<span class="rt-face rt-f'+(i+1)+'" style="--face:'+turn+'">'+pips.map(n=>
       '<i style="grid-area:'+Math.ceil(n/3)+' / '+((n-1)%3+1)+'"></i>').join('')+'</span>';
 }).join('');
-const outcomes = ['丢弃所有道具卡','无事发生','武力永久 +1','速度永久 +1','负重永久 +1','生命值 +2'];
 function dice(s, viewer) {
   const {seat,target,index,result} = s.checks.dice;
   const owner = s.players.find(p=>p.seat===seat);
@@ -139,8 +138,8 @@ function dice(s, viewer) {
     '<div class="rt-stage" aria-hidden="true"><div class="rt-orbit"></div><div class="rt-shadow"></div>'+
       '<div class="rt-pose"><div class="rt-cube">'+cube+(!result ? '<span class="rt-unknown">?</span>' : '')+'</div></div>'+
       (!result ? gesture : '')+'</div>'+
-    (result ? '<div class="rt-result" role="status" data-face="'+result+'"><b>'+result+' 点</b><strong>'+outcomes[result-1]+'</strong>'+
-      (result===6 ? '<span>上限 10 血</span>' : '')+'</div>'+(viewer?'<div class="rt-hint">等待房主继续</div>':'') :
+    (result ? '<div class="rt-result" role="status" data-face="'+result+'"><b>'+result+' 点</b><strong>'+juiceEffects[result-1]+'</strong>'+
+      (result===6 ? '<span>上限 10 血</span>' : '')+'</div>'+(viewer&&!s.autoAdvance?'<div class="rt-hint">等待房主继续</div>':'') :
       owner?.bot ? '<div class="rt-roller">'+roller+'<span>'+(s.remaining===null?'自动投骰中':'继续后自动投骰')+'</span></div>' :
       mine ? btn('roll','投骰','primary jumbo') :
         '<div class="rt-roller"><span>等待</span>'+roller+'<span>投骰</span></div>')+

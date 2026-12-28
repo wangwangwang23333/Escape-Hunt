@@ -8,6 +8,7 @@ import {offerCaption} from './trade.js';
 export function dock(s,active='home') {
   const actions=[
     ['home',s.phase==='lobby'?'座位':s.phase==='ended'?'排名':'行动','act'],
+    ...(s.plaza?[['plaza','广场','people']]:[]),
     ['map','地图','map'],
     s.sheet?['skill','技能','skill']:['guide','手册','book'],
     ['public','公示','notice'],['private','笔记','notes']
@@ -20,15 +21,23 @@ export function shortcuts(kind) {
   return '<div class="panel-tools">'+links.filter(([k])=>k!==kind).map(([,act,title,svg])=>
     btn(act,'','tool-key',svg,'title="'+title+'" aria-label="'+title+'"')).join('')+'</div>';
 }
+export const prepOnly=s=>s.phase==='talk'&&s.skipDiscussion&&!s.initiative?.pending&&!s.checks?.openingPending;
 export function stage(s) {
   if(s.initiative?.pending)return '抽取顺位';
   if(s.checks?.openingPending)return '出生准备';
+  if(prepOnly(s))return '行动准备';
   if(s.phase==='talk'&&s.round===1&&s.guided&&!s.checks?.opening)return '首轮准备';
   if(s.phase==='turn'&&done(s))return '行动完成';
   return stages[s.phase];
 }
 export function playerTimer(s) {
-  if(s.guided&&s.phase==='turn'&&done(s))return '<div class="phone-phase"><div><b>第 '+s.round+' 轮</b><strong>等待结算</strong></div></div>';
+  if(s.guided&&s.phase==='turn'&&done(s)){
+    const next=s.giftDecision?'决定是否赠送':s.sheet?.gift&&!s.sheet.gift.stat?'选择转移基因':
+      s.autoAdvance&&s.remaining!==null?'已暂停':'等待结算';
+    return '<div class="phone-phase"><div><b>第 '+s.round+' 轮</b><strong>'+next+'</strong></div></div>';
+  }
+  if(prepOnly(s))return '<div class="phone-phase"><div><b>第 '+s.round+' 轮</b><strong role="status">行动准备</strong></div>'+
+    (s.remaining!=null?'<span>已暂停</span>':'')+'</div>';
   const acting=s.phase==='turn'&&!done(s);
   const mine=acting&&s.current===s.players.find(p=>p.id===s.me)?.seat;
   const title=acting?(mine?'轮到你行动':num(s.current)+' 号行动中'):
@@ -56,6 +65,7 @@ function roster(s,annotate) {
     if(draw)status=rank?'第 '+rank+' 位':p.bot?'补抽':'待抽';
     else if(inLobby)status=p.ready?'就绪':'待准备';
     else if(s.phase==='talk'&&s.guided&&!c.ready.includes(n))status='准备中';
+    else if(s.discussion&&!p.bot)status=s.discussion.confirmed.includes(n)?'已结束':'讨论中';
     else if(s.phase==='turn')status=live?'行动中':s.finished.includes(n)?'完成':order[s.finished.length+1]===n?'下一位':'';
     else if(s.phase==='items'&&!shadow)status=!c.items.required.includes(n)?'免确认':c.items.confirmed.includes(n)?'已确认':'待确认';
     else if(s.phase==='rations'&&!shadow)status=!c.rations.required.includes(n)?'免交':c.rations.confirmed.includes(n)?'已提交':'待交水粮';
@@ -63,7 +73,7 @@ function roster(s,annotate) {
     const name='<strong>'+num(n)+' 号 '+esc(p.name)+(mine?' <small>我</small>':'')+'</strong>';
     const nick=annotate?btn('noteSeat',name,'pi-note','','data-id="'+n+'" aria-label="给 '+num(n)+' 号 '+esc(p.name)+' 记笔记"'):name;
     const tone=s.guided?' data-hp-tone="'+hpTone(p.score)+'"':'';
-    const score=inLobby?'':shadow?'<b class="sh-label">0 血 · 暗影</b>':'<b class="pi-score"'+tone+'>'+esc(p.score)+(s.guided?' 血':'')+'</b>';
+    const score=inLobby?'':shadow?'<b class="sh-label">暗影</b>':'<b class="pi-score"'+tone+'>'+esc(p.score)+(s.guided?' 血':'')+'</b>';
     return '<div data-id="'+n+'" class="public-row'+(live?' is-active':'')+(mine?' pi-me':'')+'">'+
       (showRank?'<b class="pi-rank" aria-label="第 '+(i+1)+' 位">'+(i+1)+'</b>':'')+
       (portraits?avatar(n,shadow,p.avatar):'')+'<span class="pi-name">'+nick+
@@ -81,6 +91,7 @@ export function publicNow(s) {
   const check=['items','rations'].includes(s.phase)&&c?.[s.phase];
   const progress=l?s.players.length+' / '+(s.capacity||MAX_SEATS)+' 已入座':draw?s.initiative.revealed.length+' / '+s.players.length+' 已抽':
     s.phase==='turn'?s.finished.length+' / '+s.players.length+' 完成':opening?c.ready.length+' / '+s.players.length+' 就绪':
+    s.discussion?s.discussion.confirmed.length+' / '+s.discussion.total+' 已结束':
     check?check.confirmed.length+' / '+check.required.length+' 已确认':'';
   return '<div class="public-now"><div class="row pi-top"><h3>'+(s.round&&!opening?'第 '+s.round+' 轮 · ':'')+stage(s)+'</h3>'+
     (progress?'<small>'+progress+'</small>':'')+'</div>'+

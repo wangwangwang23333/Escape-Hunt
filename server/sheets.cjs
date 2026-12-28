@@ -18,7 +18,8 @@ function restoreVotes(room){
  }
 }
 function check(ok,message,status=409){if(!ok)throw Object.assign(Error(message),{status})}
-function log(s,text){s.log.push(text);s.log=s.log.slice(-24)}
+const records=require('./personal-records.cjs');
+const log=records.append;
 const seatNo=n=>String(n).padStart(2,'0');
 function skillResult(s,key,text){
  // Saved turns from previous versions can still be in progress.
@@ -42,6 +43,7 @@ function init(r,botJobs=new Map()){
  stock.init(r)
 }
 function onRound(r){
+ records.begin(r);
  settle.onRound(r);
  r.report=[];Object.assign(r.game,{blocked:[],news:[],trades:[]});
  for(const s of players(r)){
@@ -285,7 +287,7 @@ function skill(r,s,d){
   check(t&&!t.shadow&&!t.hypnotized&&!t.plan.moved&&!r.finished.includes(t.seat)&&ids.includes(d.room),'目标必须尚未移动且从未被催眠');
   spend('hypnosis',4);
   if(t.revived&&d.room===t.location){
-   skillResult(s,'hypnosis','复活当轮不能留在原房间，催眠失败');
+   skillResult(s,'hypnosis','复活后首轮不能留在原房间，催眠失败');
   }else if(distance(t.location,d.room)<=5){
    p.hypnosisTarget={to:t.seat,room:d.room};
    t.hypnotized=true;s.targeted.push(t.seat);t.forced=d.room;t.plan.hypno=true;
@@ -298,7 +300,7 @@ function skill(r,s,d){
   else spend('remote',1,()=>effect(r,s,d.mode,d,true));
  }else if(k==='私家侦探'){
   check(!s.forced&&!p.moved&&t&&t!==s&&!s.targeted.includes(t.seat)&&t.location,'无法跟踪该目标');
-  check(!s.revived||t.location!==s.location,'复活当轮必须离开原房间，请改选目标或正常移动');
+  check(!s.revived||t.location!==s.location,'复活后首轮必须离开原房间，请改选目标或正常移动');
   spend('track',3);s.targeted.push(t.seat);move(r,s,[t.location],t.seat);
   journey.note(r,s,'track',t.seat);
  }else if(k==='预言家'){
@@ -314,6 +316,7 @@ function skill(r,s,d){
   journey.note(r,s,'chem',p.chem);
  }else if(k==='慈善家'){
   check(t&&t!==s&&!t.shadow&&!s.targeted.includes(t.seat)&&s.bag.includes(d.item),'请选择未受赠的存活玩家和道具');
+  check(!p.passGift,'本轮已放弃赠送');
   check(!p.gift,'已预订赠礼');
   check(stock.give(r,s,d.item)>0,'这张道具已安排使用，请先修改使用计划');
   p.gift={to:t.seat,from:s.seat,item:d.item};
@@ -411,7 +414,10 @@ function modify(r,id,d){
   check(talk&&leader(s)&&!s.shadow&&Array.isArray(d.order)&&d.order.length===r.order.length&&r.order.every(n=>d.order.includes(n)),'当前不能调整顺位');
   setOrder(r,d.order);p.orderSet=true;return;
  }
- if(talk&&['offer','accept','reject'].includes(d.op))return changeTrade(r,s,d);
+ if(talk&&['offer','accept','reject'].includes(d.op)){
+  check(!r.game.skipDiscussion,'本局跳过自由讨论，不能交易');
+  return changeTrade(r,s,d);
+ }
  if(d.op==='donate'){
   const a=players(r).find(x=>x.plan.gift?.to===s.seat);
   check(r.phase==='turn'&&a,'当前没有待确认的赠礼');

@@ -29,7 +29,7 @@ export function turnBadge(s){
   const turn=s.phase==='turn',before=idx-s.finished.length;
   const update=myCard(s);
   const hint=turn?(before<0?'你已行动':before===0?'':before===1?'下一位是你':'前面还有 '+before+' 人'):
-    (update&&update.rank!==idx+1?'原抽第 '+update.rank+' 位':idx===0?'':'在 '+num(s.order[idx-1])+' 号之后行动');
+    (update&&update.rank!==idx+1?'原抽第 '+update.rank+' 位':'');
   if(s.order.length===1||turn&&before===0)return '';
   return '<div class="ord-badge" role="status"><b>'+num(idx+1)+'</b>'+
     '<div><strong>我的顺位</strong>'+(hint?'<span>'+hint+'</span>':'')+'</div>'+

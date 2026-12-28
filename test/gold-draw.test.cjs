@@ -122,6 +122,7 @@ test('检视只给付款本人，重启和回座保留待选牌，撤销重做�
   const before=await play('discard',{item:'金条'});
   assert.equal(before.sheet.loot.gold,null);
   assert.ok(!('goldCount' in before.sheet.loot));
+  await play('pick',{item:'霰弹枪'},409);
   const paid=await play('gold');
   const {loot,bag}=paid.sheet;
   assert.deepEqual(bag,['金条']);

@@ -6,6 +6,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const qr = require('./vendor/qrcode.js');
 const { createRooms } = require('./server/rooms.cjs');
+const { createPlaza } = require('./server/plaza.cjs');
+const { localTLS } = require('./server/lan-https.cjs');
 const { createStorage, restoreBackup } = require('./server/persistence.cjs');
 
 function addresses(interfaces = os.networkInterfaces()) {
@@ -69,10 +71,28 @@ async function serveFile(res, pathname, send) {
 function createServer(env = {}) {
   const override = env.JOIN_ORIGIN && new URL(env.JOIN_ORIGIN).origin;
   const storage = env.FLOOR_DATA_DIR ? createStorage(env.FLOOR_DATA_DIR) : null;
+  const plaza=createPlaza();
   let rooms;
-  try { rooms = createRooms({storage}); }
-  catch (error) { storage?.close(); throw error; }
-  const server = http.createServer(async (req, res) => {
+  try { rooms = createRooms({storage,plaza}); }
+  catch (error) { plaza.close(); storage?.close(); throw error; }
+  function allowedOrigins(){
+    const port=server.address().port;
+    const ips=env.HOST==='127.0.0.1'?[]:addresses();
+    const origins=['127.0.0.1','localhost',...ips].map(ip=>new URL('http://'+ip+':'+port).origin);
+    if(override)origins.push(override);
+    return origins;
+  }
+  const lan = storage && !override && (!env.HOST||env.HOST==='0.0.0.0')
+    ? localTLS(env.FLOOR_DATA_DIR,()=>addresses()[0],handle,upgrade) : null;
+  function localConsole(req){
+    return lan && !req.socket.encrypted && ['127.0.0.1','::ffff:127.0.0.1','::1'].includes(req.socket.remoteAddress)
+      && /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host);
+  }
+  function requestOrigins(req){
+    return req.socket.encrypted ? (lan?.info?[lan.info.base]:[]) : allowedOrigins();
+  }
+  const server = http.createServer(handle);
+  async function handle(req,res) {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     res.setHeader('Permissions-Policy', 'microphone=(), camera=(), geolocation=()');
@@ -83,10 +103,7 @@ function createServer(env = {}) {
       res.end(mime ? data : JSON.stringify(data));
     }
     try {
-      const port = server.address().port;
-      const ips = env.HOST === '127.0.0.1' ? [] : addresses();
-      const origins = ['127.0.0.1', 'localhost', ...ips].map(ip => new URL('http://' + ip + ':' + port).origin);
-      if (override) origins.push(override);
+      const origins=requestOrigins(req);
       const current = origins.find(origin => new URL(origin).host === req.headers.host);
       if (!current) return send(403, {error:'请使用启动窗口中的访问地址'});
       if (req.method === 'POST' && ((req.headers.origin && req.headers.origin !== current) ||
@@ -97,18 +114,47 @@ function createServer(env = {}) {
       if (url.origin !== current || /(^|\/)\.{1,2}(\/|$)|\\|%2e|%2f|%5c/i.test(req.url.split('?')[0])) {
         return send(400, {error:'请求地址无效'});
       }
+      if (/^\/join(?:\/\d{4})?\/?$/.test(url.pathname)) {
+        res.setHeader('Permissions-Policy','microphone=(self), camera=(), geolocation=()');
+        const connect=current.replace(/^http/,'ws');
+        res.setHeader('Content-Security-Policy',res.getHeader('Content-Security-Policy')+"; connect-src 'self' "+connect);
+      }
+      if (url.pathname==='/mic'||url.pathname==='/mic.html'){
+        if(req.method!=='GET')return send(405,{error:'请求方式无效'});
+        res.setHeader('Permissions-Policy','microphone=(self), camera=(), geolocation=()');
+        res.setHeader('Content-Security-Policy',res.getHeader('Content-Security-Policy')+"; connect-src 'none'");
+        return await serveFile(res,'/mic.html',send);
+      }
+      const secure=/^\/api\/rooms\/(\d{4})\/local-https$/.exec(url.pathname);
+      if(secure){
+        if(req.method!=='POST'||!localConsole(req)||req.headers.origin!==current||
+            !rooms.localVoiceHost(secure[1],req))return send(403,{error:'请从开房电脑的房主页开启手机语音。'});
+        req.resume();
+        try {return send(200,await lan.start())}
+        catch(e){return send(503,{error:e.code==='LAN_TLS'?e.message:'未能启动 HTTPS，请检查存档目录和网络。'})}
+      }
+      if(url.pathname==='/api/voice-ca.cer'){
+        if(req.method!=='GET'||!localConsole(req)||!lan.der)return send(404,{error:'未找到证书'});
+        res.setHeader('Content-Disposition','attachment; filename="Escape-Hunt-Local.cer"');
+        return send(200,lan.der,'application/pkix-cert');
+      }
       if (rooms.handle(req, res, url)) return;
       if (req.method !== 'GET') return send(405, {error:'请求方式无效'});
       if (url.pathname === '/api/config') {
-        const local = origins.slice(0, 2).includes(current);
-        const base = override || (local && ips.length ? origins[2] : current);
+        const local = !req.socket.encrypted && origins.slice(0, 2).includes(current);
+        const base = override || (local && origins.length>2 ? origins[2] : current);
         return send(200, {
-          app:'floor-desk', rules:2, build:'home-12', persistent: !!storage,
-          base, lan: !origins.slice(0, 2).includes(base), serverTime: Date.now()
+          app:'floor-desk', rules:2, build:'home-21', persistent: !!storage,
+          ...(localConsole(req)?{localVoice:true,voice:lan.info}:{}),
+          base, lan: !!req.socket.encrypted || !origins.slice(0, 2).includes(base), serverTime: Date.now()
         });
       }
       if (url.pathname === '/qr.svg') {
         const link = url.searchParams.get('link') || '';
+        if(localConsole(req)&&lan.info){
+          if(link===lan.info.base+'/mic')return send(200,qrImage(link),'image/svg+xml');
+          origins.push(lan.info.base);
+        }
         if (!origins.some(origin => link.startsWith(origin + '/') &&
             /^\/join(?:\/\d{4})?\/?$/.test(link.slice(origin.length)))) {
           return send(400, {error:'邀请链接无效'});
@@ -120,7 +166,18 @@ function createServer(env = {}) {
       if (!res.headersSent) send(400, {error:'无法处理请求'});
       else res.destroy();
     }
-  });
+  }
+  server.on('upgrade',upgrade);
+  function upgrade(req,socket,head){
+    const match=/^\/api\/rooms\/(\d{4})\/plaza$/.exec(req.url);
+    const origin=req.headers.origin;
+    if(!server.listening || !match || !requestOrigins(req).includes(origin) ||
+        new URL(origin).host!==req.headers.host)return socket.destroy();
+    rooms.upgrade(match[1],req,socket,head);
+  }
+  // HTTP closeAllConnections() excludes sockets upgraded to WebSocket.
+  const close=server.close.bind(server);
+  server.close=callback=>{lan?.stop();plaza.close();return close(callback)};
   let closed = false, warned = false;
   function checkpoint() {
     try { rooms.checkpoint(); warned = false; }

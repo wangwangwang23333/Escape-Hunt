@@ -60,7 +60,14 @@ function auditHealing(before,after,summary){
   const consumed=after.game.spent.slice(before.game.spent.length);
   let pills=0,boosts=0;
   for(const [id,p] of before.sheets){
-    if(p.shadow||p.seat<=from||p.seat>to)continue;
+    if(p.shadow){
+      const end=after.sheets.get(id);
+      const returns=after.phase==='review'&&p.blood>=2;
+      assert.deepEqual([end.shadow,end.hp,end.blood,end.location],
+        [!returns,returns?Math.min(10,p.blood):0,returns?0:p.blood,p.location],'暗影应在第八步原地复活');
+      continue;
+    }
+    if(p.seat<=from||p.seat>to)continue;
     const actual=after.sheets.get(id);
     const dose=Math.min(p.plan.items.pills,count(p.bag,'药片'));
     const boosted=p.plan.items.adrenaline&&p.bag.includes('肾上腺素');

@@ -20,7 +20,7 @@ export function offerCaption(to,choice){
   return '发给 '+num(to)+' 号 · '+action;
 }
 function requests(s) {
-  if(!s?.me||s.me==='host'||s.me==='screen'||s.phase!=='talk')return null;
+  if(!s?.me||s.me==='host'||s.me==='screen'||s.phase!=='talk'||s.skipDiscussion)return null;
   const x=s.sheet;
   if(!x||s.checks?.openingPending||s.initiative?.pending||x.shadow||x.ready===false)return null;
   const mine=x.seat, list=x.trades||[];
@@ -67,7 +67,7 @@ function requestCard(s,t) {
   if(!p)return '';
   const attr='data-id="'+esc(t.from)+'"'+(t.id?' data-trade-id="'+esc(t.id)+'"':'');
   const bot=!receive&&p.bot;
-  const status=receive?'待你确认':bot?'人机待回复':'待对方确认';
+  const status=receive?'待你确认':bot?'约 3 秒后回复':'待对方确认';
   const value=t.want?swapCard(t,receive):t.item==='顺位卡'?exchange(s,mine,other):
     '<div class="tr-item">'+thumbnail(t.item)+'<div><small>'+(receive?'对方给你':'你给对方')+
     '</small><strong>'+esc(t.item)+' × 1</strong></div></div>';
@@ -77,21 +77,21 @@ function requestCard(s,t) {
     btn('reject','撤回','secondary','',attr);
   return '<article class="trade tr-request'+(receive?' tr-in':'')+'" data-from="'+esc(t.from)+'">'+
     '<div class="tr-party">'+avatar(other,isShadow(s,other),p.avatar)+'<strong>'+num(other)+' 号 · <bdi>'+esc(p.name)+'</bdi>'+statusBadges(s,other)+'</strong><span>'+status+'</span></div>'+
-    value+'<div class="tr-controls">'+(bot?'<small>约 3 秒后回复</small>':'')+actions+'</div></article>';
+    value+'<div class="tr-controls">'+actions+'</div></article>';
 }
 
 export function tradeBanner(s) {
   const r=requests(s);
   if(!r||(!r.all.length&&!r.reply))return '';
   const first=r.all[0], n=r.all.length;
-  const more=n>1?btn('trade','查看全部 '+n+' 条交易请求'+icon('next'),'tr-more'):'';
+  const more=n>1?btn('trade','全部 '+n+' 条请求'+icon('next'),'tr-more'):'';
   return '<section class="tr-banner" aria-label="交易动态">'+(first?requestCard(s,first):'')+more+(first?'':r.reply)+'</section>';
 }
 
 function offer(s,r) {
   const x=s.sheet;
   const people=(x.eligible||[]).filter(n=>n!==r.mine).map(n=>seat(s,n)).filter(Boolean);
-  if(!people.length)return '<p class="tr-help">目前没有可以交易的其他存活玩家。</p>';
+  if(!people.length)return '<p class="tr-help">暂无可交易的玩家</p>';
   const option=(id,text)=>'<option value="'+esc(id)+'">'+esc(text)+'</option>';
   const targets=people.map(p=>option(p.seat,num(p.seat)+' 号 · '+p.name+(p.bot?'（人机）':'')+' · '+position(s,p.seat))).join('');
   // Replacing a sent offer releases its card. A separate makeup gift stays reserved.
@@ -100,13 +100,12 @@ function offer(s,r) {
   if(x.makeup?.stage==='sent')counts.set(x.makeup.item,(counts.get(x.makeup.item)||0)-1);
   const choices=option('顺位卡','互换顺位 · '+position(s,r.mine))+
     swaps.filter(t=>counts.get(t.item)>0).map(t=>option(swapName(t),'用'+swapName(t)+' · 各 1 张')).join('')+
-    [...counts].filter(([,count])=>count>0).map(([item,count])=>option(item,'送出'+item+' × 1 · 可用 '+count+' 张')).join('');
+    [...counts].filter(([,count])=>count>0).map(([item,count])=>option(item,'送出'+item+(count>1?' × 1 · 可用 '+count+' 张':''))).join('');
   return '<form id="offer" data-sheet>'+(r.all.length?'<h3>发起交易</h3>':'')+
     '<label>目标玩家<select name="to" required>'+targets+'</select></label>'+
     '<label>交易内容<select name="item" required>'+choices+'</select></label>'+
     (r.sent?'<div class="tr-replace">新请求将替换已发出的请求</div>':'')+
-    '<button type="submit" class="primary">发出请求</button></form>'+
-    '<div class="tr-help">对方接受后生效。'+(people.some(p=>p.bot)?'人机约 3 秒后回复。':'')+'</div>';
+    '<button type="submit" class="primary">发出请求</button></form>';
 }
 
 export function tradePanel(s) {

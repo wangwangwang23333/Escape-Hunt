@@ -216,16 +216,18 @@ test('七人四轮 · 乱斗和毒气致死、双暗影同房吸血、停尸间�
   assert.deepEqual((await host('redo')).checks,drain.checks);
   assert.equal((await mine(a)).blood,2);
   await confirm('rations',living);
-  const waiting = await confirm('items',living);
-  assert.deepEqual(sorted(waiting.checks.shadows),shadows);
-  assert.match(waiting.checks.report[7],/下轮复活/);
-  const revived = await advance();
+  const revived = await confirm('items',living);
   assert.deepEqual(revived.checks.shadows,[]);
-  assert.equal(revived.round,3);
-  assert.deepEqual((await host('undo')).checks,waiting.checks);
+  assert.ok(revived.checks.report[7].includes(shadows.map(i=>i+' 号').join('、')+'复活'));
+  for (const i of shadows) assert.equal(hp(revived,i),2);
+  const following = await advance();
+  assert.deepEqual(following.checks.shadows,[]);
+  assert.equal(following.round,3);
+  assert.deepEqual((await host('undo')).checks,revived.checks);
   await restart();
-  assert.equal((await mine(b)).blood,2);
-  assert.deepEqual((await host('redo')).checks,revived.checks);
+  const restored = await mine(b);
+  assert.deepEqual([restored.shadow,restored.revived,restored.hp,restored.blood],[false,false,2,0]);
+  assert.deepEqual((await host('redo')).checks,following.checks);
   for (const i of shadows) {
     const x = await mine(i);
     assert.deepEqual([x.shadow,x.revived,x.hp,x.blood,x.location,x.power,x.speed,x.load],
@@ -265,6 +267,11 @@ test('七人四轮 · 乱斗和毒气致死、双暗影同房吸血、停尸间�
   const ended = await advance();
   assert.equal(ended.phase,'ended');
   assert.equal(ended.history.length,4);
+  for (const i of shadows) {
+    const turns = ended.journeys.map(round=>round.turns.find(p=>p.seat===i));
+    assert.deepEqual([turns[1].hp,turns[1].shadow,turns[1].route.at(-1)],[2,false,'B301']);
+    assert.deepEqual(turns.map(t=>t.actions.filter(a=>a==='复活').length),[0,1,0,0]);
+  }
   await privacy();
 });
 
@@ -292,7 +299,7 @@ test('四人三轮 · 出生战斗转暗影，激光室与基因库无效，跨�
   assert.equal((await mine(s)).blood,1);
   assert.doesNotMatch(first.checks.report[1],/201/);
   const partial = await confirm('items',[k,m,v]);
-  assert.doesNotMatch(partial.checks.report[7],/下轮复活/);
+  assert.doesNotMatch(partial.checks.report[7],/复活/);
   await advance();
   const x = await mine(s);
   assert.deepEqual([x.location,x.shadow,x.blood],['201',true,1]);
@@ -301,8 +308,9 @@ test('四人三轮 · 出生战斗转暗影，激光室与基因库无效，跨�
   assert.equal(hp(second,v),6);
   assert.equal((await mine(s)).blood,2);
   await confirm('rations',[k,m,v]);
-  const waiting = await confirm('items',[k,m,v]);
-  assert.match(waiting.checks.report[7],/下轮复活/);
+  const revived = await confirm('items',[k,m,v]);
+  assert.ok(revived.checks.report[7].includes(s+' 号复活'));
+  assert.equal(hp(revived,s),2);
   await advance();
   const back = await mine(s);
   assert.deepEqual([back.location,back.hp,back.blood,back.revived],['B104',2,0,true]);

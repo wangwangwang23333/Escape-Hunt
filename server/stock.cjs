@@ -29,11 +29,7 @@ const CONSUMABLES = ['水','粮食','药片','果汁','肾上腺素'];
 function check(ok, message, status = 409) {
   if (!ok) throw Object.assign(new Error(message), {status});
 }
-function note(s, message) {
-  s.log ??= [];
-  s.log.push(message);
-  if (s.log.length > 24) s.log.splice(0, s.log.length - 24);
-}
+const {append:note} = require('./personal-records.cjs');
 function extract(list, item) {
   const i = list.indexOf(item);
   check(i >= 0, '该道具已不可用，请刷新后再试');
@@ -183,15 +179,18 @@ function view(room, s) {
   // over at settlement. Do not reveal pile state to anyone waiting to act.
   const recycling = turn && bag.includes('循环回收装置');
   const recycleReason = !recycling ? '' :
-    s.recycled ? '本轮已经尝试过回收' :
+    s.recycled ? '本轮已用完回收机会' :
     choosing ? '请先完成垃圾场道具选择' :
     s.goldOpen ? '请先选取一张非金条道具' :
     over(s) ? '请先处理背包超重' :
-    !s.plan.moved ? '移动后可以使用回收装置' :
-    !spent.length ? '已消耗道具堆为空，暂时无法回收' : '';
+    !s.plan.moved ? '移动后可回收' :
+    !spent.length ? '暂无可回收的道具' : '';
   return {
     free: Object.fromEntries(stack.map(item => [item, free(room, s, item)])),
     give: Object.fromEntries(stack.map(item => [item, give(room, s, item)])),
+    // An arrived player can count the pile even after drawing. The number
+    // of face-down choices is capped separately and never reveals the order.
+    ...(here && limit > 0 ? {remaining:stock[location].length} : {}),
     limit: Math.min(limit, deckSize),
     deckSize, canDraw: deckSize > 0,
     canGold: !!(canSearch && !['B206','B503'].includes(location) &&
@@ -218,7 +217,7 @@ function draw(room, s, size, indices) {
   } else {
     check(Array.isArray(indices) && indices.length === size && size <= options.limit &&
       Array.from(indices).every(i => Number.isInteger(i) && i >= 0 && i < options.deckSize) &&
-      new Set(indices).size === size, '请选择有效且不重复的牌位，数量须与抽取张数相同', 400);
+      new Set(indices).size === size, '选牌无效，请重新点选牌背', 400);
   }
   const deck = game.stock[location];
   // Legacy saved games have no draw order until the first draw or redeal.
@@ -383,7 +382,7 @@ function action(room, s, data) {
       s.recycled = true;
       const index = randomInt(game.spent.length);
       const card = game.spent[index];
-      if (over({...s, bag:[...s.bag, card]})) return note(s, '回收物资会超重，未拾取');
+      if (over({...s, bag:[...s.bag, card]})) return note(s, '空间不足，未能回收');
       game.spent.splice(index, 1);
       s.bag.push(card);
       journey.note(room, s, 'recycle', card);

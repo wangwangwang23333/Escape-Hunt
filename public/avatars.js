@@ -1,4 +1,5 @@
 import {btn,esc,icon,num} from './shared.js';
+import {sprite} from './plaza-sprites.js';
 import {avatarArt,avatarNames,tenthPortrait} from './avatar-art.js';
 
 // A seat may be at zero HP while still able to heal. The server marks shadows
@@ -76,9 +77,9 @@ export function faceTrigger(n,shadow,id) {
 
 export function joinFace(choice){
   const id=faceId(choice);
-  const art=id==='default'?'<span class="face-stack">'+avatar(2)+avatar(1)+'</span>':avatar(1,false,id);
+  const art='<span class="face-pair">'+avatar(1,false,id)+sprite(1,id)+'</span>';
   return '<input type="hidden" name="avatar" value="'+id+'">'+
-    btn('avatar',art+'<span>'+(id==='default'?'选头像':'换头像')+'</span>','join-face');
+    btn('avatar',art+'<span>'+(id==='default'?'选头像':'换头像')+'</span>','join-face','','aria-label="选择头像和广场小人"');
 }
 
 export function facePicker(choice,tab){
@@ -88,7 +89,7 @@ export function facePicker(choice,tab){
   const tabs=categories.map(([key,text])=>btn('faceTab',text,'','','data-id="'+key+'" aria-pressed="'+(key===active)+'"')).join('');
   const list=Array.from({length:count},(_,i)=>{
     const id=active+'-'+(i+1),name=avatarNames[id]||label+' '+(i+1),on=id===selected;
-    return btn('pickFace',avatar(1,false,id)+(on?icon('check'):''),'face-option','',
+    return btn('pickFace',avatar(1,false,id)+sprite(1,id)+(on?icon('check'):''),'face-option','',
       'data-id="'+id+'" aria-label="'+esc(name)+'" aria-pressed="'+on+'"');
   }).join('');
   return '<div class="face-tabs" role="group" aria-label="头像风格">'+tabs+'</div>'+

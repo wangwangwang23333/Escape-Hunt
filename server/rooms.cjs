@@ -2,13 +2,16 @@
 
 const { randomBytes, randomInt, randomUUID } = require('node:crypto');
 const sheets = require('./sheets.cjs');
+const flow = require('./flow.cjs');
+const {segmentTime} = require('../public/recap-time.js');
 const bots = require('./bots.cjs');
 const {readBotSettings, configureBots} = require('./bot-style.cjs');
 const trades = require('./bot-trade.cjs');
 const journey = require('./journey.cjs');
+const records = require('./personal-records.cjs');
 const access = require('./access.cjs');
 const { over, restoreDraws } = require('./stock.cjs');
-const { MAX_SEATS, DEMO_SEATS, jobsFor } = require('../public/seats.js');
+const { MAX_SEATS, DEMO_SEATS, recommendedJobs, jobsFor } = require('../public/seats.js');
 const IDLE_LIMIT = 12 * 60 * 60 * 1000;
 const REQUEST_LIFETIME = 90_000;
 const ATTEMPT_WINDOW = 60_000;
@@ -83,7 +86,7 @@ function inventoryBlocker(room) {
     if (finished) return '请先撤销到 ' + s.seat + ' 号的行动，让玩家回座处理背包。';
     pending.push(s.seat);
   }
-  return pending.length ? pending.join('、') + ' 号还有背包操作。请玩家回座处理，或撤销到操作前。' : '';
+  return pending.length ? pending.join('、') + ' 号还没整理好背包。请让玩家回座处理，或撤销到操作前。' : '';
 }
 
 function project(room, me) {
@@ -95,12 +98,14 @@ function project(room, me) {
   const advanceBlocked = me === 'host' && inventoryBlocker(room);
   const journeys = journey.view(room);
   const playback = room.phase === 'playback' ? room.game.playback : null;
+  const discussion = flow.discussion(room);
   // The next prompt already exists server-side. Don't invite submissions or
   // reveal the coming die, its owner or its target until the host opens it.
   if (playback) Object.assign(checks, {rations:null, items:null, dice:null});
   return {
     code: room.code, me, version: room.version, phase: room.phase, players,
     ...(room.access ? {passwordRequired:true} : {}),
+    ...(room.prefs?.plaza===true ? {plaza:true} : {}),
     ...(room.game.avatarRevision ? {avatarRevision:room.game.avatarRevision} : {}),
     demo, capacity: demo ? DEMO_SEATS : room.capacity, round: room.round, rounds: room.rounds,
     order: room.game.openingPending ? players.map(p => p.seat) : room.order,
@@ -112,12 +117,16 @@ function project(room, me) {
     durations: room.durations, deadline: room.deadline, remaining: room.remaining,
     flags: room.flags, notice: room.notice, history: room.history,
     guided: room.guided, step: room.step,
+    ...(room.game.autoAdvance ? {autoAdvance:true} : {}),
+    ...(room.game.skipDiscussion ? {skipDiscussion:true} : {}),
+    ...(discussion ? {discussion} : {}),
+    ...(flow.canStillGive(room,me) ? {giftDecision:true} : {}),
     ...(room.game.publicJobs ? {publicJobs: room.game.publicJobs} : {}),
     ...(room.guided ? {steps: sheets.steps(room), checks} : {}),
     ...(playback ? {playback: {from:playback.from, to:playback.to, next:playback.next}} : {}),
     ...(room.phase === 'review' && room.game.playedThrough ? {playedThrough:room.game.playedThrough} : {}),
     ...(journeys ? {journeys} : {}),
-    ...(room.guided && room.players.has(me) ? {sheet: sheets.view(room, me)} : {}),
+    ...(room.guided && room.players.has(me) ? {sheet: {...sheets.view(room, me),records:records.view(room, me)}} : {}),
     ...(room.players.has(me) ? { private: room.personal.get(me) || {job:'', notes:''} } : {}),
     ...(room.pins.has(me) ? { recoveryCode: room.pins.get(me) } : {}),
     ...(me === 'host' ? {
@@ -341,14 +350,21 @@ function reset(room) {
   }
 }
 
-function enter(room, phase, current = null) {
+// A manual step in a paused automatic game must not re-arm the scheduler.
+function enter(room, phase, current = null, paused = room.game.autoAdvance && room.remaining!==null) {
   room.phase = phase;
   room.current = current;
-  room.remaining = null;
-  const opening = room.guided && phase === 'talk' && room.round === 1 && !room.game.opening;
-  const seconds = opening ? room.durations.opening ?? room.durations.talk
-    : room.durations[phase] ?? room.durations.review;
-  room.deadline = phase === 'ended' || phase === 'playback' ? null : Date.now() + seconds * 1000;
+  const {game:g,durations} = room;
+  const opening = room.guided && phase==='talk' && room.round===1 && !g.opening && !g.initiative?.pending;
+  const drawOrPrep = phase==='talk' && (g.initiative?.pending || g.skipDiscussion);
+  const seconds = opening ? durations.opening ?? durations.talk
+    : drawOrPrep ? durations.review : durations[phase] ?? durations.review;
+  const untimed = phase==='ended' || (phase==='playback' && !g.autoAdvance);
+  const duration = g.autoAdvance && (phase==='playback' || phase==='review')
+    ? segmentTime(room.report,g.playedThrough||0) : seconds*1000;
+  room.remaining = !untimed && paused ? duration : null;
+  room.deadline = untimed || paused ? null : Date.now()+duration;
+  if (g.autoAdvance && phase==='talk') g.discussionOpenedAt=room.version+1;
 }
 
 // A fixed shuffled deck is private until each back is selected. Seat order
@@ -361,7 +377,6 @@ function beginDeal(room) {
     deck:shuffle(seats.map((_,i)=>i+1))
   };
   enter(room,'talk');
-  room.deadline=Date.now()+room.durations.review*1000;
 }
 function takeInitiative(room,me,data) {
   requirePhase(room,'talk');
@@ -389,9 +404,7 @@ function takeInitiative(room,me,data) {
   for(const p of all.filter(missing))flip(p,remaining.shift());
   room.order=draw.revealed.slice().sort((a,b)=>a.rank-b.rank).map(row=>row.seat);
   draw.pending=false;
-  const paused=room.remaining!==null;
-  enter(room,'talk');
-  if(paused){room.deadline=null;room.remaining=room.durations.talk*1000}
+  enter(room,'talk',null,room.remaining!==null);
   botDiscussion(room);
 }
 
@@ -401,7 +414,7 @@ function botDiscussion(room){
   if (!room.guided || !room.examples.some(p=>p.bot) ||
       room.game.openingPending || room.game.initiative?.pending) return;
   bots.prioritize(room);
-  trades.propose(room);
+  if (!room.game.skipDiscussion) trades.propose(room);
 }
 
 function beginRound(room) {
@@ -447,7 +460,8 @@ function readJobs(values, count, guided = false) {
 
 function readSettings(room, prefs) {
   check(prefs && typeof prefs.guided === 'boolean' && typeof prefs.showJobs === 'boolean', '请确认主持模式和职业公开设置');
-  const {guided, rounds, opening, showJobs, showJobSeats} = prefs;
+  const {guided, rounds, opening, showJobs, showJobSeats, plaza} = prefs;
+  check(plaza === undefined || typeof plaza === 'boolean', '请确认是否开启游戏大厅');
   check(showJobSeats === undefined || typeof showJobSeats === 'boolean', '请确认是否公开每位玩家的职业');
   check(guided || !room.examples.length, '人机需要职业版模式，请先移除人机', 409);
   check(Number.isInteger(rounds) && rounds >= 1 && rounds <= 12, '轮数须为 1 至 12 的整数');
@@ -456,7 +470,8 @@ function readSettings(room, prefs) {
   const jobs = readJobs(prefs.jobs, roster(room).length, guided);
   check(jobs.join('\n').length <= 1600, '候选职业清单过长');
   check(!guided || jobs.every(sheets.knownJob), '候选职业须使用手册中的名称');
-  return {guided, rounds, ...durations, jobs, showJobs, ...readBotSettings(prefs),
+  return {guided, rounds, ...durations, jobs, showJobs, ...readBotSettings(prefs), ...flow.options(prefs),
+    ...(plaza===undefined ? {} : {plaza}),
     ...(showJobSeats === undefined ? {} : {showJobSeats:showJobs && showJobSeats})};
 }
 
@@ -467,6 +482,8 @@ function start(room, data) {
   check(demo ? !players.length : room.players.size > 0,
     demo ? '演示需要空大厅' : '请先邀请至少一位玩家入座', 409);
   check(!room.examples.length || data.guided === true, '人机需要开启自动游戏', 409);
+  // Omitted jobs use the same preset as the lobby. An explicit [] selects all jobs.
+  const candidates = data.guided === true && data.jobs === undefined ? recommendedJobs : data.jobs;
   const botJobs = new Map();
   const dealt = new Map();
   const rounds = demo && data.rounds === undefined ? room.rounds : data.rounds;
@@ -478,14 +495,14 @@ function start(room, data) {
     room.examples = BOT_NAMES.slice(0, DEMO_SEATS).map((name, i) => ({
       id: randomUUID(), seat: i + 1, name, ready: true, score: 0
     }));
-    if (data.guided === true && data.jobs?.length) {
-      const jobs = readJobs(data.jobs, room.examples.length);
+    if (data.guided === true && candidates?.length) {
+      const jobs = readJobs(candidates, room.examples.length);
       check(jobs.every(sheets.knownJob), '候选职业须使用手册中的名称');
       shuffle(jobs);
       room.examples.forEach(({id}, i) => botJobs.set(id, jobs[i]));
     }
-  } else if (data.jobs !== undefined) {
-    const pool = readJobs(data.jobs, players.length, data.guided);
+  } else if (candidates !== undefined) {
+    const pool = readJobs(candidates, players.length, data.guided);
     const jobs = jobsFor({guided:data.guided, jobs:pool}, players.length);
     if (jobs.length) {
       shuffle(jobs);
@@ -496,7 +513,7 @@ function start(room, data) {
       });
     }
   }
-  if (data.guided === true && !demo && !data.jobs?.length) {
+  if (data.guided === true && !demo && !candidates?.length) {
     // Free-form lobby notes never determine the automatic deal.
     for (const {id} of room.players.values()) room.personal.set(id, {job:'', notes:room.personal.get(id)?.notes || ''});
   }
@@ -507,10 +524,18 @@ function start(room, data) {
   room.hazards = [];
   room.sheets = new Map();
   room.game = {};
-  if (room.guided && !demo && data.interactive === true) room.game.interactive = true;
-  if (room.guided && !demo && data.itemStage === true) room.game.itemStage = true;
-  if (room.guided && !demo && data.openingBattle === true) room.game.openingPending = true;
-  if(room.guided && !demo && data.initiative===true)room.game.dealEachRound=true;
+  const controls={...flow.options(room.prefs||{}),...flow.options(data)};
+  if (room.guided && !demo && room.players.size) {
+    Object.assign(room.game,controls);
+    // New flow options imply the full phone workflow even if the caller
+    // omits legacy feature flags. Existing clients retain their explicit flags.
+    const enabled=key=>data[key]===true ||
+      (data[key]===undefined && (controls.autoAdvance || controls.skipDiscussion));
+    if(enabled('interactive'))room.game.interactive=true;
+    if(enabled('itemStage'))room.game.itemStage=true;
+    if(enabled('openingBattle'))room.game.openingPending=true;
+    if(enabled('initiative'))room.game.dealEachRound=true;
+  }
   configureBots(room, data);
   if (room.guided) sheets.init(room, botJobs);
   if (data.showJobs === true) {
@@ -552,7 +577,9 @@ function stepLabel(room, type, seatNumber) {
   if(type==='rejectMakeup')return '取消补送';
   if (type === 'advance' && room.game.openingPending) return '出生战斗';
   if(type==='initiative')return seatNumber ? seatNumber+' 号抽取顺位卡' : '房主代抽顺位';
-  if (type === 'sheet') return String(seatNumber).padStart(2, '0') + ' 号更新个人记录';
+  // Identify the turn without revealing what a player did in private.
+  if (type === 'sheet') return '第 ' + room.round + ' 轮 · ' + String(seatNumber).padStart(2, '0') + ' 号的操作';
+  if (type === 'discussion') return seatNumber + ' 号的讨论确认';
   if (type === 'ration') return seatNumber + ' 号确认水粮';
   if (type === 'items') return seatNumber + ' 号确认道具';
   if (type === 'roll') return room.current + ' 号掷骰';
@@ -569,7 +596,7 @@ function stepLabel(room, type, seatNumber) {
 
 function capture(room, type, seatNumber) {
   const { phase, round, rounds, order, current, finished, durations, flags, notice, history, examples } = room;
-  const {journeys, avatarRevision, ...game} = room.game;
+  const {journeys, personalRounds, avatarRevision, ...game} = room.game;
   const remaining = room.deadline === null ? room.remaining : Math.max(0, room.deadline - Date.now());
   const flow = structuredClone({
     capacity: room.capacity,
@@ -580,12 +607,13 @@ function capture(room, type, seatNumber) {
   });
   // Completed route arrays are immutable, even when a new round is added.
   if (journeys) flow.game.journeys = journeys;
+  if (personalRounds) flow.game.personalRounds = personalRounds;
   // Preferences are replaced only by settings and survive games and resets.
   // Avoid copying the entire candidate list into every turn's checkpoint.
   if (type === 'settings') flow.prefs = room.prefs ?? null;
   const participants = [...room.players.values()].map(({id, seat, score, ready}) => ({id, seat, score, ready}));
   const step = { type, label: stepLabel(room, type, seatNumber), flow, participants };
-  if (['sheet','done','ration','items','botAct','initiative'].includes(type)) step.seat = seatNumber ?? room.current;
+  if (['sheet','done','discussion','ration','items','botAct','initiative'].includes(type)) step.seat = seatNumber ?? room.current;
   if (room.guided) {
     step.jobs = participants.map(({id}) => [id, room.personal.get(id)?.job || '']);
   }
@@ -619,6 +647,7 @@ function rewind(room, backwards) {
   // In-flight answers from a previous timeline cannot overwrite a restored choice.
   if (room.phase === 'rations' || room.phase === 'items') room.game.settlement.openedAt = room.version + 1;
   if(room.game.initiative?.pending)room.game.initiative.openedAt=room.version+1;
+  if(flow.discussion(room))room.game.discussionOpenedAt=room.version+1;
   restoreDraws(room);
   sheets.restoreVotes(room);
   for (const {id, score, ready} of step.participants) {
@@ -676,6 +705,20 @@ function applyAction(room, me, data) {
     check(!['order','advance'].includes(type) && !(type==='sheet'&&['offer','order','accept','reject'].includes(data.op)),
       '请先完成本轮顺位抽取',409);
   }
+  if (type === 'discussion') {
+    check(room.players.has(me),'只能修改自己的讨论状态',403);
+    checkPosition(room,data,true);
+    check(flow.discussion(room) && typeof data.ready==='boolean','当前不能确认讨论',409);
+    const {seat,plan}=room.sheets.get(me);
+    const minimum=Math.max(room.game.discussionOpenedAt,plan.discussionChanged||0);
+    check(Number.isSafeInteger(data.expectedVersion) && data.expectedVersion>=minimum &&
+      data.expectedVersion<=room.version,'讨论状态已更新，请重试',409);
+    const before=capture(room,type,seat);
+    plan.discussionDone=data.ready;
+    plan.discussionChanged=room.version+1;
+    remember(room,before);
+    return;
+  }
   if (type === 'ration' || type === 'items') {
     requirePhase(room, type === 'ration' ? 'rations' : 'items');
     check(room.players.has(me), type === 'ration' ? '只能确认本人的水粮' : '只能确认本人的道具', 403);
@@ -687,8 +730,8 @@ function applyAction(room, me, data) {
     return;
   }
   if (type === 'sheet') {
-    check(room.players.has(me), '只有本人可以更新个人记录', 403);
-    check(room.guided, '本局未开启个人记录', 409);
+    check(room.players.has(me), '只能由玩家本人操作', 403);
+    check(room.guided, '手动模式下请由房主记录结果', 409);
     requirePhase(room, 'talk', 'turn');
   }
   if ('expectedVersion' in data || (host && navigating) || type === 'sheet' || type === 'roll' ||
@@ -728,7 +771,10 @@ function applyAction(room, me, data) {
   }
   if (type === 'sheet') {
     const before = capture(room, type, room.players.get(me).seat);
-    sheets.modify(room, me, data);
+    if(data.op==='passGift'){
+      check(flow.canStillGive(room,me),'当前没有待处理的赠送',409);
+      room.sheets.get(me).plan.passGift=true;
+    }else sheets.modify(room, me, data);
     if(data.op==='makeupGift'){
       before.label='申请补送';
       bots.respondMakeup(room);
@@ -817,7 +863,7 @@ function advance(room, data) {
   }
   if (room.phase === 'turn') {
     if (!room.finished.includes(room.current)) {
-      check(data.force === true, '该座位尚未确认完成，请等待或确认跳过', 409);
+      check(data.force === true, '玩家还没结束行动，请等待或代为确认', 409);
       if (room.guided && room.examples.length && !room.players.size) {
         const example = room.examples.find(p => p.seat === room.current);
         if (example) sheets.auto(room, example.id);
@@ -839,6 +885,7 @@ function advance(room, data) {
   }
   if (room.guided) {
     sheets.finish(room);
+    records.finish(room);
     journey.finish(room);
   }
   room.history.push(record(room));
@@ -861,7 +908,7 @@ function publish(room, data) {
   const seen = new Set();
   for (const row of scores) {
     check(bySeat.has(row?.seat) && !seen.has(row.seat) && Number.isFinite(row.score), '座号或分数无效');
-    check(!room.guided || bySeat.get(row.seat).score === row.score, '本局分数由系统记录，不能手动修改', 403);
+    check(!room.guided || bySeat.get(row.seat).score === row.score, '自动结算时不能手动改分', 403);
     seen.add(row.seat);
   }
   // Publish atomically, after every field has been checked.
@@ -879,14 +926,9 @@ function markDone(room, id) {
   if (room.guided) sheets.validateDone(room, id);
   room.finished.push(room.current);
   if (!room.guided || room.finished.length === room.order.length) return;
-  const paused = room.deadline === null;
-  enter(room, 'turn', room.order[room.finished.length]);
-  // A phone can finish while paused. Keep the next automated seat on hold
-  // until the host explicitly resumes or runs that one turn manually.
-  if (paused && room.examples.some(p => p.bot)) {
-    room.deadline = null;
-    room.remaining = room.durations.turn * 1000;
-  }
+  // A phone may finish while paused. Keep the next automated seat on hold.
+  const hold = room.remaining!==null && (room.game.autoAdvance || room.game.skipDiscussion || room.examples.some(p=>p.bot));
+  enter(room, 'turn', room.order[room.finished.length], hold);
 }
 
 function hostAction(room, data) {
@@ -932,7 +974,9 @@ function hostAction(room, data) {
     case 'pause':
     case 'resume':
     case 'extend':
-      requirePhase(room, 'talk', 'turn', 'rations', 'items', 'dice', 'review');
+      if (!(room.phase==='playback' && room.game.autoAdvance)) {
+        requirePhase(room, 'talk', 'turn', 'rations', 'items', 'dice', 'review');
+      }
       checkPosition(room, data);
       if (data.type === 'pause') {
         check(room.deadline !== null, '倒计时已暂停', 409);
@@ -1080,7 +1124,7 @@ function expired(room) {
   return !room.streams.size && Date.now() - room.lastUsed >= IDLE_LIMIT;
 }
 
-function createRooms({storage} = {}) {
+function createRooms({storage,plaza} = {}) {
   const rooms = new Map();
   if (storage) {
     for (const room of storage.load()) {
@@ -1109,7 +1153,7 @@ function createRooms({storage} = {}) {
   function persist(room) {
     if (!storage) return;
     try { storage.save(room); }
-    catch { check(false, '本机存盘失败，请检查存储空间和权限后重试', 503); }
+    catch { check(false, '保存失败，请房主检查电脑的剩余空间和存档目录权限', 503); }
   }
 
   // Keep timers outside serializable state. A paused or restored room never
@@ -1184,6 +1228,14 @@ function createRooms({storage} = {}) {
     rolls.set(room,{id,timer});
   }
 
+  const automatic=flow.scheduler(inventoryBlocker,(room,type)=>{
+    if (rooms.get(room.code)!==room) return;
+    change(room, draft=>applyAction(draft,'host',{
+      type,phase:draft.phase,round:draft.round,current:draft.current,
+      expectedVersion:draft.version,showSteps:true
+    }));
+  });
+
   // Commit synchronously before publishing even a private update. A failed
   // write must leave the live room, its tokens and connected browsers intact.
   function change(room, apply) {
@@ -1204,8 +1256,11 @@ function createRooms({storage} = {}) {
     for (const [ticket, r] of requests) if (!draft.requests.has(ticket)) clearTimeout(r.timer);
     if (room.access?.salt !== draft.access?.salt) access.clear(room);
     Object.assign(room, draft);
+    // Revoke old voice routes immediately, including on undo and recovery.
+    plaza?.sync(room);
     syncReplies(room);
     syncBotRoll(room);
+    automatic.sync(room);
     if (Array.isArray(recipient)) {
       for (const id of recipient) update(room, id);
     } else update(room, recipient === AVATAR_UPDATE ? undefined : recipient);
@@ -1223,7 +1278,9 @@ function createRooms({storage} = {}) {
   }
 
   function dispose(room) {
+    plaza?.drop(room);
     rooms.delete(room.code);
+    automatic.cancel(room);
     syncReplies(room);
     syncBotRoll(room);
     for (const r of room.requests.values()) dropRequest(room, r);
@@ -1317,6 +1374,15 @@ function createRooms({storage} = {}) {
   }
   return {
     handle, checkpoint,
+    localVoiceHost(code,req) {
+      const room=rooms.get(code);
+      return room?.prefs?.plaza===true && room.keys.get(bearer(req))==='host';
+    },
+    upgrade(code,req,socket,head) {
+      const room=rooms.get(code);
+      if(!room || !plaza || room.prefs?.plaza!==true || (!storage && expired(room)))return socket.destroy();
+      plaza.upgrade(room,req,socket,head);
+    },
     close() {
       clearInterval(timer);
       for (const room of rooms.values()) dispose(room);

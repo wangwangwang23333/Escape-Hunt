@@ -38,7 +38,7 @@ const lobby={
 const notes={
   init:()=>({seat:0,entries:{}}),
   act(s,key){if(/^seat-[234]$/.test(key))s.seat=Number(key.at(-1))},
-  next:s=>!s.seat?['seat-2','点可可的头像，打开笔记']:!s.entries[s.seat]?
+  next:s=>!s.seat?['seat-2','点可可的昵称，打开笔记']:!s.entries[s.seat]?
     ['combat','填入推测战斗力 5']:['submit','保存这轮的推测'],
   view(s,d){
     const n=s.seat,val=s.entries[n]||'';
@@ -46,7 +46,7 @@ const notes={
       html:grid([2,3,4].map(i=>pick('seat-'+i,avatar(i)+'<span>'+num(i)+' '+people[i]+'</span><small>'+(10-i)+' 血</small>',n===i,d)),3)+
         (n?'<div class="pf-note"><small>'+people[n]+' · 第 2 轮推测</small><label>战斗力'+
         (d?'<strong>'+esc(val)+'</strong>':'<input type="text" inputmode="numeric" maxlength="2" placeholder="—" aria-label="推测战斗力" value="'+esc(val)+'" data-practice="combat">')+
-        '</label></div>'+stats(['上轮战力',[0,0,3,4,2][n]],['本轮战力','<span data-estimate>'+esc(val||'—')+'</span>']):tip('点头像查看往轮记录。')),
+        '</label></div>'+stats(['上轮战力',[0,0,3,4,2][n]],['本轮战力','<span data-estimate>'+esc(val||'—')+'</span>']):tip('点昵称查看往轮记录。')),
       result:'已记入 '+num(n)+' 号第 2 轮推测'};
   }
 };
@@ -57,7 +57,7 @@ const recovery={
     return {glyph:'lock',title:'找回原座',submit:'忘记回座码？请房主核验',disabled:!s.seat,
       html:d?person(1,pc?'已连接':'等待房主')+(pc?stats(['回合','第 2 轮'],['生命',8],['顺位','第 1 位'])+item('背包','已恢复','保留笔记和已提交行动'):
         row(icon('lock'),'四位核验码','6132','90 秒内有效','pf-code')):
-        seats(s.seat,false,true)+tip(s.seat?'本次练习用房主核验找回座位。':'01 号掉线，其他玩家仍在线。'),
+        seats(s.seat,false,true)+tip(s.seat?'没有回座码时，请房主核验。':'01 号掉线，其他玩家仍在线。'),
       result:pc?'已回座，继续原来的对局':'请当面向房主出示核验码'};
   }
 };
@@ -107,14 +107,14 @@ const rocket=inspect('act','火箭筒袭击',['B204 餐厅'],(i,d)=>
   item('火箭筒','已命中','行动时指定目标')+
   (i<0?tip('点目标房间查看命中名单。'):person(1,d?'8 → 4 血':'8 血','停留在餐厅')+(d?life(8,4):tip('命中存活者扣 4 血。'))),
   '核对袭击伤害','01 号被击中，失去 4 点生命');
-const death=inspect('people','生死判定',['03 北辰'],(i,d)=>
-  person(3,'0 血',i<0?'回复道具已结算':'暗影',i>=0)+(i<0?'':item('背包',d?'已清空':'2 张道具')+
-  (d?step('B7','B701 停尸间','遗物入库'):tip('变成暗影后只保留速度。'))),
+const death=inspect('people','生死判定',['04 松子'],(i,d)=>
+  person(4,'0 血',i<0?'回复道具已结算':'暗影',i>=0)+(i<0?'':item('背包',d?'已清空':'2 张道具')+
+  (d?step('B7','B701 停尸间','遗物留在这里'):tip('变成暗影后只保留速度。'))),
   '查看遗物去向','下轮从 B701 停尸间出发');
 const revive=inspect('people','暗影复活',['上次吸血记录'],(i,d)=>
   person(3,d?'2 血':'累计吸血 2 点',d?'已复活':'达到复活条件',!d)+
-  (i<0?'':step('B1','上次吸血房间','B107')+tip('复活当轮必须移动，免交水粮，免疫毒气。')),
-  '核对下轮起点','北辰在 B107 以 2 血复活');
+  (i<0?'':step('B1','上次吸血房间','B107')+tip('下一轮必须离开 B107，免交水粮，免疫毒气。')),
+  '核对下轮起点','本轮第 8 步，北辰在 B107 以 2 血复活');
 const final=inspect('sort','最终排名',people.slice(1),(i,d)=>
   [1,2,4,3].map((n,j)=>person(n,d?(9-j)+' 分':[9,8,6,0][j]+' 血','第 '+(j+1)+' 名',n===3)).join('')+
   (i<0||d?'':tip(people[i+1]+'的积分为 10 − '+[1,2,4,3][i]+' = '+[9,8,6,7][i]+' 分。')),

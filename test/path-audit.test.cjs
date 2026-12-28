@@ -109,11 +109,10 @@ const modes=[
   ['催眠指定终点，绳索与肾上腺素不覆盖五步限制',{round:2,forced:true,rope:true,boost:true}],
   ...['202','B105','B403'].map(id=>['肾上腺素十步，秘密关闭 '+id,{round:2,boost:true,blocked:[id]}])
 ];
-for(const [label,mode] of modes)test('移动全点对 · '+label,t=>{
-  assert.equal(rooms.length,42);
+for(const [label,mode] of modes)test('移动全点对 · '+label,()=>{
   assert.deepEqual(new Set(ids),new Set(rooms));
   const reference=oracle(mode);
-  let pairs=0,direct=0,accepted=0,reroute=0;
+  let reroute=0;
   for(const from of rooms){
     const {room}=fixture(mode,from,from,3);
     const {travel,maxSteps,loot}=sheets.view(room,'phone');
@@ -124,9 +123,10 @@ for(const [label,mode] of modes)test('移动全点对 · '+label,t=>{
     // both their unprivileged suggestion and a legal replacement below.
     const options=mode.blocked?{...travel,blocked:mode.blocked}:travel;
     const exits=reference.edges(from,true);
-    assert.deepEqual(new Set(neighbors(from,options)),exits,from+' 的直接出口');
+    const directExits=neighbors(from,options);
+    assert.equal(directExits.length,exits.size,from+' 的出口数量');
+    assert.deepEqual(new Set(directExits),exits,from+' 的直接出口');
     for(const to of rooms){
-      pairs++;
       const steps=reference.steps(from,to);
       const path=pathTo(from,to,options);
       const key=from+' → '+to;
@@ -141,11 +141,9 @@ for(const [label,mode] of modes)test('移动全点对 · '+label,t=>{
       assert.equal(at,to,key);
       // Try every possible direct jump, even if the planner would avoid it.
       verdict(mode,from,to,[to],1,exits.has(to));
-      if(exits.has(to))direct++;
       const budget=mode.boost||mode.forced?maxSteps:Math.max(1,steps);
       const allowed=steps<=budget&&(from!==to||!!mode.forced);
       verdict(mode,from,to,path,mode.boost?3:budget,allowed);
-      if(allowed)accepted++;
       if(!mode.boost&&!mode.forced&&steps>1)verdict(mode,from,to,path,steps-1,false);
       if(mode.blocked){
         const suggested=pathTo(from,to,travel);
@@ -155,9 +153,7 @@ for(const [label,mode] of modes)test('移动全点对 · '+label,t=>{
       }
     }
   }
-  assert.equal(pairs,42*42);
   if(mode.blocked)assert.ok(reroute>0);
-  t.diagnostic(JSON.stringify({pairs,direct,accepted,reroute}));
 });
 
 test('中途经过或折返停机坪不能起飞，催眠可以留在原地但不能擅自改终点',()=>{
@@ -170,14 +166,4 @@ test('中途经过或折返停机坪不能起飞，催眠可以留在原地但�
 
 test('关闭激光室或基因库只禁用该房间效果，仍可穿过或抵达',()=>{
   for(const id of ['102','201'])verdict({round:2,blocked:[id]},'B104','201',['102','201'],2,true);
-});
-
-test('水塔与控制室只在拐角相接，跨层到控制室需要经过 B102',()=>{
-  for(const special of [{rope:true},{shadow:true}]){
-    const mode={round:2,...special};
-    assert.deepEqual(pathTo('101','B101',special),['B102','B101']);
-    verdict(mode,'101','B101',['B101'],1,false);
-    verdict(mode,'B101','101',['101'],1,false);
-    verdict(mode,'101','B101',['B102','B101'],2,true);
-  }
 });

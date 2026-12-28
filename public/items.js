@@ -1,5 +1,5 @@
 import {btn,esc,num,icon} from './shared.js';
-import {thumbnail} from './cards.js';
+import {thumbnail,juiceMethod,lastRound} from './cards.js';
 import {panes} from './play.js';
 import {phoneConfirmations} from './ritual.js';
 
@@ -44,7 +44,7 @@ const picture=type=>thumbnail(({pills:'药片',adrenaline:'肾上腺素',juice:'
 function drinkSummary(choices,seat){
   const groups=[];
   for(const {to,faces} of choices){
-    const method=faces?faces.join(' / ')+' 三选一':'普通投骰';
+    const method=juiceMethod(faces);
     const last=groups.at(-1);
     if(last&&last.to===to&&last.method===method)last.count++;
     else groups.push({to,method,count:1});
@@ -64,8 +64,8 @@ function usePanel(s){
         '<div class="item-step">'+add('minus',-1,!d[key])+'<b>'+d[key]+'</b>'+add('plus',1,d[key]>=n)+'</div>';
     return '<div class="supply'+(d[key]?' chosen':'')+'">'+picture(key)+'<div><b>'+label+' × '+n+'</b>'+(summary?'<small>'+summary+'</small>':'')+'</div>'+control+'</div>';
   };
-  const cards=row('pills','药片','每张 +2 血')+row('adrenaline','肾上腺素','下轮速度 10，生命保底 1')+
-    row('juice','果汁',x.job==='饮品师'?(d.juice?'':'投骰或三选一'):'每瓶投骰 1～6 点');
+  const cards=row('pills','药片','每张 +2 血')+row('adrenaline','肾上腺素',lastRound(s)?'末轮使用无效':'下轮速度 10，生命保底 1')+
+    row('juice','果汁',x.job==='饮品师'?(d.juice?'':'投骰或选卡'):'每瓶投骰一次');
   const used=d.pills+d.juice+Number(d.adrenaline);
   const submitted=x.plan.items;
   const sent=submitted&&JSON.stringify(submitted)===JSON.stringify(d);
@@ -77,8 +77,8 @@ function usePanel(s){
   const waste=x.hp+recovery+2*d.pills-limit;
   return '<div class="item-options"><div class="row"><b>生命 '+x.hp+' / 10</b>'+
     ((d.pills||recovery)&&limit!==x.hp?'<strong>'+(d.pills?'用药后 ':'催眠恢复后 ')+limit+' / 10</strong>':'')+'</div>'+
-    (recovery&&d.pills?'<p class="small">用药前先恢复 1 血（催眠）</p>':'')+
-    (limit===0?'<p class="caution">结算结束时 0 血将成为暗影。</p>':'')+
+    (recovery&&d.pills?'<p class="small">催眠先回 1 血</p>':'')+
+    (limit===0?'<p class="caution">结算后 0 血会变成暗影。</p>':'')+
     cards+
     (waste?'<p class="small">浪费 '+waste+' 点回复。</p>':'')+
     (d.choices.length?drinkSummary(d.choices,x.seat):'')+
@@ -98,5 +98,5 @@ export function itemsView(s,phone=false){
   return '<section class="rt-scene '+(phone?'rt-phone':'rt-wide')+'"><div class="rt-head">'+picture('pills')+
     '<strong>道具与回血</strong><span>已确认 <b>'+confirmed.length+'</b> / '+required.length+'</span></div>'+
     '<div class="rt-progress"><i style="width:'+(confirmed.length/Math.max(1,required.length)*100)+'%"></i></div>'+
-    '<ul class="rt-roster">'+list+'</ul>'+(phone?'':'<div class="rt-foot">'+(confirmed.length===required.length?'等待房主结算':'无道具也需在手机确认')+'</div>')+'</section>';
+    '<ul class="rt-roster">'+list+'</ul>'+(phone?'':'<div class="rt-foot">'+(confirmed.length===required.length?(s.autoAdvance?(s.remaining===null?'即将结算':'已暂停'):'等待房主结算'):'无道具也要确认')+'</div>')+'</section>';
 }

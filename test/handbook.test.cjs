@@ -16,8 +16,9 @@ test('上传手册每个表格逐行保留列名、单元格和顺序',async()=>
   const output=[...html.matchAll(/<tr>(.*?)<\/tr>/g)].map(match=>
     [...match[1].matchAll(/<t[hd][^>]*>(.*?)<\/t[hd]>/g)].map(cell=>cell[1]));
   assert.deepEqual(output,input);
-  assert.equal(count(html,/<table /g),19);
-  assert.equal(count(html,/scope="row"/g),135);
+  const tables=count(text,/^\|---/gm);
+  assert.equal(count(html,/<table /g),tables);
+  assert.equal(count(html,/scope="row"/g),input.length-tables);
   assert.match(html,/data-key="使用时机"/);
   assert.match(html,/data-key="初始库存"/);
   assert.match(html,/<pre>1 张水 \+ 1 张粮食<\/pre>/);

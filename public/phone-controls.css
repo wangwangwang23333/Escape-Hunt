@@ -3,13 +3,18 @@
 .turn-action{display:flex;gap:9px;padding:10px 0 0}
 .turn-action .primary,.turn-action .secondary{min-height:50px;padding-inline:8px;gap:6px}
 .turn-action .secondary{width:auto;flex:none;padding-inline:14px}
+.turn-action .discussion-ready{width:100%}
 .turn-action .primary{flex:1;border-radius:12px;font-size:17px}
 .mobile .player-card{border:0;padding-bottom:4px}
 .mobile .player-card .metrics span{padding:7px 1px}
 .mobile .player-card .metrics b{font-size:22px}
 .mobile .player-card .row .text{min-height:44px;padding-inline:9px}
 .mobile .room-loot{display:flex;align-items:center;gap:8px;border-radius:12px;background:linear-gradient(110deg,#163f50,#163749);border:1px solid #459a9b;color:#9cffee;width:100%;font-weight:670;min-height:54px;padding:7px 13px;font-size:16px}
-.mobile .room-loot .ico:last-child{margin-left:auto}
+.mobile .room-loot small{margin-left:auto;color:#c2ebe9;font-size:14px;font-weight:500}
+.mobile .room-loot .pile-action{display:grid;gap:2px;text-align:left;line-height:1.3}
+.mobile .room-loot .pile-action small{margin:0;font-variant-numeric:tabular-nums;color:#c6deee}
+.mobile .room-loot>small{white-space:nowrap}
+.mobile .am-map .locate-me{min-height:44px}
 .mobile .room-details summary,.mobile .pocket-bar nav button,.mobile .dialog-head .square{min-height:44px}
 .mobile .pocket-bar nav button{min-width:44px}
 .mobile .dialog-head .square{width:44px}
@@ -136,8 +141,13 @@
 .mobile .turn-skill-check{display:grid;gap:5px;margin:10px 0;padding:12px 14px;background:#302a2b;border:1px solid #80553d;border-radius:12px;line-height:1.45}
 .mobile .turn-skill-check b{color:#ffbc89;font-size:14px}
 .mobile .turn-skill-check span{color:#fff2db;font-size:16px}
-.mobile .turn-optional{display:flex;gap:9px;margin-block:10px}
-.mobile .turn-optional .primary{flex:1;min-width:0;padding-inline:6px}
+.mobile .turn-loot,.mobile .turn-loot>div{display:grid;gap:8px}
+.mobile .turn-loot>div{gap:1px;overflow-wrap:anywhere}
+.mobile .turn-loot span{color:#ffe1ca;font-size:14px}
+.mobile .turn-loot.is-full{background:#192a41;border-color:#334c6b;color:#ffbf90}
+.mobile .turn-loot.is-full span{color:#c4d7ec}
+.mobile .turn-optional{display:flex;gap:9px}
+.mobile .turn-optional :is(.primary,.secondary){flex:1;min-width:0;padding-inline:6px}
 .mobile #modal:has(.turn-skill-check) .actions{display:grid;grid-template-columns:minmax(64px,1fr) minmax(154px,2fr);gap:8px}
 .mobile #modal:has(.turn-skill-check) .actions button{font-size:15px;padding-inline:4px;min-height:46px}
 @media(max-width:360px){

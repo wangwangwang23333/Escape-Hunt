@@ -193,6 +193,24 @@ test('大厅只有房主可设置人数。容量和座号独立，回座、换�
   assert.equal((await run('redo')).capacity,2);
 });
 
+test('未传职业池时，演示与满员开局使用推荐配置，手选仍可同时启用慈善家和饮品师',async t=>{
+  const {run,join}=await fixture(t);
+  const {recommendedJobs,extraJob}=require('../public/seats.js');
+  const options={guided:true,showJobs:true,rounds:6};
+  const demo=await run('demo',options);
+  assert.deepEqual(demo.publicJobs,[...recommendedJobs].sort());
+  await run('reset');
+  await join(1);
+  await run('fillBots');
+  const full=await run('start',options);
+  assert.deepEqual(full.publicJobs,[...recommendedJobs,extraJob].sort());
+  assert.ok(!full.publicJobs.includes('慈善家')&&!full.publicJobs.includes('饮品师'));
+  await run('reset');
+  await run('fillBots');
+  const jobs=['慈善家','饮品师',...recommendedJobs.slice(2),extraJob];
+  assert.deepEqual((await run('start',{...options,jobs})).publicJobs,jobs.slice().sort());
+});
+
 test('单人容量下的空厅演示仍显示九席，重启与退回大厅不覆盖配置',async t=>{
   const api = await fixture(t);
   await api.limit(1);
@@ -257,7 +275,7 @@ test('十名真人共用一房，10 号换座、找回、正式发牌与重启�
   api.restart();
   const restored=await api.recover(10,first.state.recoveryCode);
   assert.equal(restored.state.players.find(p=>p.id===restored.state.me).seat,10);
-  await run('start',startOptions({...defaults,jobs:['黑客',...defaults.jobs.slice(1)]},false,10),400);
+  await run('start',startOptions({...defaults,jobs:['慈善家',...defaults.jobs.slice(1)]},false,10),400);
   await run('start',startOptions({...defaults,guided:false},false,10),400);
   const started=await run('start',startOptions(defaults,false,10));
   const jobs=[...defaults.jobs,'催眠师'].sort();

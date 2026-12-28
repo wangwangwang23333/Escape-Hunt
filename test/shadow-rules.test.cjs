@@ -64,8 +64,9 @@ test('1～4 名暗影 × 1～4 名普通玩家，每对分别吸一次，使者�
     ]);
     assert.equal(beginSettlement(r),'review');
     assert.equal(envoy.hp,Math.min(10,1+n*m));
-    assert.deepEqual(scores(r),[envoy.hp,...Array(m).fill(10-n),...Array(n).fill(0)]);
-    assert.deepEqual(rest.slice(m).map(p=>p.blood),Array.from({length:n},(_,i)=>m+i%2));
+    const drained=Array.from({length:n},(_,i)=>m+i%2);
+    assert.deepEqual(scores(r),[envoy.hp,...Array(m).fill(10-n),...drained.map(total=>total>=2?total:0)]);
+    assert.deepEqual(rest.slice(m).map(p=>[p.shadow,p.blood]),drained.map(total=>total>=2?[false,0]:[true,total]));
     assert.equal(r.report[2],'发生暗影吸血 · 102');
     const living=m+Number(together);
     assert.equal(r.report[1],living<2?'未发生战斗':living===2?'102 战斗':'102 乱斗');
@@ -74,6 +75,16 @@ test('1～4 名暗影 × 1～4 名普通玩家，每对分别吸一次，使者�
     assert.equal(settle.resolve(r),'review');
     assert.deepEqual(r,prior,'重复领取结算结果不能再吸血');
   }
+});
+
+test('十人同房吸满 10 血，刚复活的入殓师不追领当轮遗物或负重奖励',()=>{
+  const [r,p]=table([
+    {...shadow('B204',1),job:'入殓师'},{location:'B204',hp:1,bag:['水']},
+    ...Array.from({length:8},()=>({location:'B204'}))
+  ],2);
+  beginSettlement(r);
+  assert.deepEqual([p.hp,p.blood,p.bag,p.load],[10,0,[],4]);
+  assert.deepEqual(r.game.stock.B701,['水']);
 });
 
 test('房间只有使者和暗影时不产生吸血，成为暗影的使者也不会继续被动回血',()=>{
@@ -111,9 +122,10 @@ test('跨轮先吸 1 点再吸 2 点，按最后成功房间复活，保护一�
   assert.equal(continueSettlement(r),'items');
   assert.throws(()=>sheets.chooseItems(r,key(1),{...blank,expectedVersion:r.version}),{status:403});
   assert.equal(continueSettlement(r),'review');
-  assert.deepEqual([a.blood,a.hp,a.shadow,a.location],[3,0,true,'B303']);
-  assert.match(r.report[7],/1 号下轮复活/);
-  assert.deepEqual(sheets.summary(r).shadows,[1]);
+  assert.deepEqual([a.blood,a.hp,a.shadow,a.revived,a.location],[0,3,false,false,'B303']);
+  assert.match(r.report[7],/1 号复活/);
+  assert.match(a.log.join(' '),/复活，生命 3/);
+  assert.deepEqual(sheets.summary(r).shadows,[]);
 
   nextRound(r);
   assert.deepEqual([a.blood,a.hp,a.shadow,a.revived,a.location],[0,3,false,true,'B303']);
@@ -182,8 +194,9 @@ test('手术室有两名存活者和两名暗影时先手术，再结算吸血�
   sheets.chooseItems(r,key(3),{...blank,pills:1,expectedVersion:r.version});
   assert.equal(continueSettlement(r),'review');
   assert.deepEqual([patient.hp,other.hp],[2,2]);
-  assert.deepEqual(sheets.summary(r).shadows,[1,2]);
-  assert.match(r.report[7],/1 号、2 号下轮复活/);
+  assert.deepEqual(sheets.summary(r).shadows,[]);
+  assert.deepEqual(scores(r),[2,2,2,2,10]);
+  assert.match(r.report[7],/1 号、2 号复活/);
   assert.doesNotMatch(r.report[5],/[12] 号/);
 });
 
@@ -197,21 +210,22 @@ test('感染只计同房活人，新暗影不在死亡当轮吸血，原暗影�
   assert.match(r.report[1],/B204 战斗；2 号感染 1 层/);
   assert.doesNotMatch(r.report[1],/乱斗|3 号感染/);
   assert.deepEqual([carrier.hp,envoy.hp],[7,7]);
-  assert.equal(prior.blood,2);
+  assert.deepEqual([prior.blood,prior.hp],[0,2]);
   assert.deepEqual([victim.shadow,victim.location,victim.blood,victim.infect],[true,'B701',0,0]);
   assert.deepEqual(sheets.summary(r).infected,[]);
-  assert.match(r.report[7],/2 号成为暗影.*3 号下轮复活/);
+  assert.match(r.report[7],/2 号成为暗影.*3 号复活/);
   const [again,dead]=table([{...shadow('B204'),job:'病毒携带者'},{location:'B204'},{location:'B204'}],2);
   beginSettlement(again);
-  assert.deepEqual(scores(again),[0,9,9]);
-  assert.equal(dead.blood,2);
+  assert.deepEqual(scores(again),[2,9,9]);
+  assert.equal(dead.blood,0);
   assert.deepEqual(sheets.summary(again).infected,[]);
 });
 
-test('复活保护不免除激光、吸血及火箭筒，归零后仍可在第七步恢复',()=>{
+test('旧档达标的暗影开轮复活，保护不免激光、吸血及火箭筒，归零仍可服药',()=>{
   const [r,reviving,drainer,gunner]=table([
     shadow('B104',4),shadow('102'),{location:'B204',bag:['火箭筒']}
   ],3,true);
+  assert.deepEqual([reviving.blood,reviving.hp,reviving.shadow,reviving.revived],[0,4,false,true]);
   reviving.bag.push('药片');
   move(r,1,['102']);
   assert.equal(reviving.hp,3);
@@ -307,7 +321,7 @@ test('人机成为暗影后只移动，复活后恢复预告和投票并正常�
     ['B602',['B602'],'',[],false]);
   sheets.validateDone(r,key(1));
   beginSettlement(r);
-  assert.equal(bot.blood,2);
+  assert.deepEqual([bot.blood,bot.hp,bot.shadow],[0,2,false]);
   nextRound(r);
   assert.deepEqual([bot.shadow,bot.revived,bot.hp,bot.blood,bot.location],[false,true,2,0,'B602']);
   r.phase='talk';
@@ -321,22 +335,41 @@ test('人机成为暗影后只移动，复活后恢复预告和投票并正常�
   sheets.validateDone(r,key(1));
 });
 
-test('结算达标但当轮终局不再预告复活，独存、全灭与末轮分别按终局规则排名',()=>{
-  for(const [round,hp,leader] of [[1,1,1],[1,2,3],[6,8,3]]){
-    const [r,phantom]=table([
-      {...shadow('103'),lastHp:7,power:9},{location:'103',hp:round===6?6:1},
-      {location:'103',hp}
-    ],round);
+test('生死检查先复活再数存活者，原本独存则继续，原本全灭则由复活者胜出',()=>{
+  for(const hp of [2,1]){
+    const [r,p]=table([shadow('103'),{location:'103',hp:1},{location:'103',hp}]);
     assert.equal(beginSettlement(r),'review');
-    assert.equal(phantom.blood,2);
-    assert.equal(phantom.hp,0);
-    assert.equal(r.game.ended,true);
-    assert.equal(r.game.ranks[0].seat,leader);
-    assert.match(r.report[7],/本局结束/);
-    assert.doesNotMatch(r.report[7],/复活/);
-    assert.equal(settle.continueSettlement(r),'review');
-    assert.equal(phantom.blood,2);
+    assert.deepEqual(scores(r),[2,0,hp-1]);
+    assert.equal(r.game.ended,hp===1);
+    if(hp===1){
+      assert.deepEqual(r.game.ranks[0],{seat:1,hp:2,rank:1,score:9});
+      assert.match(r.report[7],/1 号复活.*本局结束/);
+    }else{
+      assert.deepEqual(r.game.ranks,[]);
+      assert.doesNotMatch(r.report[7],/本局结束/);
+      nextRound(r);
+      assert.equal(p.revived,true);
+    }
   }
+});
+
+test('末轮餐厅两名暗影同时复活，按累计吸血及幸存者金条兑换后的生命排名，只结算一次',()=>{
+  const [r,a,,b]=table([
+    shadow('B204'),{location:'B204',hp:1},shadow('B204',1),
+    {location:'B204',hp:1},{location:'B204',hp:9,bag:['金条']}
+  ],6);
+  assert.equal(beginSettlement(r),'review');
+  assert.equal(r.game.ended,true);
+  assert.deepEqual(scores(r),[3,0,4,0,8]);
+  assert.deepEqual(sheets.summary(r).shadows,[2,4]);
+  assert.deepEqual(r.game.ranks.slice(0,3),[
+    {seat:5,hp:8,rank:1,score:9},{seat:3,hp:4,rank:2,score:8},{seat:1,hp:3,rank:3,score:7}
+  ]);
+  assert.match(r.report[7],/1 号、3 号复活.*本局结束/);
+  for(const p of [a,b])assert.deepEqual([p.location,p.blood,p.revived,!!p.protectNext],['B204',0,false,false]);
+  const result=structuredClone(r);
+  assert.equal(settle.continueSettlement(r),'review');
+  assert.deepEqual(r,result);
 });
 
 test('预言家未分配的奖励在死亡后暂存，不阻挡讨论和行动，复活后可分配且不能重复领取',()=>{
@@ -373,7 +406,7 @@ test('预言家未分配的奖励在死亡后暂存，不阻挡讨论和行动�
   a.location=b.location='B602';
   sheets.validateDone(r,key(1));
   beginSettlement(r);
-  assert.deepEqual([seer.shadow,seer.hp,seer.blood],[true,0,2]);
+  assert.deepEqual([seer.shadow,seer.hp,seer.blood],[false,2,0]);
   nextRound(r);
   r.phase='talk';
   assert.ok(sheets.blockers(r));

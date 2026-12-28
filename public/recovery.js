@@ -9,8 +9,8 @@ export function recoveryUI({query,esc,number,dialog,modal,request,notify,perform
   const digits=(name,len,title)=>'<input name="'+name+'" type="password" aria-label="'+title+'" required inputmode="numeric" pattern="[0-9]{'+len+'}" maxlength="'+len+'" placeholder="'+title+'" autocomplete="off" spellcheck="false">';
   function seats(s){
     const players=available(s);
-    if(!players.length)return '<p class="sub">暂无可找回的真人座位。</p>';
-    return '<p class="sub">选回你的座位，验证后继续。</p><div class="return-grid">'+players.map(p=>
+    if(!players.length)return '<p class="sub">没有可找回的座位。</p>';
+    return '<div class="return-grid">'+players.map(p=>
       '<button data-act="claim" type="button" data-seat="'+p.seat+'">'+avatar(p.seat,false,p.avatar)+'<b>'+number(p.seat)+'</b><span>'+esc(p.name)+'</span></button>').join('')+'</div>';
   }
   // On an in-progress game the only possible action is to resume a seat.
@@ -24,7 +24,7 @@ export function recoveryUI({query,esc,number,dialog,modal,request,notify,perform
     if(show){
       dialog('找回原座',seats(s));modal.dataset.kind='choose-seat';
     }else if(s.phase!=='lobby'||s.players.length>=(s.capacity||MAX_SEATS)){
-      launch.innerHTML='<i class="corners"></i><div class="eyebrow">房间 '+code+' · '+(s.phase==='lobby'?'已满座':'已开局')+'</div><h1>找回原座</h1>'+
+      launch.innerHTML='<i class="corners"></i><div class="eyebrow">房间 '+code+' · '+(s.phase==='lobby'?'已满座':s.phase==='ended'?'已结束':'进行中')+'</div><h1>找回原座</h1>'+
         seats(s)+'<button type="button" class="text-link" data-act="changeRoom">换个房间</button>';
       return true;
     }
@@ -32,7 +32,7 @@ export function recoveryUI({query,esc,number,dialog,modal,request,notify,perform
   function select(seat){
     const p=available(current).find(p=>p.seat===Number(seat));
     if(!p)return;
-    dialog('找回原座','<div class="claim-name">'+seatName(p)+'</div><form id="claim" data-seat="'+seat+'"><label>个人回座码'+digits('code',6,'输入 6 位回座码')+
+    dialog('找回原座','<div class="claim-name">'+seatName(p)+'</div><form id="claim" data-seat="'+seat+'"><label>个人回座码'+digits('code',6,'6 位数字')+
       '</label><button type="submit" class="primary">回到 '+number(seat)+' 号座</button></form>'+
       '<button class="secondary" data-act="apply" data-seat="'+seat+'">忘记回座码？请房主核验</button>'+
       '<button class="flat wide" data-act="recover">重选座位</button>');
@@ -66,7 +66,7 @@ export function recoveryUI({query,esc,number,dialog,modal,request,notify,perform
       if(pending!==item)return;
       if(e.status===410||e.status===404||time<=0){
         pending=null;
-        dialog('回座申请已结束','<p>申请未通过或已过期。如仍需回座，请重新选择座位。</p><button class="secondary" data-act="recover">重新申请</button>');
+        dialog('申请未通过或已过期','<button class="secondary" data-act="recover">重新申请</button>');
         modal.dataset.kind='claim';
         return;
       }
@@ -79,7 +79,7 @@ export function recoveryUI({query,esc,number,dialog,modal,request,notify,perform
     const item=await request(path(code),{seat:Number(seat),request:true});
     if(!modal.open){void request(path(code),{ticket:item.ticket,cancel:true}).catch(()=>{});return}
     pending={...item,code};
-    dialog('请房主核验','<p>请本人向房主出示这组数字，核对 '+number(seat)+' 号座位。</p><div class="return-code" id="verify-number">'+esc(item.verify)+'</div>'+
+    dialog('请房主核验','<p>向房主出示下方数字，找回 '+number(seat)+' 号座位。</p><div class="return-code" id="verify-number">'+esc(item.verify)+'</div>'+
       '<p class="center">等待房主确认 · <span id="return-time"></span></p><button class="secondary" data-act="close">取消申请</button>');
     modal.dataset.kind='waiting';
     void poll(pending);
@@ -93,7 +93,7 @@ export function recoveryUI({query,esc,number,dialog,modal,request,notify,perform
     }
     const active=modal.querySelector('form:focus-within')?.dataset.id;
     const value=active?modal.querySelector('form:focus-within input').value:'';
-    dialog('回座申请','<p>请先当面核对本人和座位，再输入申请人手机上的 4 位数字。确认后，原设备会退出。</p>'+
+    dialog('回座申请','<p>当面核对玩家和座位，再输入对方手机上的 4 位数字。原设备将退出。</p>'+
       requests.map(r=>{
         const p=s.players.find(p=>p.seat===r.seat);
         return '<form class="approve-seat" data-id="'+esc(r.id)+'"><h3>'+(p?seatName(p):number(r.seat)+' 号')+'</h3>'+
@@ -108,8 +108,8 @@ export function recoveryUI({query,esc,number,dialog,modal,request,notify,perform
   function secret(){
     const s=room();
     if(!s?.recoveryCode||!s.players.some(p=>p.id===s.me))return;
-    dialog('个人回座码','<p>换设备时，扫码选择自己的座位，输入下方 6 位数字。请独自查看，勿发给其他人。</p>'+
-      '<div class="return-code">'+esc(s.recoveryCode)+'</div><p>原浏览器通常会自动回座。忘记这组数字时，可以请房主当面核验。</p><button class="secondary" data-act="close">收起</button>');
+    dialog('个人回座码','<p>换设备时，扫码选回原座，输入下方数字。请勿分享回座码。</p>'+
+      '<div class="return-code">'+esc(s.recoveryCode)+'</div><p>忘记回座码？请房主当面核验。</p><button class="secondary" data-act="close">收起</button>');
     modal.dataset.kind='pin';
   }
   async function submit(f,data){

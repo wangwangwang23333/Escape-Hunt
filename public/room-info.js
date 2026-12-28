@@ -43,7 +43,7 @@ export function showItemRule(item){
   const content=entries.get(item);
   if(!content)return;
   const panel=document.getElementById('item-rule');
-  panel.innerHTML='<div class="dialog-head"><h2 id="item-title">说明书 · 15.1 道具表</h2>'+
+  panel.innerHTML='<div class="dialog-head"><h2 id="item-title">道具说明</h2>'+
     '<button type="button" class="square" aria-label="关闭" autofocus>'+icon('close')+'</button></div>'+
     '<div class="dialog-body">'+content+'</div>';
   panel.querySelector('button').onclick=()=>panel.close();
@@ -55,7 +55,7 @@ function airdrops(){
   return '<details class="rf-air"><summary>查看每轮空投清单</summary>'+air.map(a=>
     '<div><span>'+esc(a.round)+'</span><div class="rf-stock">'+a.items.map(chip).join('')+
     '</div><span>负重 '+esc(a.weight)+'</span></div>').join('')+
-    '<p>还可以拾取这里被丢弃的道具，不能超过自身负重。</p></details>';
+    '<p>遗落物品可直接捡，能带多少捡多少，不占空投名额。</p></details>';
 }
 export function roomFacts(id,preview=false){
   if(!ids.includes(id))return '';
@@ -64,7 +64,8 @@ export function roomFacts(id,preview=false){
   const title=preview?'<strong>'+esc(id)+' '+esc(name(id))+'</strong>':'';
   const badge=!info?(spawn.includes(id)?'出生点 · 普通房':'普通房'):
     id==='202'?'空投任选 1 份':info.limit==='0'?'功能房':'最多抽 '+esc(info.limit)+' 张';
-  const description=id==='B701'?'抽取此前各轮的死亡玩家遗物。':
+  const description=id==='B701'?'抽取前几轮阵亡玩家的遗物。':
+    id==='202'?'免疫毒气，下轮可乘直升机。未领的空投会保留。':
     id==='B503'?'禁用金条。非垃圾道具最多保留 2 张。':
     info?info.effect:'不可抽卡，可从传送室抵达。';
   const show=info?.items.length?'<div class="rf-label">初始物资</div><div class="rf-stock">'+info.items.map(chip).join('')+'</div>':

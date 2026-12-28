@@ -31,11 +31,11 @@ export function settlement(s,phone=false){
         (c.warning?'<p class="caution">'+esc(c.warning)+'</p>':'')+'</section>';
     }
     const stage=(mark,title,desc)=>'<li><b>'+mark+'</b><div><strong>'+title+'</strong><p>'+desc+'</p></div></li>';
-    const skip=s.round===1?'首轮免交水粮。':c.interactive?'在手机上确认，每缺一项扣 1 血。':'按预选上交，每缺一项扣 1 血。';
+    const skip=s.round===1?'首轮免交水粮。':c.interactive?'手机确认，缺一项扣 1 血。':'按预选上交，每缺一项扣 1 血。';
     return '<section class="st-preview" aria-label="结算准备"><div class="st-title">'+icon('list')+'<h2>本轮结算顺序</h2></div>'+
-      '<ol>'+stage('1–5','房间、战斗、暗影、火箭筒、毒气','房主开始后自动结算。')+
-      stage('6','水粮',skip)+stage('7','道具与状态',c.itemStage?'在手机上确认道具，果汁逐瓶投骰。':'按预选使用道具。')+
-      stage('8','生死判定','此时仍为 0 血才成为暗影。符合复活条件的暗影下轮回归。')+'</ol>'+
+      '<ol>'+stage('1–5','房间、战斗、暗影、火箭筒、毒气',s.autoAdvance?'完成选择后自动结算。':'房主开始后自动结算。')+
+      stage('6','水粮',skip)+stage('7','道具与状态',c.itemStage?'手机确认，果汁逐瓶投骰。':'按预选使用道具。')+
+      stage('8','生死判定','先判死亡，再复活累计吸血至少 2 点的暗影。')+'</ol>'+
       (c.warning?'<p class="caution">'+esc(c.warning)+'</p>':'')+'</section>';
   }
   const step={rations:6,items:7,dice:7,review:8}[s.phase];
@@ -46,8 +46,8 @@ export function settlement(s,phone=false){
   if(phone&&!isReview)return '<section class="st-live" aria-label="结算第 '+step+' 步">'+timeline(step,step-1)+'</section>';
   const content=s.phase==='rations'?'确认水粮':s.phase==='items'?'确认道具':
     s.phase==='dice'?'第 '+Number(dice?.index||1)+' 瓶果汁':'核对结果';
-  const next=s.phase==='rations'?(c.itemStage?'接下来确认道具':'接下来结算道具'):s.phase==='items'?'接下来投骰或判定生死':
-    s.phase==='dice'?(dice?.result?'等待房主继续':s.players?.find(p=>p.seat===s.current)?.bot?'人机自动投骰':'等待 '+num(s.current)+' 号投骰'):c.ended?'接下来揭晓排名':'接下来进入第 '+(s.round+1)+' 轮';
+  const next=s.phase==='rations'?(c.itemStage?'下一步确认道具':'下一步结算道具'):s.phase==='items'?'下一步投骰或判定生死':
+    s.phase==='dice'?(dice?.result?(s.autoAdvance?(s.remaining==null?'即将继续':'已暂停'):'等待房主继续'):s.players?.find(p=>p.seat===s.current)?.bot?'人机自动投骰':'等待 '+num(s.current)+' 号投骰'):c.ended?'即将揭晓排名':'即将进入第 '+(s.round+1)+' 轮';
   return '<section class="st-live" aria-label="本轮结算进度"><div class="st-title"><strong>'+
     (isReview?'结算完成':'第 '+step+' 步')+'</strong>'+(phone?'':'<b>'+content+'</b>')+'<small>'+next+'</small></div>'+
     (isReview?'':timeline(step,step-1))+'</section>';

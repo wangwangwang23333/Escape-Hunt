@@ -25,7 +25,7 @@ function stats(t){
     const after=t.endGenes[key],before=start?t.startGenes[key]:null;
     const delta=start?after-before:0;
     const sign=delta>0?'+':'−';
-    return '<div><span>'+label+'</span><b>'+(start?'<small>'+before+' → </small>':'')+after+'</b>'+
+    return '<div><span>'+label+'</span><b>'+(delta?'<small>'+before+' → </small>':'')+after+'</b>'+
       (delta?'<em class="'+(delta>0?'gain':'loss')+'">'+sign+Math.abs(delta)+'</em>':'')+'</div>';
   });
   return '<div class="jr-genes" aria-label="永久基因，轮初到轮末">'+tiles.join('')+'</div>'+
@@ -35,12 +35,11 @@ function contents(t){
   const items=t.inventory;
   if(!Array.isArray(items)||!items.every(c=>typeof c?.item==='string'&&Number.isSafeInteger(c.qty)&&c.qty>0))
     return '<div class="jr-missing">背包未记录</div>';
-  const total=items.reduce((sum,c)=>sum+c.qty,0);
   const converted=t.actions?.some(text=>/^兑换 \d+ 根金条$/.test(text));
   const died=t.actions?.some(text=>text==='成为暗影'||text==='出生战斗后成为暗影');
   const when=died?'阵亡掉落后':converted?'金条兑换后':'轮末';
-  return '<div class="jr-bag"><b>'+when+'背包 · '+(total?total+' 张':'空')+'</b>'+
-    items.map(({item,qty})=>'<span>'+thumbnail(item)+esc(item)+'<strong>×'+esc(qty)+'</strong></span>').join('')+'</div>';
+  return '<div class="jr-bag"><b>'+when+'背包'+(items.length?'':' · 空')+'</b>'+
+    items.map(({item,qty})=>'<span>'+thumbnail(item)+esc(item)+(qty>1?'<strong>×'+esc(qty)+'</strong>':'')+'</span>').join('')+'</div>';
 }
 
 // The only source is the committed end-of-game projection, never a live
@@ -72,7 +71,7 @@ export function journeyView(s,index=0,seat=0,playing=false){
     '<div class="jr-caption"><b>第 '+r.round+' 轮 · '+esc(where)+'</b>'+group+
     (!active&&data.length<s.round?'<span>部分回合未记录</span>':'')+'</div></section>'+
     '<section class="jr-right">'+details+'<div class="jr-label"><b>行动顺序</b>'+
-    (active?'<span>第 '+(r.turns.indexOf(active)+1)+' 位，共 '+r.turns.length+' 人</span>':'<span>点玩家或房间看路线</span>')+
+    (active?'<span>第 '+(r.turns.indexOf(active)+1)+' 位</span>':'<span>点玩家或房间看路线</span>')+
     '</div><div class="jr-list">'+list+'</div></section></div>';
 }
 let reader;

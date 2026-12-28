@@ -206,7 +206,7 @@ function snippets() {
     ['post','最近公示','notice',post && '公示 · '+post],
     ['place','我的位置','map',location && ('我在 '+location+' '+roomName(location)).trim()],
     ['record','最近行动','act',last && '行动 · '+last],
-    ['round','本轮','clock',s.round && roundLabel(s.round)+' · '+(stages[s.phase]||'')],
+    ['round','本轮','clock',s.round && roundLabel(s.round)+' · '+(s.skipDiscussion&&s.phase==='talk'?'行动准备':stages[s.phase]||'')],
     ['gas','毒气楼层','alert',gas?.length && '毒气楼层 · '+gas.join('、')]
   ].filter(row=>row[3]);
 }
@@ -317,8 +317,8 @@ export function notebook(s) {
 export function noteStatus(f,status){
   const button=f.querySelector('.nb-save button[type=submit]');
   const hint=f.querySelector('.draft-hint');
-  button.textContent={dirty:'保存',pending:'保存中…',saved:'已保存',failed:'重新保存'}[status];
-  hint.textContent=status==='failed'?'保存失败，请重试':status==='dirty'?'未保存':'';
+  button.textContent={dirty:'保存',pending:'保存中…',saved:'已保存',failed:'重试'}[status];
+  hint.textContent=status==='failed'?'保存失败':status==='dirty'?'未保存':'';
 }
 
 function paint(f,area,html) {
@@ -390,11 +390,11 @@ function commit(f,rows,index=book.index,stats=book.stats) {
   const text=encode(rows,stats);
   const warning=f.querySelector('.nb-warning');
   if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(text)) {
-    warning.textContent='这段文字含有无法保存的隐藏字符，请改用纯文本。';
+    warning.textContent='含不支持的字符，请粘贴为纯文本。';
     return false;
   }
   if (text.length>LIMIT && text.length>=f.elements.notes.value.length) {
-    warning.textContent='超出容量 '+(text.length-LIMIT)+' 个字符，本次修改未加入。请先删减笔记。';
+    warning.textContent='笔记已满，本次修改未保存。请删减笔记。';
     return false;
   }
   warning.textContent='';

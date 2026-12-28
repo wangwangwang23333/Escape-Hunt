@@ -69,5 +69,5 @@ export function honorsHTML(awards){
 export function highlightsHTML(s){
   const honors=highlights(s);
   if(!honors.length)return '';
-  return '<section class="hl-section"><h3>本局荣誉</h3><small>各项最高纪录，不计入排名</small>'+honorsHTML(honors)+'</section>';
+  return '<section class="hl-section"><h3>本局荣誉</h3><small>不影响排名</small>'+honorsHTML(honors)+'</section>';
 }

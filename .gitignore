@@ -11,6 +11,8 @@ floor-saves/
 .env
 .env.*
 *.pem
+*.cer
+.lan-https/
 *.key
 *.zip
 node_modules/

@@ -88,7 +88,8 @@ function begin(room, fresh=true) {
   for (const p of room.sheets.values()) {
     // From round two this precedes bonus allocation and discussion gifts.
     entries[p.seat] = {actions:[], ...(fresh && room.round>1 && {startGenes:genes(p)})};
-    if (p.revived) note(room,p,'revive');
+    // Only older reviews deferred the resurrection itself to this turn.
+    if (p.revived && room.history?.at(-1)?.report?.[7]?.includes('下轮复活')) note(room,p,'revive');
   }
 }
 
@@ -213,6 +214,7 @@ function recoverRound(room, round, {start,end,review}) {
         (last.location !== result.location && !(result.shadow && result.location === 'B701'))) return;
     const actions = legacyActions(round,last,end,review);
     if (!last.shadow && result.shadow) actions.push(description('shadow',false));
+    if (last.shadow && !result.shadow) actions.push(description('revive'));
     turns.set(seat,{seat, route:[first.location,...path], actions, hp:result.hp, shadow:result.shadow});
   }
   if (!order.every(n => turns.has(n))) return;

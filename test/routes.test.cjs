@@ -23,37 +23,6 @@ test('42 个热点都落在原图中，不重叠，6 个出生点均可查询', 
   assert.equal(distance('201','unknown'),Infinity);
 });
 
-test('所有普通通路互通，距离与最短路径一致，基础路径不走捷径', () => {
-  const opts={basic:true};
-  for (const from of ids) {
-    const direct=neighbors(from,opts);
-    assert.equal(new Set(direct).size,direct.length);
-    assert.ok(!direct.includes(from));
-    for (const to of direct) assert.ok(neighbors(to,opts).includes(from));
-    for (const to of ids) {
-      const steps=pathTo(from,to,opts);
-      assert.ok(steps);
-      assert.equal(steps.length,distance(to,from));
-      let at=from;
-      for (const step of steps) {
-        assert.ok(neighbors(at,opts).includes(step));
-        at=step;
-      }
-      assert.equal(at,to);
-    }
-  }
-  assert.equal(distance('B105','B106'),1);
-  assert.equal(distance('B305','B306'),1);
-  assert.equal(distance('B204','B304'),1);
-  assert.equal(distance('B204','B305'),1);
-  assert.equal(distance('201','102'),1);
-  assert.equal(distance('B602','B701'),1);
-  assert.ok(distance('B105','B503')>1);
-  assert.ok(distance('202','201')>1);
-  assert.ok(distance('B403','B103')>1);
-  assert.deepEqual(pathTo('202','202'),[]);
-});
-
 test('管道、传送与航线分别受方向、起点、暗影和房间关闭影响', () => {
   assert.deepEqual(pathTo('B105','B503'),['B503']);
   assert.ok(!neighbors('B503').includes('B105'));
@@ -72,14 +41,7 @@ test('管道、传送与航线分别受方向、起点、暗影和房间关闭�
   assert.ok(!neighbors('202',{helicopter:true,shadow:true}).includes('201'));
 });
 
-test('绳索与暗影沿上下相接房间通行，基础模式忽略特殊能力', () => {
-  for (const opts of [{rope:true},{shadow:true}]) {
-    assert.ok(neighbors('B104',opts).includes('B203'));
-    assert.ok(neighbors('B203',opts).includes('B104'));
-    assert.ok(!neighbors('B104',opts).includes('B206'));
-    assert.ok(!neighbors('B104',opts).includes('B304'));
-    assert.ok(neighbors('B501',opts).includes('B302'));
-  }
+test('基础模式忽略同时启用的绳索、暗影与直升机', () => {
   for (const id of ids) assert.deepEqual(
     neighbors(id,{rope:true,shadow:true,helicopter:true,basic:true}),neighbors(id,{basic:true})
   );

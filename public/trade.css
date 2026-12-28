@@ -30,7 +30,7 @@
 }
 .tr-item{display:flex;align-items:center;gap:10px}
 .tr-item .fd-thumb{width:43px}
-.tr-item small,.tr-controls small{font-size:13px;color:#bed4ea;line-height:1.45}
+.tr-item small{font-size:13px;color:#bed4ea;line-height:1.45}
 .tr-item strong{display:block;line-height:1.4;font-size:16px}
 .tr-swap{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center;padding-inline:7px}
 .tr-swap>div{display:flex;align-items:center;justify-content:center;gap:7px}

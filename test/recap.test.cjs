@@ -51,6 +51,9 @@ test('回顾只解释本步实际发生的缺粮、用药和新增暗影',async(
   assert.doesNotMatch(show(7,'没有新增暗影'),/B701/);
   assert.match(show(7,'1 号成为暗影'),/下轮从 B701/);
   assert.doesNotMatch(show(7,'1 号成为暗影；本局结束'),/B701/);
+  s.rounds=s.round;
+  assert.match(show(6,'2 号使用肾上腺素'),/末轮使用无效/);
+  assert.doesNotMatch(show(6,'2 号使用肾上腺素'),/下轮速度/);
 });
 
 test('九宫格与大屏翻页取同一组逐步生命，0 血可以获救，最终才标注新增暗影',async()=>{

@@ -98,11 +98,13 @@ test('垃圾场超过两张非垃圾时先选择，余牌回原库存，跳过�
   const {deck, s, act, view, next} = setup('测试', 'B503');
   deck.B503 = ['垃圾','垃圾','绳索','防毒面具','次元口袋'];
   act('draw', {count:5});
+  assert.equal(view().remaining, 0);
   assert.deepEqual([...view().choose].sort(), ['绳索','防毒面具','次元口袋'].sort());
   assert.deepEqual(s.bag, ['垃圾','垃圾']);
   assert.throws(() => act('keep', {items:['绳索','绳索']}));
   assert.throws(() => act('keep', {items:['绳索','防毒面具','次元口袋']}));
   act('keep', {items:['绳索','次元口袋']});
+  assert.equal(view().remaining, 1);
   assert.deepEqual(deck.B503, ['防毒面具']);
   assert.deepEqual(s.bag, ['垃圾','垃圾','绳索','次元口袋']);
   assert.equal(view().choose, null);
@@ -113,28 +115,6 @@ test('垃圾场超过两张非垃圾时先选择，余牌回原库存，跳过�
   next();
   assert.equal(deck.B503.length, 3);
   assert.deepEqual(s.choices, []);
-});
-
-test('付金条后才可检视，额外选牌不消费抽卡次数，金库与垃圾场禁用', () => {
-  const {s, deck, act, room, view} = setup('富豪', 'B206');
-  assert.throws(() => act('gold'));
-  s.location = 'B503';
-  assert.throws(() => act('gold'));
-  s.location = 'B501';
-  deck.B501 = ['金条','刀','水'];
-  assert.throws(() => act('pick', {item:'刀'}));
-  act('gold');
-  assert.deepEqual(room.game.spent, ['金条']);
-  assert.deepEqual(view().gold, ['刀','水']);
-  assert.throws(() => act('gold'));
-  assert.throws(() => act('pick', {item:'金条'}));
-  act('pick', {item:'刀'});
-  assert.ok(s.bag.includes('刀'));
-  assert.equal(view().gold, null);
-  assert.equal(view().canDraw, true);
-  act('draw', {count:1});
-  assert.equal(deck.B501.length, 1);
-  assert.equal(view().canDraw, false);
 });
 
 test('空投累积并且每轮最多选一份，组合包共享一格，散牌先消耗，地面拾取不得超重', () => {
@@ -148,6 +128,7 @@ test('空投累积并且每轮最多选一份，组合包共享一格，散牌�
   assert.equal(room.game.drops.length, 2);
   assert.throws(() => act('air', {round:2}));
   deck['202'].push('刀','次元口袋','面包');
+  assert.ok(!('remaining' in view()));
   act('take', {item:'刀'});
   assert.equal(stock.weight(s), 2);
   stock.remove(s, '刀');
@@ -195,14 +176,15 @@ test('道具预约只在持有数量内变更，结算前仍在手中，丢弃�
   assert.equal(s.plan.rocket, '');
 });
 
-test('猎犬与回收装置不超重，失败不能反复重抽，库存守恒，私密日志最多 24 条', () => {
+test('猎犬与回收装置不超重，失败不能反复重抽，库存守恒，超过 24 条仍追加记录', () => {
   const {s, deck, room, act, next} = setup('驯兽师', '103');
-  s.log = Array(24).fill('记录');
+  const history = Array.from({length:24}, (_,i) => '记录' + i);
+  s.log = [...history];
   s.plan.moved = false;
   act('dog', {room:'101'});
   assert.equal(deck['101'].length, 9);
   assert.deepEqual(s.bag, ['水']);
-  assert.equal(s.log.length, 24);
+  assert.deepEqual(s.log, [...history, '猎犬带回水']);
   assert.throws(() => act('dog', {room:'B107'}));
   next();
   s.load = 1;
@@ -256,6 +238,30 @@ test('果汁从酒窖分配，饮品师须使用专属预约，丢弃时保留�
   assert.equal(ordinary.deck.B601.length, 4);
 });
 
+test('大仓库的库存总数独立于牌背数和抽取上限，弃牌与金条取物即时更新', () => {
+  const {deck, s, act, view} = setup('测试', 'B501');
+  deck.B501 = [...Array(12).fill('水'), '药片', '金条'];
+  s.bag = ['垃圾','金条'];
+  const counts = () => {
+    const {remaining, deckSize, limit} = view();
+    return [remaining, deckSize, limit];
+  };
+  assert.deepEqual(counts(), [14,8,3]);
+  assert.doesNotMatch(JSON.stringify(view()), /药片|水|drawOrder/);
+  act('discard', {item:'垃圾'});
+  assert.deepEqual(counts(), [15,8,3]);
+  assert.deepEqual(view().ground, []);
+  assert.throws(() => act('take', {item:'垃圾'}), /不可拾取/);
+  act('gold');
+  assert.deepEqual(counts(), [15,0,0]);
+  assert.equal(view().gold.length, 14);
+  assert.ok(view().gold.includes('垃圾'));
+  act('pick', {item:'药片'});
+  assert.deepEqual(counts(), [14,8,3]);
+  act('draw', {count:3});
+  assert.deepEqual(counts(), [11,0,0]);
+});
+
 test('盲抽按已发好的牌背顺序取牌，越界、重复和数量不匹配不改变牌堆', () => {
   const {room, s, deck, view, act, next} = setup('测试', 'B501');
   assert.equal(view().deckSize, 8);
@@ -282,9 +288,11 @@ test('盲抽按已发好的牌背顺序取牌，越界、重复和数量不匹�
   assert.deepEqual(s.bag, cards);
   assert.deepEqual(deck.B501, pile.filter((_,i) => !selected.includes(i)));
   assert.ok(stock.over(s));
+  assert.equal(view().remaining, pile.length - 3);
   assert.equal(view().deckSize, 0);
   assert.equal(view().limit, 0);
   act('discard', {item:cards[2]});
+  assert.equal(view().remaining, pile.length - 2);
   assert.equal(stock.over(s), false);
   assert.throws(() => act('draw', {count:1, indices:[0]}), {status:409});
   assert.deepEqual(s.lastDraw.cards, cards);
@@ -293,19 +301,40 @@ test('盲抽按已发好的牌背顺序取牌，越界、重复和数量不匹�
   assert.equal(view().deckSize, 8);
 });
 
-test('当前座位只能看到实际可选牌数，少牌时精确选取与老客户端按上限抽取均不越界', () => {
-  const {room, deck, view, s, act, next} = setup('测试', 'B301');
-  room.current = 2;
-  assert.equal(view().deckSize, 0);
-  room.current = 1;
+test('仅行动中已抵达开放抽卡房的存活玩家能看到库存总数', () => {
+  const {room, s, view} = setup('测试', 'B301');
+  const hidden = () => {
+    const loot = view();
+    assert.ok(!('remaining' in loot));
+    assert.equal(loot.deckSize, 0);
+  };
+  assert.equal(view().remaining, 6);
   assert.equal(view().deckSize, 6);
-  room.game.blocked.push('B301');
-  assert.equal(view().deckSize, 0);
-  room.game.blocked = [];
+  room.current = 2;
+  hidden();
+  room.current = 1;
+  s.plan.moved = false;
+  hidden();
+  s.plan.moved = true;
+  s.shadow = true;
+  hidden();
+  s.shadow = false;
+  room.phase = 'review';
+  hidden();
+  room.phase = 'turn';
   room.finished = [1];
-  assert.equal(view().deckSize, 0);
+  hidden();
   room.finished = [];
+  room.game.blocked = ['B301'];
+  hidden();
+  s.location = '104';
+  hidden();
+});
+
+test('少牌时精确选取与老客户端按上限抽取均不越界，空房明确显示零库存', () => {
+  const {room, deck, view, s, act, next} = setup('测试', 'B301');
   deck.B301 = ['药片'];
+  assert.equal(view().remaining, 1);
   assert.equal(view().deckSize, 1);
   assert.equal(view().limit, 1);
   assert.throws(() => act('draw', {count:2, indices:[0,1]}), {status:400});
@@ -314,6 +343,7 @@ test('当前座位只能看到实际可选牌数，少牌时精确选取与老�
   act('draw', {count:2});
   assert.deepEqual(s.lastDraw, {round:1, location:'B301', cards:['药片'], indices:[0]});
   next();
+  assert.equal(view().remaining, 0);
   assert.equal(view().deckSize, 0);
   assert.equal(view().canDraw, false);
   assert.throws(() => act('draw', {count:1, indices:[0]}), {status:409});

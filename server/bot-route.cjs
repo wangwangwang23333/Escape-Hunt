@@ -6,6 +6,7 @@ const {styleFor}=require('./bot-style.cjs');
 const {destinationValues,pressure,forecastGas}=require('./bot-plan.cjs');
 const {depleted}=require('./bot-memory.cjs');
 const meal=require('./bot-meal.cjs');
+const {surgeryRisk}=require('./bot-combat.cjs');
 const {gasDamage}=require('./settle.cjs');
 
 // One breadth-first pass yields all routes within this seat's real budget.
@@ -101,7 +102,10 @@ function selectPath(room,s) {
     const food=meal.shortages(room,s,id);
     const rescue=canHeal(s,id,path);
     const risk=exposure(room,s,id,path,food,rescue);
-    const activity=crowd[id]||0;
+    // B202 evaluates actual group sizes below. Do not also reward or
+    // penalize its popularity, even for aggressive bots and the carrier.
+    const surgery=id==='B202';
+    const activity=surgery?0:crowd[id]||0;
     const exposureToVote=s.clearedGas?.includes(id) || id==='202' ? 0 : id==='B501' ? (room.hazards.includes('B5')?danger.B4:room.hazards.includes('B4')?danger.B5:0)
       :danger[floor(id)];
     const fresh=!depleted(room,s.seat,id);
@@ -112,7 +116,7 @@ function selectPath(room,s) {
     if (prior?.round===room.round && id===prior.target && desired[id]>=10 &&
         (s.hp>3||id==='B301') && !risk.gas) points+=5;
     const feeding=hungry && meal.sites.has(id) && id!==s.plan.blockedRoom;
-    if (exposureToVote && !s.boost && !feeding) points-=exposureToVote*gasDamage(room.round)*(careful?7:chase?3:5);
+    if (exposureToVote && !s.boost && !feeding && !surgery) points-=exposureToVote*gasDamage(room.round)*(careful?7:chase?3:5);
     if (chase) {
       points+=activity*.7;
       if (id==='B107' && !armed && fresh) points+=29;
@@ -129,9 +133,8 @@ function selectPath(room,s) {
     if (id==='B503') points-=room.round>2?8:5;
     if (!feeding && id==='B501' && !strong) points-=rivals*(s.hp<=5?9:5);
     if (id==='B701' && !hasDeaths) points-=9;
-    if (id==='B202' && s.hp<7) points+=7;
     if (strong || s.job==='病毒携带者') points+=activity*.4;
-    if (!feeding && id!=='B202' && others.length) {
+    if (!feeding && !surgery && others.length) {
       if (careful && !strong) points-=activity*.45;
       if (unarmed && id!=='B107' && !s.boost) points-=activity*rivals*.32;
       if (defend && !strong) points-=activity*.8;
@@ -156,7 +159,11 @@ function selectPath(room,s) {
     const hpValue=hungry ? (careful?13:chase?8:11) : (careful?9:chase?5:7);
     if (hungry && !feeding && id!=='B301') points-=5;
     if (feeding && !armed && !s.boost && s.hp<=6) points-=5*rivals;
-    if (feeding) {
+    if (surgery) {
+      const result=surgeryRisk(room,s,risk,exposureToVote||0,rescue);
+      points-=hpValue*result.loss+65*result.death;
+      risk.fatal=result.death>.65;
+    } else if (feeding) {
       const result=meal.mealRisk(room,s,food,activity,risk.gas+risk.laser,exposureToVote||0,rescue);
       // The existing attraction score includes the meal. Replace it with
       // the expected HP saved plus the value of spare cards or other loot.

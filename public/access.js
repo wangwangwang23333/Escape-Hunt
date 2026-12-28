@@ -3,7 +3,7 @@ import {btn,esc,icon} from './shared.js';
 export function passwordField(kind,locked=false){
   const editing=kind==='settings'&&locked;
   const write=editing||kind==='create'||kind==='settings';
-  const placeholder=editing?'留空保留原密码':write?'可选，4–64 个字符':locked?'请输入密码':'未设置可留空';
+  const placeholder=editing?'留空不改':write?'可选，4–64 个字符':locked?'请输入密码':'无密码可留空';
   const action=editing?'<label class="gate-clear"><input type="checkbox" name="removePassword">取消密码</label>':'';
   return '<div class="gate-pass"><div class="gate-label"><label for="room-pass">房间密码</label>'+action+'</div>'+
     '<div class="gate-input">'+icon('lock')+'<input name="password" id="room-pass" type="password" autocomplete="'+

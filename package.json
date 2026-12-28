@@ -1,6 +1,6 @@
 {
   "name":"floor-desk",
-  "version":"2.1.3",
+  "version":"2.3.5",
   "private":true,
   "description":"禁闭逃杀职业版 · 局域网联机、自动结算与存档",
   "engines":{"node":">=22.13"},

@@ -32,6 +32,14 @@ test('选药才显示回血和溢出，已提交仅在改选后可再次确认',
   assert.doesNotMatch(itemsView(s),/用药后|肾上腺素|浪费|药片/);
 });
 
+test('末轮选用肾上腺素前说明没有下一轮可生效',()=>{
+  resetItems();
+  const s=game('items');
+  s.rounds=s.round;
+  assert.match(itemsView(s,true),/末轮使用无效/);
+  assert.doesNotMatch(itemsView(s,true),/下轮速度/);
+});
+
 test('水粮标明库存和扣血，提交后不复述选项，保底仍有提示',()=>{
   const s=game('rations');
   const phone=()=>ritual(s,true);
@@ -66,7 +74,8 @@ test('道具页合并连续同人同效果的果汁，换人或改效果保留�
   const me={to:1,faces:[3,4,5]};
   s.sheet.plan.juice=[me,me,{to:2,faces:null},me,{to:1,faces:[2,4,6]}];
   const html=itemsView(s,true);
-  assert.match(html,/自己 × 2 瓶.*3 \/ 4 \/ 5.*02 号 × 1 瓶.*普通投骰.*自己 × 1 瓶.*3 \/ 4 \/ 5.*自己 × 1 瓶.*2 \/ 4 \/ 6/);
+  assert.match(html,/自己 × 2 瓶.*武力永久 \+1.*速度永久 \+1.*负重永久 \+1.*02 号 × 1 瓶.*普通投骰.*自己 × 1 瓶.*武力永久 \+1.*自己 × 1 瓶.*无事发生.*速度永久 \+1.*生命 \+2/);
+  assert.doesNotMatch(html,/3 \/ 4 \/ 5|2 \/ 4 \/ 6/);
   assert.match(html,/使用 5 瓶/);
   assert.doesNotMatch(html,/已安排 5 瓶/);
   assert.doesNotMatch(itemsView(s),/drink-targets|三选一|饮品师|普通投骰/);

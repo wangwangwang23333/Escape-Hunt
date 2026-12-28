@@ -399,7 +399,7 @@ test('全桌优先补足口粮，肾上腺素已保住一血则不为这顿饭�
   assert.deepEqual(gift,{id:gift.id,from:3,to:1,item:'水'});
 });
 
-test('强势玩家有安全餐厅时不打扰，低血弱势者优先补餐，复活当轮不主动索取', () => {
+test('强势玩家有安全餐厅时不打扰，低血弱势者优先补餐，复活后首轮不主动索取', () => {
   const room=table(), s=room.sheets.get('c');
   s.location='B304';
   s.power=5;

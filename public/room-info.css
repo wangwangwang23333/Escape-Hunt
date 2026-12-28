@@ -34,10 +34,11 @@ button.rf-chip:is(:hover,:focus-visible,:active){background:#244663;border-color
 }
 
 /* The scan is a read-only snapshot. Fit the four columns without a sideways scroll. */
-.gp-open,.room-auto,.gp-summary,.gp-player,.gp-sort{display:flex;align-items:center;gap:7px}
-.gp-open,.room-auto{padding:10px 12px;border:1px solid #407b82;background:linear-gradient(120deg,#174348,#172d48);border-radius:11px;color:#a1f6e5;font-weight:660;font-size:15px;min-height:46px}
+.gp-open,.gp-summary,.gp-player,.gp-sort{display:flex;align-items:center;gap:7px}
+.gp-open{padding:10px 12px;border:1px solid #407b82;background:linear-gradient(120deg,#174348,#172d48);border-radius:11px;color:#a1f6e5;font-weight:660;font-size:15px;min-height:46px}
 .gp-open .ico:last-child{margin-left:auto}
-.room-auto{font-size:14px;font-weight:500}
+.room-auto{display:inline-block;color:#a4f4e2;background:#153744;font-size:13px;font-weight:600;border-radius:6px;padding:3px 7px;line-height:1.4}
+.room-details .room-auto{margin-left:8px;vertical-align:middle}
 .room-details summary{min-height:42px;cursor:pointer;padding:10px 0;color:#b6daff}
 .room-details .room-facts{border:none}
 .mobile #modal:has(.gp-scan){max-height:94dvh}

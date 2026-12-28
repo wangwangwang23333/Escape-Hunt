@@ -1,4 +1,5 @@
-import {skillOptions} from './play.js';
+import {padLoot,skillOptions} from './play.js';
+import {pileLabel} from './cards.js';
 import {btn,esc,done} from './shared.js';
 import {name} from './routes.mjs';
 
@@ -12,7 +13,7 @@ export function opportunity(s,step,selection){
   if(step==='items'){
     if(s.phase==='items'&&j==='饮品师'&&!selection?.juice&&!selection?.choices?.length&&
         skillOptions(s).action==='stageDrinks')
-      return prompt('安排果汁','还有果汁未安排，确认留在背包里吗？','stageDrinks');
+      return prompt('安排果汁','这轮不喝果汁，留在背包里？','stageDrinks');
     return;
   }
   if(s.phase!=='turn'||s.current!==x.seat||done(s)||x.over||x.loot?.choose?.length||x.loot?.gold)return;
@@ -29,7 +30,7 @@ export function opportunity(s,step,selection){
   const {action}=skillOptions(s);
   if(!action)return;
   switch(j){
-    case '慈善家':return prompt('去赠送','可送 1 张道具，也可等全员行动后、结算前再送。');
+    case '慈善家':return prompt('去赠送','可等全员行动后、结算前再送。');
     case '化学家':return prompt('调节毒气','本轮还没调节毒气。');
     case '催眠师':return prompt('去催眠','仍有玩家可以催眠。');
     case '预言家':return prompt('死亡预告','本轮还没提交死亡预告。');
@@ -62,11 +63,17 @@ export function actionBar(s){
     if(!x.shadow&&!c.openingPending&&x.makeup?.stage==='receive'&&!x.makeup.stat)
       return bar(key('makeupStat','收到补送 · 选择转移基因','people'));
   }
-  // The host ends discussion. The leader needs a private prompt before that.
+  // Preserve the leader's order decision even without a discussion window.
   if(s.phase==='talk'&&x.job==='意见领袖'&&!p.orderSet&&skillOptions(s).action==='order')
     return bar(key('order','决定本轮顺位','skill'));
+  if(s.phase==='talk'&&s.discussion){
+    const {confirmed,total}=s.discussion,ready=confirmed.includes(x.seat);
+    const label=(ready?'撤回':'结束讨论')+' · '+confirmed.length+'/'+total;
+    return bar(key('discussion',label,ready?'back':'check',ready?'secondary discussion-ready':'primary'));
+  }
   if(s.phase!=='turn')return '';
-  if(x.job==='慈善家'&&done(s)&&skillOptions(s).action)
+  if(s.giftDecision)return bar(key('passGift','本轮不送','','secondary')+key('skill','赠送道具','skill'));
+  if(x.job==='慈善家'&&done(s)&&!x.plan.passGift&&skillOptions(s).action)
     return bar(key('skill','结算前赠送道具','skill'));
   if(x.gift&&!x.gift.stat&&(s.current!==x.seat||done(s)))return bar(key('donate','收到赠礼 · 选择转移基因','people'));
   if(s.current!==x.seat||done(s))return '';
@@ -102,12 +109,22 @@ export function endChoices(s){
     }).join('、')]);
   }
   const choice=opportunity(s,'done');
-  const missed=l?.canDraw&&!x.shadow;
-  const skip=missed&&choice?'跳过两项并提交':missed?'跳过抽卡并提交':choice?'跳过技能并提交':'确认提交';
+  const pad=padLoot(s);
+  const draw=l?.canDraw&&!x.shadow;
+  const stock=pileLabel(s);
+  const full=pad?.full&&!pad.drops.length;
+  const missed=draw||!!pad&&!full;
+  const skip=choice?(missed?'跳过两项并提交':'跳过技能并提交'):
+    draw?'跳过抽卡并提交':missed?'跳过物资并提交':'确认提交';
+  const reminder=pad?'<div class="caution turn-loot'+(full?' is-full':'')+'">'+pad.hints.map(([label,items])=>
+    '<div><b>'+esc(label)+'</b><span>'+esc(items)+'</span></div>').join('')+'</div>':
+    draw?'<p class="caution">'+(stock?stock+'，':'')+'还可抽 '+l.limit+' 张。</p>':'';
+  const inspect=full?btn('bag','整理背包','secondary','list'):
+    missed?btn('bag',pad?'检查物资':'去抽卡','primary','list'):'';
   return '<div class="turn-check">'+values.map(([k,v])=>'<div><span>'+k+'</span><b>'+esc(v)+'</b></div>').join('')+
     '</div>'+(choice?'<div class="turn-skill-check"><b>'+esc(x.job)+'</b><span>'+esc(choice.tip)+'</span></div>':'')+
-    (missed?'<p class="caution">还可抽 '+l.limit+' 张，提交即放弃。</p>':'')+
-    (choice||missed?'<div class="turn-optional">'+(missed?btn('bag','去抽卡','primary','list'):'')+
+    reminder+
+    (choice||inspect?'<div class="turn-optional">'+inspect+
       (choice?btn(choice.act,choice.label,'primary','skill'):'')+'</div>':'')+
     '<div class="actions">'+btn('close','返回','secondary')+btn('doneOK',skip,missed||choice?'secondary':'primary')+'</div>';
 }

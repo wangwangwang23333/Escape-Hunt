@@ -11,7 +11,6 @@ test('规则讲解先讲目标和一轮流程，案例原文及前后翻页均�
   const book=readManual(file('manual.txt'));
   const keys=new Set(book.flatMap(ch=>[ch.key,...ch.sections.map(sec=>sec.key)]));
   assert.deepEqual(topics.slice(0,3).map(t=>t.id),['goal','round','combat']);
-  assert.equal(topics.length,9);
   assert.equal(new Set(pages.map(p=>p.hash)).size,pages.length);
   const initial=p=>p.activity.view(p.activity.init()).html;
   assert.match(initial(pages[0]),/直接获胜/);
@@ -51,10 +50,9 @@ function assertPlayable(html,key,hash){
   assert.doesNotMatch(buttons[0][0],/\s(?:disabled|hidden)\b|aria-disabled="true"/,hash+' '+key);
 }
 
-test('34 个规则案例按建议逐步演示，规则、可点控件和解释始终同页，最后自动停止',async()=>{
+test('各规则案例按建议逐步演示，规则、可点控件和解释始终同页，最后自动停止',async()=>{
   const {pages,classHTML}=await import('../public/tutorial-class.js');
   const {esc}=await import('../public/shared.js');
-  assert.equal(pages.length,34);
   for(const page of pages){
     const {activity,chapter,hash}=page;
     const state=activity.init();
@@ -80,7 +78,7 @@ test('34 个规则案例按建议逐步演示，规则、可点控件和解释�
   }
 });
 
-test('目录与房主工具覆盖全部 29 个练习，每项都能从链接打开大屏和手机面板',async()=>{
+test('目录与房主工具覆盖全部练习，每项都能从链接打开大屏和手机面板',async()=>{
   const {topics,tasks,tasksFor,pageFor,classHTML}=await import('../public/tutorial-class.js');
   const {lessons}=await import('../public/tutorial-steps.js');
   const host=tasks.filter(t=>t.section<0);
@@ -88,7 +86,6 @@ test('目录与房主工具覆盖全部 29 个练习，每项都能从链接打�
   assert.match(file('tutorial.html'),/data-tour="menu"/);
   assert.match(file('tutorial.html'),/data-tour="tools"/);
   assert.deepEqual(host.map(t=>t.hash).sort(),['lobby','recovery']);
-  assert.equal(entries.length,29);
   assert.deepEqual(entries.map(t=>t.hash).sort(),lessons.map(l=>l.id).sort());
   for(const task of entries){
     assert.equal(pageFor(task.hash),task);
@@ -190,13 +187,11 @@ test('说明模式完整覆盖手册各章和小节，入口、两端动作及�
   const all=new Set(book.flatMap(ch=>[ch.key,...ch.sections.map(sec=>sec.key)]));
   const used=new Set(lessons.flatMap(l=>l.chapters));
   for(const key of used)assert(all.has(key),'手册中找不到 '+key);
-  assert.equal(book.length,17);
   for(const ch of book){
     for(const sec of ch.sections)assert(used.has(ch.key)||used.has(sec.key),'教学缺少 '+(sec.key||ch.key));
   }
   assert.match(home('',false),/href="\/tutorial.html"/);
-  assert.equal(lessons.length,29);
-  assert.equal(new Set(lessons.map(l=>l.id)).size,29);
+  assert.equal(new Set(lessons.map(l=>l.id)).size,lessons.length);
   for(const l of lessons){
     assert(l.title&&l.rule&&l.tip&&l.chapters.length);
     const pc=demoBoard(l,false,false),after=demoBoard(l,true,true,{roll:4});

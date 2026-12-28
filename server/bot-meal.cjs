@@ -4,6 +4,7 @@ const {pathTo}=require('../public/routes.mjs');
 const {pressure,forecastGas}=require('./bot-plan.cjs');
 const {depleted}=require('./bot-memory.cjs');
 const {gasDamage}=require('./settle.cjs');
+const {fightLosses}=require('./bot-combat.cjs');
 const {keep,cheapestSlot}=require('./bot-bag.cjs');
 const stock=require('./stock.cjs');
 
@@ -77,22 +78,12 @@ function shortages(room,s,id) {
   return probs;
 }
 
-// Four illustrative opponents, independent of actual hands. Use the
-// actual tie and gun suppression rules. The chance of meeting one or more
-// rivals grows with public demand, capped for a late game with few survivors.
+// The chance of meeting a rival grows with public demand, capped for a
+// late game with few survivors. Use the same rival builds as B202.
 function clash(room,s,demand) {
   const opponents=Math.max(0,s.eligible.length-1);
   const chance=1-Math.pow(1-Math.min(.24,demand/125),opponents);
-  const strength=s.combat.strength;
-  const armed=Math.min(.5,.14+.055*room.round);
-  const threats=[[3,false,(1-armed)*.55],[5,false,(1-armed)*.45],
-    [6,true,armed*.65],[9,true,armed*.35]];
-  const losses=[[0,1-chance]];
-  for (const [power,gun,prob] of threats) {
-    const damage=power<=strength?0:gun&&!s.combat.gun?power:power-strength;
-    losses.push([damage,prob*chance]);
-  }
-  return losses;
+  return [[0,1-chance],...fightLosses(room,s,1).map(([damage,p])=>[damage,p*chance])];
 }
 
 // Value all alternatives in HP, including simply accepting this turn's

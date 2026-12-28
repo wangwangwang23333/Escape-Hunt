@@ -7,6 +7,7 @@ import {openJourney,syncJourney,closeJourney} from './journey.js';
 import {createForm,screenForm,togglePassword} from './access.js';
 import {turnAlert} from './turn-alert.js';
 import {tradeResponse} from './trade.js';
+import {createPlazaUI,plazaPanel} from './plaza.js';
 import {myCard} from './initiative.js';
 import {syncRecap} from './recap.js';
 import {faceId,facePicker,joinFace} from './avatars.js';
@@ -16,7 +17,7 @@ import {spawnChoice} from './atlas.js';
 import {showItemRule} from './room-info.js';
 import {spawn} from './routes.mjs';
 import * as ui from './handset.js';
-import {reveal,initCards} from './cards.js';
+import {reveal,initCards,pileLabel} from './cards.js';
 import {initRitual,showRoll} from './ritual.js';
 import * as play from './play.js';
 import * as sound from './sound.js';
@@ -52,10 +53,11 @@ function notify(text){
   const toast=$('#toast');toast.textContent=text;toast.className='show';
   clearTimeout(toastId);toastId=setTimeout(()=>toast.className='',3200);
 }
+let plaza;
 function dialog(title,body,kind='',hub=''){
-  const tools=phone&&state?.me&&['map','floor','public','personal','guide','book','history'].includes(kind);
+  const tools=phone&&state?.me&&['plaza','map','floor','public','personal','guide','book','history'].includes(kind);
   const el=tools?reference:modal;
-  const hubs={map:'map',floor:'map',personal:'private',public:'public',guide:'guide',book:'guide'};
+  const hubs={plaza:'plaza',map:'map',floor:'map',personal:'private',public:'public',guide:'guide',book:'guide'};
   const backToForm=tools&&modal.open&&!modal.dataset.hub;
   const active=phone&&state?.me&&!backToForm&&(hub||tools&&hubs[kind])||'';
   el.dataset.hub=active||'';
@@ -63,7 +65,7 @@ function dialog(title,body,kind='',hub=''){
   if(!tools)editVersion=state?.version;
   el.dataset.kind=kind;
   delete el.dataset.page;
-  const timed=phone&&state?.me&&(active||['sheet','draw','order','confirm'].includes(kind));
+  const timed=phone&&state?.me&&(active||['sheet','draw','order','confirm'].includes(kind)||kind==='records'&&state.phase!=='ended');
   const clock=timed?'<span class="panel-time" data-panel-time></span>':'';
   // Primary tabs already have a way out. A reference opened in a form must return to that form.
   const dismiss=body.includes('data-act="close"')||kind==='draw'&&body.includes('data-act="collect"');
@@ -77,6 +79,7 @@ function dialog(title,body,kind='',hub=''){
     if(matchMedia('(pointer:fine)').matches)bindChoices(el);
   }
   if(!el.open)el.showModal();
+  if(kind==='plaza')plaza.mount(el.querySelector('.pz'));
   el.scrollTop=0;
   if(tools||timed)tick();
 }
@@ -96,7 +99,8 @@ function closePrivate(){
 }
 function updateReference(s,old){
   if(!reference.open)return;
-  if(reference.dataset.hub&&(!!s.sheet!==!!old?.sheet||s.phase!==old?.phase)){
+  if(reference.dataset.hub==='plaza'&&!s.plaza){reference.close();return}
+  if(reference.dataset.hub&&(!!s.sheet!==!!old?.sheet||s.phase!==old?.phase||s.plaza!==old?.plaza)){
     const dock=reference.querySelector('.phone-dock');
     if(dock)dock.outerHTML=ui.dock(s,reference.dataset.hub);
   }
@@ -122,6 +126,10 @@ function updateReference(s,old){
     }
     syncNotebook(s);
   }
+  if(['map','floor'].includes(kind)&&s.sheet?.loot?.remaining!==old?.sheet?.loot?.remaining){
+    const status=body.querySelector('.locate-me span');
+    if(status)status.textContent=pileLabel(s)||'定位自己';
+  }
   if(['map','floor'].includes(kind)&&(
     old?.sheet?.location!==s.sheet?.location||JSON.stringify([s.flags,s.checks?.hazards,s.sheet?.clearedGas])!==JSON.stringify([old?.flags,old?.checks?.hazards,old?.sheet?.clearedGas])
   ))dialog('九层剖面图',view.mapPage(s,phone),'map');
@@ -131,6 +139,7 @@ function confirm(title,msg,act,label,id=''){
   dialog(title,'<p>'+esc(msg)+'</p><div class="actions">'+btn('close','取消','secondary')+btn(act,label,'primary','','data-id="'+esc(id)+'"')+'</div>','confirm');
 }
 function erase(){
+  plaza?.sync(null);
   closePrivate();forgetDraft(state);
   if(watching)sessionStorage.removeItem(key);
   else if(localStorage.getItem(key)===token)localStorage.removeItem(key);
@@ -141,13 +150,13 @@ async function request(url,data,credential){
   const headers={};
   if(data)headers['Content-Type']='application/json';
   if(credential)headers.Authorization='Bearer '+credential;
-  const controller=new AbortController(),t=setTimeout(()=>controller.abort(),12000);
+  const controller=new AbortController(),t=setTimeout(()=>controller.abort(),url.endsWith('/local-https')?65000:12000);
   try{
     const r=await fetch(url,{headers,method:data?'POST':'GET',body:data&&JSON.stringify(data),signal:controller.signal});
     const result=await r.json();
-    if(!r.ok)throw Object.assign(new Error(result.error||'请求未完成'),{status:r.status});
+    if(!r.ok)throw Object.assign(new Error(result.error||'操作未完成'),{status:r.status});
     return result;
-  }catch(e){if(e.status)throw e;throw Error('连接失败，请检查网络或重试。')}
+  }catch(e){if(e.status)throw e;throw Error('连接失败，请检查网络后重试。')}
   finally{clearTimeout(t)}
 }
 function accept(room,result){
@@ -163,12 +172,12 @@ async function perform(type,data={}){
     data.showSteps=true;data.settlementMode='confirm';data.itemStage=true;data.initiative=true;data.waitForSettlement=true;
     if(data.force&&state.phase==='rations')data.fallbackRations='available';
   }
-  if(document.body.classList.contains('offline'))throw Error('正在重新连接。请等进度同步后再操作。');
+  if(document.body.classList.contains('offline'))throw Error('正在重连，请稍候。');
   const expected=expectedTypes.includes(type)&&host?{expectedVersion:modal.open?editVersion:state.version}:{};
   let r;
   try{r=await request(api+'/action',{type,...expected,...data},token)}
   catch(e){
-    if(!e.status){await connectSnapshot();throw Error('连接中断，提交结果待核对。请检查当前状态后再操作。')}
+    if(!e.status){await connectSnapshot();throw Error('连接中断，请先确认刚才的操作是否生效。')}
     throw e;
   }
   if(!used||used!==token)return;
@@ -231,11 +240,11 @@ function render(html){
     }
   }
   if(!cfg?.persistent){
-    const preview=document.createElement('div');preview.className='preview';preview.textContent='预览房间 · 仅临时保存';
+    const preview=document.createElement('div');preview.className='preview';preview.textContent='预览模式 · 重启服务后进度会丢失';
     root.append(preview);
   }
   document.body.classList.toggle('mobile',phone);
-  syncRecap(root,state,phone);
+  syncRecap(root,state,phone,host?act=>lock(()=>click({act})):null);
   syncJourney(state);
   if(showFinalMap&&state?.phase==='ended'&&state.journeys?.length){showFinalMap=false;openJourney(state)}
 }
@@ -284,6 +293,7 @@ function refreshTrade(s,old){
   if(added)notify(num(added.from)+' 号'+(added.want?'想用'+added.item+'换你的'+added.want:'请求交易'+added.item+'，请确认'));
   else if(next&&next.id!==old?.sheet?.plan?.tradeReply?.id)notify(next.text);
 }
+const roomTitle=s=>code+' · '+ui.stage(s)+(phone?' · 禁闭逃杀':watching?' · 大屏':' · 主持台');
 function paint(s){
   if(state&&s.version<state.version)return;
   if(phone&&!s.me){erase();modal.close();entry();return}
@@ -316,7 +326,7 @@ function paint(s){
     prefs=s.prefs||legacyPrefs;
     if(modal.open&&modal.dataset.kind==='settings'&&old){
       if(s.capacity!==old.capacity||s.passwordRequired!==old.passwordRequired||JSON.stringify(s.prefs)!==JSON.stringify(old.prefs)){
-        modal.close();notify('对局设置已更新，请重新打开核对。');
+        modal.close();notify('设置已更改，请重新打开查看。');
       }else{
         // New arrivals may rule out a smaller capacity without changing the host's draft.
         refreshSeats?.(s.players.length);
@@ -326,6 +336,17 @@ function paint(s){
   }
   if(old?.phase==='lobby'&&s.phase!=='lobby')$('#toast').className='';
   if(phone)drafts.sync(s);
+  if(phone&&modal.open&&modal.dataset.kind==='records'){
+    if(!s.sheet||s.me!==old?.me||s.sheet.seat!==old?.sheet?.seat)modal.close();
+    else if(s.phase!==old?.phase||JSON.stringify(s.sheet.records)!==JSON.stringify(old?.sheet?.records)){
+      const body=modal.querySelector('.dialog-body'), selected=body.querySelector('.pr-log')?.dataset.round;
+      const open=body.querySelector('details.pr-trip')?.open,offset=modal.scrollTop;
+      body.innerHTML=play.panes('logs',s,selected)[1];
+      const trip=body.querySelector('details.pr-trip');
+      if(open&&trip)trip.open=true;
+      modal.scrollTop=offset;
+    }
+  }
   if(s.phase!=='items')items.resetItems();
   if(phone&&old?.phase!=='lobby'&&s.phase==='lobby'&&old)forgetDraft(s);
   if(modal.open&&['sheet','draw'].includes(modal.dataset.kind)){
@@ -340,6 +361,8 @@ function paint(s){
   if(phone&&modal.open&&modal.dataset.kind==='advice'&&
     (!s.checks?.openingPending||s.sheet?.ready||s.sheet?.job!==old?.sheet?.job))modal.close();
   if(phone)updateReference(s,old);
+  if(phone&&s.autoAdvance&&reference.open&&reference.dataset.hub==='plaza'&&
+      (s.giftDecision||s.sheet?.gift&&!s.sheet.gift.stat||s.phase==='playback'&&old?.phase==='turn'))reference.close();
   if(modal.open&&modal.dataset.kind==='confirm'&&['items','rations'].includes(s.phase)&&s.version!==editVersion)modal.close();
   if(phone)refreshTrade(s,old);
   if(phone&&alertTurn(s,navigator,!document.hidden)){
@@ -349,6 +372,10 @@ function paint(s){
   }
   render(phone?view.phoneView(s):view.board(s,host,cfg,invite(),prefs));
   if(phone){
+    if(s.plaza){
+      plaza??=createPlazaUI({notify,reference});
+      plaza.sync(s,token);
+    }else if(old?.plaza)plaza?.sync(null);
     const tips=openingTips(s,old,play.row(s.sheet?.job)[2]);
     if(tips)pendingAdvice={job:s.sheet.job,me:s.me,code:s.code,tips};
     if(!s.checks?.openingPending||s.sheet?.ready||pendingAdvice?.job!==s.sheet?.job)pendingAdvice=null;
@@ -369,12 +396,12 @@ function paint(s){
   music?.update(s,old);
   if(changed&&phone)window.scrollTo(0,0);
   if(review&&modal.open&&modal.dataset.kind==='review')rec.review();
-  document.title=code+' · '+stages[s.phase]+' · 主持台';
+  document.title=roomTitle(s);
   tick();
 }
 function scheduleBot(s){
   clearTimeout(robotTimer);
-  if(s.phase!=='turn'||s.remaining!==null||done(s)||!s.players.some(p=>p.bot&&p.seat===s.current))return;
+  if(s.autoAdvance||s.phase!=='turn'||s.remaining!==null||done(s)||!s.players.some(p=>p.bot&&p.seat===s.current))return;
   robotTimer=setTimeout(()=>{
     if(state!==s||document.body.classList.contains('offline'))return;
     if(busy||modal.open){scheduleBot(s);return}
@@ -386,13 +413,14 @@ function tick(){
   if(!face||!state){
     const compact=phone&&$('[data-compact-clock]');
     if(compact)compact.hidden=true;
-    reference.querySelector('.ref-turn')?.remove();
+    if(phone&&state&&((state.phase==='turn'&&done(state))||ui.prepOnly(state)))referenceAction(state);
+    else reference.querySelector('.ref-turn')?.remove();
     for(const clock of document.querySelectorAll('dialog[open] [data-panel-time]'))clock.textContent='';
     return;
   }
   const s=state, paused=s.remaining!==null;
   if(s.guided&&s.phase==='turn'&&done(s)){
-    reference.querySelector('.ref-turn')?.remove();
+    referenceAction(s);
     return;
   }
   const left=Math.max(0,Math.ceil((paused?s.remaining:s.deadline-now())/1000));
@@ -424,6 +452,11 @@ function tick(){
   const container=face.closest('.clockface,.phone-phase')||face.parentElement;
   container.classList.toggle('urgent',!paused&&left<=10);
   container.classList.toggle('expired',!paused&&!left);
+  referenceAction(s);
+  const caption=(!left&&!paused?'时间到 · ':'')+roomTitle(s);
+  if(document.title!==caption)document.title=caption;
+}
+function referenceAction(s){
   if(reference.open){
     const mine=s.phase==='turn'&&!done(s)&&me()?.seat===s.current;
     const ration=s.phase==='rations'&&s.checks.rations.required.includes(me()?.seat)&&!s.checks.rations.confirmed.includes(me()?.seat);
@@ -433,7 +466,12 @@ function tick(){
     const trades=s.phase==='talk'&&incoming(s).length;
     const opening=s.checks?.openingPending&&s.sheet&&!s.sheet.ready;
     const gift=s.sheet?.makeup?.stage==='receive'&&!s.sheet.makeup.stat||s.sheet?.gift&&!s.sheet.gift.stat;
-    const action=opening?'选出生地':gift?'选择基因':trades?trades+' 条交易':s.initiative?.pending&&!myCard(s)?'抽顺位':item?'确认道具':mine?'轮到你':ration?'交水粮':dice?'投骰':'';
+    const arranging=s.phase==='talk'&&!s.initiative?.pending&&!s.checks?.openingPending;
+    const prep=arranging&&s.sheet&&(s.sheet.over?'整理背包':s.sheet.points?'分配奖励':
+      s.sheet.job==='意见领袖'&&!s.sheet.shadow&&!s.sheet.plan.orderSet&&s.order.length>1?'排顺位':
+      s.discussion&&!s.discussion.confirmed.includes(s.sheet.seat)?'结束讨论':'');
+    const action=opening?'选出生地':gift?'选择基因':s.giftDecision?'赠送道具':trades?trades+' 条交易':
+      s.initiative?.pending&&!myCard(s)?'抽顺位':item?'确认道具':mine?'轮到你':ration?'交水粮':dice?'投骰':prep;
     if(action&&reference.dataset.hub){
       const el=call||document.createElement('button');
       el.type='button';el.className='ref-turn';el.dataset.act='home';
@@ -445,7 +483,6 @@ function tick(){
       if(!call)reference.querySelector('.dialog-head').append(el);
     }else call?.remove();
   }
-  const caption=(!left&&!paused?'时间到 · ':'')+code+' · '+stages[s.phase]+' · 主持台';if(document.title!==caption)document.title=caption;
 }
 function status(text){
   const online=$('.online');if(online)online.textContent=text||'已连接';
@@ -458,7 +495,7 @@ async function connect(){
   try{
     const r=await fetch(api+'/events',{headers:token?{Authorization:'Bearer '+token}:{},signal:stream.signal});
     if(gen!==sequence)return;
-    if(!r.ok)throw Object.assign(new Error('房间已关闭或凭证已失效'),{status:r.status});
+    if(!r.ok)throw Object.assign(new Error('房间已关闭或需要重新加入'),{status:r.status});
     const reader=r.body.getReader(),decoder=new TextDecoder();
     let buffer='';
     while(gen===sequence){
@@ -470,12 +507,12 @@ async function connect(){
         if(gen!==sequence)return;
         if(line===':locked'){
           if(watching)return screenEntry();
-          if(phone){sequence++;erase();entry();notify('请重新验证身份');return}
+          if(phone){sequence++;erase();entry();notify('请重新加入房间');return}
         }
         if(line.startsWith(':cheer ')&&!phone){ui.fly(JSON.parse(line.slice(7)));continue}
         if(!line.startsWith('data:'))continue;
         const s=JSON.parse(line.slice(5));
-        if(phone&&!s.me){sequence++;erase();modal.close();entry();notify('已离开或已在新设备回座');return}
+        if(phone&&!s.me){sequence++;erase();modal.close();entry();notify('此座位已退出或已在其他设备登录');return}
         status('');paint(s);
       }
     }
@@ -502,7 +539,7 @@ async function lock(fn){
     if(e.status===409&&token&&(e.message.includes('版本')||e.message.includes('进度')||e.message.includes('状态已')||e.message.includes('刷新')||e.message.includes('房间已更新'))){
       drafts.clear();picker.close();
       if(!['personal','claim'].includes(modal.dataset.kind))modal.close();
-      await connectSnapshot();notify('房间进度已变化，已重新同步。请核对后再操作。');return;
+      await connectSnapshot();notify('进度已变化，请核对后再操作。');return;
     }
     if(e.status===401&&token){connect();return}
     if(topPanel().open){
@@ -548,7 +585,7 @@ function memo(){
     const draft=JSON.parse(sessionStorage.getItem(draftKey(state))||'null');
     if(draft&&draft.notes!==state.private.notes&&draft.base===state.private.notes){
       restoreNotebook(draft.notes);f.dataset.dirty='1';
-      f.querySelector('.draft-hint').textContent='已恢复本机草稿，请保存';
+      f.querySelector('.draft-hint').textContent='已恢复未保存的笔记';
     }
   }catch{}
 
@@ -593,6 +630,8 @@ async function sheet(d){
       const [title,body]=play.panes('bag',state);
       dialog(title,body,'sheet');drafts.mark('bag');return
     }
+    if(['air','take','discard'].includes(d.op)&&play.padLoot(state))return click({act:'bag'});
+    if(['discard','pick'].includes(d.op)&&state.sheet.loot.canDraw)return click({act:'bag'});
     if(d.op==='move'){window.scrollTo(0,0);return;}
     if(d.op==='juice'&&!d.cancel&&moreDrinks(state,state.sheet.plan.juice.length))return click({act:'juice'});
     if(d.op==='skill'){
@@ -614,8 +653,8 @@ function swipeBy(direction){
   const panel=topPanel();
   if(!phone||!state?.me||picker.open||jobInfo.open||(panel.open&&!panel.dataset.hub))return;
   const active=panel.open?panel.dataset.hub:'home';
-  const pages=['home','map',state.sheet?'skill':'guide','public','private'];
-  const index=active==='guide'?2:pages.indexOf(active);
+  const pages=['home',...(state.plaza?['plaza']:[]),'map',state.sheet?'skill':'guide','public','private'];
+  const index=pages.indexOf(active==='guide'&&state.sheet?'skill':active);
   if(index===-1)return;
   const tab=pages[(index+direction+pages.length)%pages.length];
   lock(async()=>{
@@ -688,6 +727,10 @@ async function click({act,id,seat,tab,tradeId}){
       localStorage.floorAvatar=face;
       return;
     }
+    case 'plaza':
+      if(!s?.plaza||!plaza||!me())return;
+      if(modal.open){drafts.hold();modal.close()}
+      return dialog('语音广场',plazaPanel(),'plaza');
     case 'journey':return openJourney(s);
     case 'home':{
       const wasHome=!reference.open&&!modal.open;
@@ -702,7 +745,7 @@ async function click({act,id,seat,tab,tradeId}){
     }
     case 'fillOrder':{
       const waiting=s.players.filter(p=>!p.bot&&!s.initiative.revealed.some(row=>row.seat===p.seat));
-      return confirm('代抽剩余顺位卡',waiting.map(p=>num(p.seat)).join('、')+' 号还没抽卡。只为未抽的玩家分配剩余牌，随后开始自由讨论。','fillOrderOK','代抽并开始讨论');
+      return confirm('代抽剩余顺位卡',waiting.map(p=>num(p.seat)).join('、')+' 号还没抽，其他人的顺位不变。','fillOrderOK','代抽剩余顺位');
     }
     case 'fillOrderOK':return perform('initiative',{fill:true,round:s.round,expectedVersion:editVersion});
     case 'stepItem':items.stepItem(s,id);return paint(s);
@@ -764,7 +807,7 @@ async function click({act,id,seat,tab,tradeId}){
     case 'approveMakeup':case 'rejectMakeup':
       if(!host||!s.giftReview||modal.dataset.kind!=='reviewMakeup')return;
       await perform(act,pos);return notify(act==='approveMakeup'?'补送已完成':'已取消补送');
-    case 'recycle':return confirm('使用循环回收装置','每轮随机取回 1 张消耗牌。'+(s.sheet.weight>=s.sheet.load&&!s.sheet.bag.includes('次元口袋')?'超重拿不到，仍消耗次数。':''),'recycleOK','确认回收');
+    case 'recycle':return confirm('回收 1 张道具？','从已消耗的道具中随机抽取。'+(s.sheet.weight>=s.sheet.load&&!s.sheet.bag.includes('次元口袋')?'装不下也会用掉本轮机会。':''),'recycleOK','确认回收');
     case 'recycleOK':return sheet({op:'recycle'});
     case 'dogOK':
       if(s.sheet?.job!=='驯兽师'||modal.dataset.kind!=='confirm'||editVersion!==s.version)
@@ -773,9 +816,14 @@ async function click({act,id,seat,tab,tradeId}){
     case 'accept':case 'reject':return sheet(tradeResponse(s,act,id,tradeId));
     case 'air':return sheet({op:act,round:+id});
     case 'ground':return sheet({op:'take',item:id});
-    case 'discard':return confirm('确认丢弃','将 1 张'+id+'留在当前房间？','discardOK','确认丢弃',id);
+    case 'discard':{
+      const x=s.sheet;
+      const consequence=x.location==='202'?'其他玩家可直接拾取。':
+        x.loot.remaining!==undefined?'会混入本房牌堆。':'会留在当前房间。';
+      return confirm('丢弃 1 张'+id+'？',consequence,'discardOK','丢弃',id);
+    }
     case 'discardOK':return sheet({op:'discard',item:id});
-    case 'gold':return confirm('使用金条','消耗 1 金条，查看库存并挑选 1 张非金条道具。不占普通抽卡次数。','goldOK','确认使用');
+    case 'gold':return confirm('使用 1 根金条？','查看全部道具，额外拿 1 张非金条牌。不占抽卡次数。','goldOK','使用金条');
     case 'goldOK':return sheet({op:'gold'});
     case 'reload':return location.reload();
     case 'create':return dialog('创建房间',createForm(),'create');
@@ -784,17 +832,17 @@ async function click({act,id,seat,tab,tradeId}){
     case 'full':
       if(document.fullscreenElement)return document.exitFullscreen();
       if(document.documentElement.requestFullscreen)return document.documentElement.requestFullscreen();
-      return notify('浏览器未提供全屏功能');
+      return notify('当前浏览器不支持全屏');
     case 'archives':return archives();
     case 'undo':case 'redo':{
       const label=act==='undo'?'撤销':'重做';
       const target=act==='undo'?s.undoLabel:s.redoLabel;
       if(!target)return;
-      return confirm(label+'上一步',label+'「'+target+'」？所有设备将同步到恢复后的进度。计时将暂停，核对后再继续。',act==='undo'?'applyUndo':'applyRedo','确认'+label);
+      return confirm(label+'上一步',label+'「'+target+'」？全员进度都会改变，计时将暂停。',act==='undo'?'applyUndo':'applyRedo','确认'+label);
     }
     case 'applyUndo':case 'applyRedo':{
       await perform(act==='applyUndo'?'undo':'redo');
-      return notify('进度已更新，请核对当前阶段');
+      return notify('已'+(act==='applyUndo'?'撤销':'重做')+'，请核对进度');
     }
     case 'close':{
       const el=topPanel();
@@ -814,7 +862,22 @@ async function click({act,id,seat,tab,tradeId}){
       const set=new Set(s.flags);if(!set.delete(id))set.add(id);
       await perform('publish',{...pos,flags:[...set]});return notify('已更新全场楼层标记');
     }
-    case 'qr':return dialog('扫码入座或回座',view.qrLarge(invite()),'qr');
+    case 'localVoice':{
+      if(!host||!cfg.localVoice||!s.plaza)return;
+      dialog('手机开麦','<p>正在准备开麦二维码…</p>','localVoice');
+      try{
+        cfg.voice=await request(api+'/local-https',{},token);
+        if(modal.open&&modal.dataset.kind==='localVoice')dialog('手机开麦',view.voiceInvite(cfg.voice,code),'localVoice');
+      }catch(e){
+        if(modal.open&&modal.dataset.kind==='localVoice')dialog('手机开麦','<p>'+esc(e.message)+'</p>'+btn('localVoice','重试','secondary'),'localVoice');
+      }
+      return;
+    }
+    case 'voiceMode':
+      if(host&&cfg.voice)return dialog('手机开麦',view.voiceInvite(cfg.voice,code,id==='test'),'localVoice');
+      return;
+    case 'qr':return dialog('扫码入座或回座',view.qrLarge(invite())+
+      (host&&s.plaza&&cfg.localVoice?btn('localVoice','手机开麦','text','lock'):''),'qr');
     case 'copy':
       try{await navigator.clipboard.writeText(invite());notify('已复制入房链接');if(modal.open)modal.close()}
       catch{dialog('入房链接','<input readonly value="'+esc(invite())+'">');modal.querySelector('input').select()}
@@ -861,7 +924,7 @@ async function click({act,id,seat,tab,tradeId}){
       if(recordScan()){
         clearTimeout(noteTimer);
         await saveNotes($('#notes'));
-        notify('基因快照已记入第 '+s.round+' 轮');
+        notify('已记入第 '+s.round+' 轮笔记');
       }
       return;
     }
@@ -897,13 +960,21 @@ async function click({act,id,seat,tab,tradeId}){
     }
     case 'reorder':if(phone)return sheet({op:'order',order});return perform('order',{...pos,order});
     case 'pause':case 'resume':case 'extend':return perform(act,pos);
+    case 'discussion':
+      if(!s.discussion)return;
+      return perform('discussion',{...pos,expectedVersion:s.version,ready:!s.discussion.confirmed.includes(s.sheet.seat)});
+    case 'passGift':return sheet({op:'passGift'});
     case 'done':
       if(s.guided){
         confirmPos=pos;
         return dialog('确认本轮行动',endChoices(s),'confirm');
       }
       return perform('done',pos);
-    case 'doneOK':return perform('done',{...confirmPos,expectedVersion:editVersion});
+    case 'doneOK':
+      await perform('done',{...confirmPos,expectedVersion:editVersion});
+      if(state?.plaza&&!state.giftDecision&&state.phase==='turn'&&state.round===s.round&&state.sheet?.plan?.vote&&
+         state.finished.includes(me()?.seat)&&!reference.open&&!modal.open)return click({act:'plaza'});
+      return;
     case 'advance':
       if(s.phase==='playback'){
         if($('.rc-reader .rc-stage'))return confirm('提前结束本段播放？','手机操作将开始计时。已播结果可回看。','advanceOK',advanceText(s));
@@ -911,26 +982,28 @@ async function click({act,id,seat,tab,tradeId}){
       }
       if(s.phase==='items'){
         const c=s.checks.items,missing=c.required.filter(n=>!c.confirmed.includes(n));
-        return missing.length?confirm(missing.join('、')+' 号未确认道具','将按预选结算，没选就不使用。0 血玩家可能因此变成暗影。','force','按预选结算'):
-          confirm('确认使用道具','按本次选择消耗道具。有果汁时请逐瓶投骰，再检查生死。','advanceOK','结算道具');
+        return missing.length?confirm(missing.join('、')+' 号未确认道具','按预选结算，没选就不用。0 血玩家可能因此变成暗影。','force','按预选结算'):
+          confirm('确认使用道具','按所选数量使用道具。果汁逐瓶投骰后判定生死。','advanceOK','结算道具');
       }
       if(s.phase==='rations'){
         const c=s.checks.rations,missing=c.required.filter(n=>!c.confirmed.includes(n));
-        return missing.length?confirm(missing.join('、')+' 号未确认水粮','仅为这些玩家代交，每人从背包取最多 1 水、1 粮。','force','代交并结算'):
-          confirm('结算水粮？','全员已确认，将按各自选择消耗水粮。','advanceOK','结算水粮');
+        return missing.length?confirm(missing.join('、')+' 号未确认水粮','只代交未确认玩家的水粮，每人最多各 1 张。','force','代交并结算'):
+          confirm('结算水粮？','将按每个人的选择扣除水粮。','advanceOK','结算水粮');
       }
       if(s.phase==='dice'){
         if($('.rt-rolling')?.getAnimations({subtree:true}).some(a=>a.playState==='running'&&a.effect.getTiming().iterations!==Infinity))return notify('请等骰子落定');
         return perform('advance',pos);
       }
-      if(s.guided&&s.phase==='talk'&&s.checks.warning)return confirm('还有玩家未就绪',s.checks.warning+'建议取消后等待。强制推进会让未加点玩家使用 3 / 3 / 4 和 103 房，背包超重时无法结束讨论。','force','仍要推进');
+      if(s.guided&&s.phase==='talk'&&s.checks.warning)return confirm('还有玩家未就绪',s.checks.warning+'继续后，未加点的玩家将从 103 出发，武力 3、速度 3、负重 4。超重仍需先整理背包。','force','仍要推进');
       if(s.checks?.openingPending)return confirm('锁定加点和出生房？','先结算同房战斗，再抽第 1 轮顺位卡。','advanceOK','结算并公示');
       if(s.guided&&s.phase==='turn'&&done(s)&&s.checks.warning)return confirm('仍有玩家未确认',s.checks.warning+'强制结算将取消未确认的赠礼。','force','取消未确认赠礼并结算');
       if(s.guided&&s.phase==='turn'&&done(s)){
         const reminder=!s.demo&&s.publicJobs?.includes('慈善家')?'请先确认慈善家已送礼或放弃。':'';
-        return confirm('开始八步结算',reminder+(s.checks.interactive?'先播放前五步，播放期间不计时。':'结算结果会显示在大屏，可撤销和重做。'),'advanceOK','开始结算');
+        return confirm('开始八步结算',reminder+(s.checks.interactive?'播放到需确认的步骤时，玩家在手机上选择。':'结果将在大屏公示。'),'advanceOK','开始结算');
       }
-      if(s.phase==='turn'&&!done(s)&&!s.demo)return confirm(num(s.current)+' 号尚未确认','请先与玩家核对。代为确认会结束本次行动。','force','代为确认');
+      if(s.discussion&&s.discussion.total>s.discussion.confirmed.length)
+        return confirm('提前结束讨论？','还有 '+(s.discussion.total-s.discussion.confirmed.length)+' 人未结束，未确认的交易将取消。','advanceOK','进入行动');
+      if(s.phase==='turn'&&!done(s)&&!s.demo)return confirm(num(s.current)+' 号尚未确认','代为确认会结束该玩家本次行动。请先与本人核对。','force','代为确认');
       if(s.phase==='review')return confirm('确认第 '+s.round+' 轮结算','请核对'+(s.guided?'全员血量和毒气楼层':'公示内容和分数')+'，确认后保存本轮记录。','advanceOK',advanceText(s));
       return perform('advance',{...pos,force:s.demo});
     case 'force':case 'advanceOK':return perform('advance',{...confirmPos,force:act==='force'});
@@ -1006,7 +1079,7 @@ document.addEventListener('submit',e=>{
       notify('对局设置已保存');
     }else if(f.id==='publish'){
       await perform('publish',{...locationFields(state),notice:d.notice,flags:fd.getAll('flag'),scores:state.guided?[]:state.players.map(p=>({seat:p.seat,score:Number(d['score'+p.seat])}))});
-      notify('公示已同步');
+      notify('已公示');
     }
   });
 });
@@ -1069,7 +1142,7 @@ window.addEventListener('pageshow',e=>{if(e.persisted)connect()});
 window.addEventListener('online',connect);
 async function initMusic(){
   try { music=(await import('./screen-music.js')).screenMusic(notify,cfg.build,code); }
-  catch { notify('音乐控件未加载，可刷新页面重试。'); }
+  catch { notify('音乐暂不可用，请刷新后重试。'); }
 }
 async function boot(){
   if(host||watching)sound.wireSound(watching,notify);

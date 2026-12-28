@@ -5,12 +5,26 @@
 }
 .join-profile{display:flex;gap:12px;align-items:flex-end}
 .join-profile label{flex:1;min-width:0}
-.join-face{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;
-  width:64px;font-size:13px;line-height:1.35;color:var(--cyan);font-weight:650}
-.join-face>.avatar{width:51px;border-radius:14px}
-.face-stack{display:block;width:64px;height:51px;position:relative}
-.face-stack>.avatar{position:absolute;width:41px;left:1px;top:3px;transform:rotate(-9deg)}
-.face-stack>.avatar+.avatar{left:auto;right:0;top:7px;transform:rotate(8deg);box-shadow:-3px 0 0 #121f35}
+/* Each portrait chooses both the profile picture and its plaza companion. */
+.join-face{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;
+  width:82px;font-size:13px;line-height:1.35;color:var(--cyan);font-weight:650}
+.face-pair{width:100%;display:flex;align-items:center;justify-content:space-between}
+.face-pair>.avatar{width:44px;border-radius:12px}
+.face-pair>.px-sprite{width:36px;height:48px}
+.px-sprite{width:100%;height:100%;display:block;flex:none;pointer-events:none;overflow:visible}
+.px-spirit{filter:drop-shadow(0 0 2px #ae82ff)}
+.px-spirit .px-upper{opacity:.8}
+.left>.px-sprite{transform:scaleX(-1)}
+@media(prefers-reduced-motion:no-preference){
+  .walking>.px-sprite .px-upper{animation:px-hop .18s steps(1) infinite}
+  .walking>.px-sprite :is(.px-leg-a,.px-leg-b),
+  .walking>.px-sprite :is(.px-arm-a,.px-arm-b){animation:px-step .36s steps(1) infinite}
+  .walking>.px-sprite :is(.px-leg-b,.px-arm-a){animation-delay:-.18s}
+  .walking>.px-sprite :is(.px-arm-a,.px-arm-b){animation-name:px-swing}
+}
+@keyframes px-hop{50%{transform:translateY(-1px)}}
+@keyframes px-step{0%{transform:translate(-1px,-2px)}25%{transform:translate(1px,-1px)}50%{transform:translate(1px,0)}75%{transform:translate(-1px,0)}}
+@keyframes px-swing{0%{transform:translateX(-1px)}25%{transform:translateX(0)}50%{transform:translate(1px,-1px)}75%{transform:translateX(0)}}
 .face-trigger{
   position:relative;display:grid;place-items:center;min-width:44px;min-height:44px;
   margin-inline:-3px 0;flex:none;overflow:visible
@@ -25,19 +39,25 @@
 }
 .face-tabs button{font-size:15px;min-height:44px;color:#bed1e7;font-weight:620;border-radius:10px}
 .face-tabs button[aria-pressed=true]{background:#83e8dd;color:#0f2535}
-.face-grid{
-  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
-  gap:clamp(7px,2.3vw,14px);padding-inline:1px
+.face-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(6px,1.7vw,11px)}
+.face-option{
+  position:relative;display:flex;align-items:center;justify-content:space-between;
+  min-height:48px;min-width:0;padding:5px;border-radius:12px;
+  background:linear-gradient(120deg,#2b415d,#122339);border:1px solid #425b79
 }
-.face-grid:has(>.face-option:nth-child(10):last-child){grid-template-columns:repeat(5,minmax(0,1fr))}
-.face-option{padding:3px;border-radius:20%;position:relative;aspect-ratio:1;min-width:0}
-.face-option .avatar{width:100%;border:none;border-radius:19%;box-shadow:0 4px 8px #02091666}
-.face-option[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--cyan)}
+.face-option .avatar{width:52%;border:none;border-radius:9px;box-shadow:0 4px 8px #02091666}
+.face-option .px-sprite{width:43%;height:auto;aspect-ratio:3/4;filter:drop-shadow(0 2px 1px #02091670)}
+.face-option[aria-pressed=true]{background:#1e4e5d;border-color:var(--cyan);box-shadow:inset 0 0 0 1px var(--cyan)}
 .face-option>.ico{
-  width:23px;height:23px;position:absolute;right:-2px;bottom:-2px;
-  background:var(--cyan);color:#0a2032;padding:4px;border-radius:50%;box-shadow:0 0 0 2px #152740
+  width:20px;height:20px;position:absolute;left:1px;bottom:1px;
+  background:var(--cyan);color:#0a2032;padding:3px;border-radius:50%;box-shadow:0 0 0 2px #152740
 }
-@media(hover:hover){.face-option:hover{background:#95e9ff8a}}
+@media(min-width:510px){.face-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(hover:hover){.face-option:hover{background:#335778;border-color:#74b3cd}}
+@media(max-width:360px){
+  .face-option{padding:3px}
+  .face-tabs button{font-size:14px}
+}
 .face-reset{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;
   font-size:15px;color:#bcd2ea;border-radius:10px;background:#1e334d}
 .face-reset[aria-pressed=true]{color:var(--cyan)}

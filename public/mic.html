@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0a1426">
+  <title>手机试麦 · 禁闭逃杀</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/mic.css">
+  <script defer src="/mic.js"></script>
+</head>
+<body>
+  <main>
+    <div class="brand">禁闭逃杀 <span>语音广场</span></div>
+    <section aria-labelledby="title">
+      <div class="icon">
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+          <rect x="11" y="3" width="10" height="17" rx="5"/>
+          <path d="M6 14v1a10 10 0 0 0 20 0v-1M16 25v4m-5 0h10"/>
+        </svg>
+      </div>
+      <h1 id="title">手机试麦</h1>
+      <p id="status" role="status">允许使用麦克风后，说句话试试</p>
+      <div class="label">输入音量<span id="time">15 秒后自动停止</span></div>
+      <div id="level" role="meter" aria-label="麦克风输入音量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div>
+      <button id="toggle" type="button">开始测试</button>
+      <a id="join" href="/join">加入房间</a>
+    </section>
+    <footer>只在本机测音量，不录音、不上传</footer>
+  </main>
+</body>
+</html>

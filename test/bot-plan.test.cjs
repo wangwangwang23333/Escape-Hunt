@@ -11,9 +11,9 @@ function board(fields={},state={}) {
   return {room,s};
 }
 
-test('同一位置缺水粮先留餐厅，补给充足后封餐厅，当轮即将上交的水粮不算储备',()=>{
-  const {room,s}=board();
-  for (const bag of [[],['水','粮食'],['水','粮食','水','粮食']]) {
+test('同一起点按上交后可维持的轮数保留餐厅，余粮充足或末轮时允许进攻 B2',()=>{
+  const {room,s}=board({load:6},{round:4});
+  for (const bag of [[],['水','粮食'],['水','粮食','水','粮食'],['水','粮食','水','粮食','水','粮食']]) {
     s.bag=bag;
     const goal=nextGoal(room,s);
     if(bag.length<=2){
@@ -21,7 +21,8 @@ test('同一位置缺水粮先留餐厅，补给充足后封餐厅，当轮即�
       assert.notEqual(vote(room,s,goal),'B2');
     }else{
       assert.equal(goal,'B107');
-      assert.equal(vote(room,s,goal),'B2');
+      if (bag.length===4) assert.notEqual(vote(room,s,goal),'B2');
+      else assert.equal(vote(room,s,goal),'B2');
     }
   }
   room.round=6;

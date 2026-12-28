@@ -14,7 +14,7 @@ export const hostPrompts={
   settle:['开始八步结算','先播放前 5 步，再开启手机操作。','开始结算'],
   rations:['确认水粮','按四位玩家提交的选择扣除水粮。','结算水粮'],
   items:['确认使用道具','按四位玩家提交的用量结算。','结算道具'],
-  review:['确认本轮结算','保存本轮记录并开始下一轮？','确认进入第 3 轮']
+  review:['确认本轮结算','进入第 3 轮，重新抽顺位卡？','确认进入第 3 轮']
 };
 const names=['青空','可可','北辰','松子'];
 const examples={
@@ -23,7 +23,7 @@ const examples={
   birth:['全员就绪','锁定出生房和基因','103 发生战斗','01 号生命 10 → 8，感染伤害从行动后算起'],
   order:['每人抽一张','抽完再开始讨论','抽卡进度','0 / 4 已抽','4 / 4 已抽，开始讨论'],
   trade:['自由讨论','顺位以双方确认后为准','本轮顺位','01 号排第 3 位','01 号与 02 号互换顺位'],
-  equip:['负重检查','整理完背包后行动','核对就绪状态','还有 1 人待确认','全员就绪，轮到 01 号'],
+  equip:['负重检查','整理完背包后行动','等待玩家整理背包','还有 1 人待确认','全员就绪，轮到 01 号'],
   move:['第 1 位行动','01 号选择路线','01 号行动中','移动路线保密','移动完成，继续房间行动'],
   special:['通路图','查看楼层与通路','可跨层的装备','绳索可省去绕路，跨层仍计步'],
   room:['九层地图','每间功能房都有说明','201 基因库','武力、速度、负重各 +1'],
@@ -34,7 +34,7 @@ const examples={
   notes:['往轮记录','查看公开血量变化','第 1 轮回顾','02 号生命 10 → 8'],
   vote:['投票进行中','投票后还要点「我已完成」','01 号行动中','等待 01 号投票','本轮投票已提交，结算时公布毒区'],
   done:['01 号行动中','下一位是 03 号','本轮行动','等待 01 号完成','01 号完成，轮到 03 号'],
-  settle:['全员已提交','核对完毕即可开始','第 1 步 · 房间','前 5 步由系统依次处理'],
+  settle:['全员已提交','核对完毕即可开始','第 1 步 · 房间','看完毒气结算，在手机确认水粮'],
   battle:['第 2 步 · 战斗','同房存活玩家比较战斗力','B107 发生战斗','01 号生命 8 → 3'],
   shadow:['第 3 步 · 暗影','同房吸取生命','B107 暗影吸血','两名存活玩家各失去 1 血'],
   rocket:['第 4 步 · 火箭筒','按行动时的选择结算','B204 受到袭击','01 号生命 8 → 4'],
@@ -42,15 +42,15 @@ const examples={
   rations:['第 6 步 · 水粮','手机确认，房主结算','核对交付','等待 01 号确认','水粮交齐，免扣生命'],
   items:['第 7 步 · 道具','按本轮选择结算','道具确认','等待 01 号确认','01 号药片回血 6 → 8，02 号使用肾上腺素'],
   juice:['第 7 步 · 果汁','使用者在手机逐瓶投骰','投骰进度','等待 01 号投骰'],
-  death:['第 8 步 · 生死','使用道具后再判定','03 号成为暗影','下一轮从 B701 出发'],
-  revive:['复活检查','累计吸血达到 2 点','03 号复活','生命 2 点，本轮免毒气和水粮'],
-  review:['本轮结算','检查八步报告','结算已确认','本轮存档，下一轮重抽顺位'],
+  death:['第 8 步 · 生死','使用道具后再判定','04 号成为暗影','下一轮从 B701 出发'],
+  revive:['第 8 步 · 复活','累计吸血达到 2 点','03 号在 B107 复活','恢复 2 血，下轮免毒气和水粮'],
+  review:['本轮结算','检查八步报告','结算已确认','下一轮重抽顺位'],
   final:['终局','按名次分配积分','最终排名','01 号夺冠，获得 9 分。点地图回看行动。'],
   recovery:['回座申请','当面核验申请的座位','回座核验','等待 01 号申请','座位和笔记已恢复']
 };
 const hpStart={
   lobby:[10,10,10,10],setup:[10,10,10,10],birth:[10,10,10,10],
-  notes:[8,8,7,6],shadow:[8,8,0,6],items:[6,8,7,6],death:[8,8,0,6],
+  notes:[8,8,7,6],shadow:[8,8,0,6],items:[6,8,7,6],death:[8,8,7,0],
   revive:[8,8,0,6],final:[9,8,0,6]
 };
 const hpNext={battle:[3,8,7,6],birth:[8,10,10,10],shadow:[7,7,0,6],rocket:[4,8,7,6],gas:[6,8,7,6],
@@ -93,7 +93,7 @@ function demoList(id,pc,phone,choice){
     const state=rowStatus(id,n,pc,phone,choice);
     const mark=id==='birth'&&pc?statusBadges({phase:'talk',checks:{infected:[[1,1]]}},n):
       id==='items'&&pc&&phone?statusBadges({phase:'review',checks:{adrenaline:{pending:[2]}}},n):'';
-    const who=id==='gift'?2:id==='shadow'||id==='death'||id==='revive'?3:1;
+    const who=id==='gift'?2:id==='death'?4:id==='shadow'||id==='revive'?3:1;
     const name=id==='lobby'&&n===1?(choice.joined?choice.nickname:''):names[n-1];
     return '<div class="tour-seat'+(who===n?' selected':'')+'">'+avatar(n,shadow)+
       '<strong>'+num(n)+' '+esc(name)+mark+'</strong><i style="--life:'+hp*10+'%"></i>'+
@@ -132,7 +132,7 @@ export function demoBoard(step,pc,phone,choice={}){
   const track=marks[id]?'<div class="tour-strip">'+steps.map((name,i)=>'<span class="'+(i+1===marks[id]?'picked':i<marks[id]?'past':'')+'">'+name+'</span>').join('')+'</div>':'';
   const fx=pc&&(id==='rocket'?effectHTML(3,'火箭筒袭击 · B204'):id==='gas'?effectHTML(4,'新增毒气楼层 · B3'):'');
   const clock=marks[id]&&marks[id]<=5?'':group==='开局'?'10:00':id==='order'||group==='结算'?'01:30':group==='讨论'?'05:00':group==='行动'?'01:00':'';
-  return '<div class="tour-pc-top">'+icon('screen')+'电脑端 <span>4 人独立示例</span><strong>'+clock+'</strong></div>'+
+  return '<div class="tour-pc-top">'+icon('screen')+'电脑端 <span>4 人练习</span><strong>'+clock+'</strong></div>'+
     '<div class="tour-board-body">'+(pc&&['move','special','room'].includes(id)?miniMap({flags:[]}):demoList(id,pc,phone,choice))+
     '<div class="tour-card'+(pc?' done':'')+'" '+(pc?'data-demo-result="pc"':'')+'>'+
     '<h3>'+esc(prompt?prompt[0]:pc?result:initial)+'</h3><p>'+esc(detail)+'</p>'+

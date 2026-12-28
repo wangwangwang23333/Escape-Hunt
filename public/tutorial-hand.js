@@ -1,6 +1,6 @@
 import {num,floors} from './shared.js';
 import {avatar} from './avatars.js';
-import {thumbnail} from './cards.js';
+import {thumbnail,juiceEffects,juiceMethod} from './cards.js';
 
 // Only the local scene state changes during practice. The deck is fixed so a
 // replay always reveals the same cards, regardless of the order of taps.
@@ -43,9 +43,9 @@ const order={
       result:`本轮第 ${s.rank} 位，座号仍是 01`,
       html:body(done?
         `<div class="th-rank th-flip"><small>我的顺位</small><b>${num(s.rank)}</b></div>`+sequence(queue):
-        row(avatar(1),'01 青空','座号固定，每轮重新抽顺位','我的座位')+
+        row(avatar(1),'01 青空','每轮重抽顺位','我的座位')+
         deck('order',s.back?[s.back-1]:[],4)+
-        hint(s.back?'翻开后锁定本轮顺位。':'牌背数字是位置，翻开才知道顺位。'))
+        hint(s.back?'翻开后锁定本轮顺位。':'翻出几，就排第几位行动。'))
     };
   },
   act(s,key){const n=seats.find(i=>key==='order-'+i);if(n)s.back=n},
@@ -86,7 +86,7 @@ const equip={
       result:'已丢弃 1 张'+s.drop+'，负重恢复正常',
       html:body(`<div class="th-load${done?'':' th-heavy'}">${caption('背包 · '+(done?4:5)+' / 4',done?'已满载':'超重 1 点')}<i></i></div>`+
         (done?stock:`<div class="th-discards">${stock}</div>`)+
-        row(thumbnail('果汁'),'果汁 × 2','饮品师免负重','占用 0'))
+        row(thumbnail('果汁'),'果汁 × 2','饮品师','免负重'))
     };
   },
   act(s,key){const found=discards.find(([k])=>key==='drop-'+k);if(found)s.drop=found[1]},
@@ -99,13 +99,12 @@ const draw={
   init:()=>({indices:[],items:[]}),
   view(s,done){
     const count=s.indices.length;
-    const faces=s.items.map((item,i)=>`<div class="th-flip"><small>牌背 ${num(s.indices[i]+1)}</small>${thumbnail(item)}<b>${item}</b><small>${effects[item]}</small></div>`).join('');
+    const faces=s.items.map((item,i)=>`<div class="th-flip"><small>${num(s.indices[i]+1)}</small>${thumbnail(item)}<b>${item}</b><small>${effects[item]}</small></div>`).join('');
     return {
       glyph:'act',title:'B107 武器库',disabled:!count,
-      submit:count?'确认抽取 '+count+' 张':'请选择 1 至 2 张',result:'已将 '+count+' 张武器牌收入背包',
+      submit:count?'确认抽取':'请选择 1 至 2 张',result:'已将 '+count+' 张武器牌收入背包',
       html:body(done?`<div class="th-reveal">${faces}</div>`+row(thumbnail('背包'),'背包','两瓶果汁免负重','负重 '+count+' / 4'):
-        caption('剩余 4 张武器牌','已选 '+count+' / 2')+deck('draw',s.indices,2)+
-        hint(count===2?'已到上限。点已选的牌可取消。':'每轮只能抽一次，翻开后不能补抽。'))
+        caption('库存 4 张','已选 '+count+' / 2')+deck('draw',s.indices,2))
     };
   },
   act(s,key){const n=seats.find(i=>key==='draw-'+i);if(n)toggle(s.indices,n-1,2)},
@@ -117,7 +116,6 @@ const draw={
   commit(s){s.items=s.indices.map(i=>weapons[i])}
 };
 
-const drinks=['','丢弃全部道具','无事发生','武力 +1','速度 +1','负重 +1','生命 +2'];
 const sides=[1,2,3,4,5,6];
 const skill={
   init:()=>({to:0,method:'die',chosenMethod:false,faces:[]}),
@@ -125,23 +123,23 @@ const skill={
     const pick=s.method==='skill',count=s.faces.length;
     const targets=seats.map(n=>button('juice-to-'+n,avatar(n)+
       `<span>${num(n)} ${n===1?'我':people[n]}</span>`,n===s.to)).join('');
-    const methods=button('juice-die','普通投骰',!pick)+button('juice-skill','自选三张',pick);
+    const methods=button('juice-die','普通投骰',!pick)+button('juice-skill','选 3 张，抽 1 张',pick);
     const choices=sides.map(n=>{
       const on=s.faces.includes(n);
-      return button('juice-face-'+n,`<b>${n}</b><small>${drinks[n]}</small>`,on,!on&&count===3);
+      return button('juice-face-'+n,`<b>${n}</b><small>${juiceEffects[n-1]}</small>`,on,!on&&count===3);
     }).join('');
     const target=s.to?person(s.to):'请选择目标';
-    const summary=pick?'从 '+s.faces.join('、')+' 中随机抽 1 张':'普通投骰，随机 1～6 点';
+    const summary=juiceMethod(pick?s.faces:null);
     return {
       glyph:'skill',title:'饮品师 · 安排果汁',disabled:!s.to||pick&&count!==3,
       submit:!s.to?'请选择目标玩家':pick&&count<3?'还需选 '+(3-count)+' 张效果卡':'给'+people[s.to]+'预选 1 瓶',
       result:'已预选，第 7 步仍需确认',
-      html:body(done?row(avatar(s.to),target,'果汁目标','1 瓶')+row(thumbnail('果汁'),'结算方式',summary,'第 7 步')+
-        hint('若再安排一瓶，须选择其他存活玩家。'):
+      html:body(done?row(avatar(s.to),target,'果汁目标','1 瓶')+row(thumbnail('果汁'),pick?'随机获得一项效果':'结算方式',summary,'第 7 步')+
+        hint('下一瓶也可以给同一个人。'):
         caption('第 1 瓶 · 选择目标',s.to?target:'可选自己')+
         `<div class="th-targets">${targets}</div><div class="th-pair">${methods}</div>`+
         (pick?caption('随机抽取其中一张','已选 '+count+' / 3')+`<div class="th-faces">${choices}</div>`:
-          hint('普通投骰会随机出现 1～6 点。选择「自选三张」可缩小范围。')))
+          hint('普通投骰有可能丢掉全部道具。')))
     };
   },
   act(s,key){
@@ -154,10 +152,10 @@ const skill={
   },
   next(s){
     if(!s.to)return ['juice-to-2','给 02 可可安排果汁'];
-    if(!s.chosenMethod)return ['juice-skill','切换到「自选三张」'];
+    if(!s.chosenMethod)return ['juice-skill','切换到「选 3 张，抽 1 张」'];
     if(s.method==='skill'&&s.faces.length<3){
       const n=[3,4,6].find(i=>!s.faces.includes(i));
-      return ['juice-face-'+n,'选「'+drinks[n]+'」'];
+      return ['juice-face-'+n,'选「'+juiceEffects[n-1]+'」'];
     }
     return ['submit','确认预选这瓶果汁'];
   }

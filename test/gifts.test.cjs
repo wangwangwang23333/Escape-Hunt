@@ -47,7 +47,7 @@ function table() {
   return {room,a,b,c,act,give,turn,finish,next,view};
 }
 
-test('慈善家送出后阵亡，整轮暗影不算漏送，复活当轮漏送仍可补办',()=>{
+test('慈善家送出后阵亡，整轮暗影不算漏送，复活后首轮漏送仍可补办',()=>{
   const {room,a,b,c,act,give,turn,finish,next,view}=table();
   room.history=[];
   function settleRound(){
@@ -76,9 +76,14 @@ test('慈善家送出后阵亡，整轮暗影不算漏送，复活当轮漏送�
   assert.deepEqual(a.bag,['水']);
   assert.equal(view('a').makeup,undefined);
   assert.throws(()=>act('a','makeupGift',{to:3,item:'水'}),/不能补送/);
-  // Reopening a save from before per-step HP should not manufacture a missed turn.
-  for(const row of room.history)delete row.hpSteps;
+  assert.equal(room.history[1].scores[0].score,2);
+  // Old saves without per-step snapshots still had zero HP before the next round.
+  const current=room.history;
+  room.history=structuredClone(current);
+  for(const row of room.history) delete row.hpSteps;
+  room.history[1].scores[0].score=0;
   assert.equal(view('a').makeup,undefined);
+  room.history=current;
   room.phase='turn';
   [a.location,b.location,c.location]=['B203','B204','B205'];
   settleRound();
@@ -319,8 +324,8 @@ test('回收装置仅对行动者说明原因，待赠仍可用，超重与未�
   room.phase='turn';room.current=1;
   assert.match(loot().recycleReason,/移动/);
   act('a','move',{path:['B503']});
-  assert.match(loot().recycleReason,/为空/);
-  assert.throws(()=>act('a','recycle'),/为空/);
+  assert.match(loot().recycleReason,/暂无可回收的道具/);
+  assert.throws(()=>act('a','recycle'),/暂无可回收的道具/);
   room.game.spent.push('药片');
   room.current=2;
   assert.equal(loot().canRecycle,false);
@@ -346,8 +351,8 @@ test('回收装置仅对行动者说明原因，待赠仍可用，超重与未�
   act('a','recycle');
   assert.equal(a.recycled,true);
   assert.deepEqual(a.bag,[device,'垃圾','药片']);
-  assert.match(loot().recycleReason,/已经/);
-  assert.throws(()=>act('a','recycle'),/已经/);
+  assert.match(loot().recycleReason,/本轮已用完回收机会/);
+  assert.throws(()=>act('a','recycle'),/本轮已用完回收机会/);
   finish();
   assert.deepEqual(a.bag,['垃圾','药片']);
   assert.deepEqual(b.bag,[device]);

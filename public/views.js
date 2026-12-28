@@ -2,7 +2,7 @@ import {passwordField,roomField} from './access.js';
 import {DEMO_SEATS,MAX_SEATS,jobsFor} from './seats.js';
 import {poolTitle,visibilityTitle} from './match-settings.js';
 import {actionBar} from './player-turn.js';
-import {stage,dock,playerTimer,publicNow} from './handset.js';
+import {stage,dock,playerTimer,publicNow,prepOnly} from './handset.js';
 import {journeyLink} from './journey.js';
 import {leaderboard} from './standings.js';
 import {dealPanel,turnBadge} from './initiative.js';
@@ -65,11 +65,24 @@ export function entry(code,name,face){
     '<input type="hidden" name="code" value="'+esc(code)+'">':roomField();
   return '<main class="phone"><section class="box launch"><div class="join-art"><img src="/team.png" alt=""></div>'+
     (code?'':'<h1>加入房间</h1>')+'<form id="join" method="post">'+room+passwordField('join')+
-    '<div class="join-profile"><div class="join-portrait">'+joinFace(face)+'</div><label>昵称<input name="name" maxlength="12" required placeholder="输入昵称" enterkeyhint="go" autocomplete="nickname" value="'+esc(name)+'"></label></div>'+
+    '<div class="join-profile"><div class="join-portrait">'+joinFace(face)+'</div><label>昵称<input name="name" maxlength="12" required enterkeyhint="go" autocomplete="nickname" value="'+esc(name)+'"></label></div>'+
     '<button class="primary">加入房间'+icon('next')+'</button></form>'+btn('recover','找回原座','text gate-recover','back')+'</section></main>';
 }
 const qr=invite=>'<img class="qr" alt="扫码入座" src="/qr.svg?link='+encodeURIComponent(invite)+'">';
 export const qrLarge=invite=>qr(invite)+'<p class="center">'+esc(invite)+'</p>'+btn('copy','复制链接','secondary','copy');
+export function voiceInvite(info,room,test=false){
+  const target=info.base+(test?'/mic':'/join/'+room);
+  return '<section class="lan-guide"><div class="lan-trust"><b>1　首次开麦，在手机上安装证书</b>'+
+    '<a class="secondary" download href="/api/voice-ca.cer">'+icon('lock')+'下载公开证书</a>'+
+    '<p>用隔空投送或数据线传到手机。只信任这台电脑生成的证书，用完可移除。</p>'+
+    '<details><summary>'+esc(info.name)+'</summary><small>SHA-256　'+esc(info.fingerprint)+'<br>有效期至 '+esc(new Date(info.expires).toLocaleDateString('zh-CN'))+'</small></details>'+
+    '<details><summary>iPhone 安装与信任</summary><p>进入「设置 → 已下载描述文件」安装，再到「通用 → 关于本机 → 证书信任设置」信任上方证书。请用 Safari 扫码。</p></details>'+
+    '<details><summary>安卓手机安装</summary><p>在系统设置中搜索「安装证书」，选「CA 证书」，选择刚传入的文件。用 Chrome 打开扫码地址。</p></details></div>'+
+    '<div class="lan-code"><b>2　手机扫码'+(test?'试麦':'进入 '+esc(room))+'</b>'+
+    qr(target)+'<small>'+esc(target)+'</small>'+
+    btn('voiceMode',test?'显示入座二维码':'先试麦','text','phone','data-id="'+(test?'join':'test')+'"')+
+    '</div></section><p class="lan-foot">已入座的玩家切换到 HTTPS 后，用回座码找回原座。</p>';
+}
 function lobby(s,host,cfg,invite,prefs){
   const n=s.players.length,cap=s.capacity||MAX_SEATS,waiting=s.players.filter(p=>!p.ready).length;
   // The capacity limits participants, not the seat numbers they can choose.
@@ -87,9 +100,11 @@ function lobby(s,host,cfg,invite,prefs){
     (n+1<cap?btn('fillBots','补满 '+(cap-n)+' 席','secondary','people'):''):'')+'</div>':'';
   const settings=host?'<div class="settings-line"><span>'+icon('clock')+prefs.rounds+' 轮</span>'+
     (prefs.guided?'<span>开局 '+time(prefs.opening)+'</span>':'')+
-    '<span>讨论 '+time(prefs.talk)+'</span><span>行动 '+time(prefs.turn)+'</span><span>结算 '+time(prefs.review)+'</span>'+
+    (prefs.guided&&prefs.autoAdvance?'<span>自动推进</span>':'')+
+    (prefs.guided&&prefs.skipDiscussion?'<span>跳过讨论</span>':'<span>讨论 '+time(prefs.talk)+'</span>')+
+    '<span>行动 '+time(prefs.turn)+'</span><span>结算 '+time(prefs.review)+'</span>'+
     (prefs.guided||prefs.jobs?.length?'<span class="visibility-hint">'+poolTitle(prefs,n)+' · '+visibilityTitle(prefs)+'</span>':'')+'</div>':'';
-  const status=waiting?'<span class="df-wait">'+waiting+' 人待准备</span>':n?'<span class="df-ready">'+(n===cap?'全员就绪':n+' 人已准备')+'</span>':'';
+  const status=waiting?'<span class="df-wait">'+waiting+' 人未准备</span>':n?'<span class="df-ready">全员就绪</span>':'';
   const full=n===cap;
   const shortfall=host&&prefs.jobs?.length?n-jobsFor(prefs,n).length:0;
   const start=shortfall>0?btn('settings','还需选 '+shortfall+' 个职业','primary jumbo','settings'):
@@ -101,9 +116,10 @@ function lobby(s,host,cfg,invite,prefs){
     '<div class="slots">'+slots+'</div>'+settings+'</section></div>'+
     '<aside class="box ticket"><div class="ticket-head">'+tag('房间号')+'<strong>'+s.code+'</strong></div>'+
     '<button class="qr-button" data-act="qr" aria-label="放大入座二维码">'+qr(invite)+'</button>'+
-    '<h2>'+(full?'已满员 · 扫码回座':'手机扫码入座')+'</h2>'+
+    '<h2>'+(full?'已满员 · 扫码回座':'扫码入座')+'</h2>'+
     (s.passwordRequired?'<div class="ticket-lock">'+icon('lock')+'需房间密码</div>':'')+
-    (cfg.lan?btn('copy',esc(cfg.base.replace(/^https?:\/\//,''))+'/join','address','copy','title="复制入座链接"'):'<p class="df-wait">当前仅本机可访问</p>')+
+    (cfg.lan?btn('copy',esc(cfg.base.replace(/^https?:\/\//,''))+'/join','address','copy','title="复制入座链接"'):'<p class="df-wait">仅本机可加入</p>')+
+    (s.plaza&&host&&cfg.localVoice?btn('localVoice','手机开麦','secondary lan-open','lock'):'')+
     '<div class="tear"></div>'+(host?
       (n?start+playerLink+(mode?'<small>'+mode+'</small>':''):
        btn('demo','体验 9 人演示','secondary jumbo','play')+playerLink+
@@ -134,7 +150,7 @@ function deskCue(s,host){
   if(s.checks?.openingPending)return '加点并选出生房';
   if(s.phase==='talk')return s.order.length?'首位 '+num(s.order[0])+' 号':'';
   if(s.phase==='turn'){
-    if(done(s))return host?'':'等待房主结算';
+    if(done(s))return host||s.autoAdvance?'':'等待房主结算';
     const following=s.order[s.order.indexOf(s.current)+1];
     return following?'下一位 '+num(following)+' 号':'最后一位';
   }
@@ -142,9 +158,18 @@ function deskCue(s,host){
   return '';
 }
 function clockFace(s,host){
+  const paused=s.remaining!==null;
+  const control=paused?btn('resume','继续','secondary','play'):btn('pause','暂停','secondary','pause');
+  const prep=prepOnly(s);
+  const mode=s.autoAdvance?'<span class="df-auto">'+(paused?'推进已暂停':'自动推进')+'</span>':prep&&paused?'<span>已暂停</span>':'';
   if(s.phase==='playback'){
     const {from,to,next}=s.playback;
     const span=from+1===to?'第 '+to+' 步':'第 '+(from+1)+'–'+to+' 步';
+    if(s.autoAdvance)return '<section class="box clockface lb-playing"><div class="lb-clock"><div>'+
+      '<div class="df-round"><strong>第 '+s.round+' / '+s.rounds+' 轮</strong>'+mode+'</div>'+
+      '<h2>结算 · '+span+'</h2></div><div class="countdown" data-time>--:--</div></div>'+
+      (host?'<div class="clockactions">'+control+btn('advance',advanceText(s)+icon('next'),'primary')+'</div>':
+        '<span>接下来 · '+operationName(next)+'</span>')+'</section>';
     return '<section class="box clockface st-ready lb-playing"><div class="lb-clock"><div><strong>第 '+s.round+' / '+s.rounds+' 轮</strong>'+
       '<h2>结算 · '+span+'</h2></div>'+(host?btn('advance',advanceText(s)+icon('next'),'primary'):'<span>接下来 · '+operationName(next)+'</span>')+'</div></section>';
   }
@@ -158,28 +183,26 @@ function clockFace(s,host){
   const next=host&&s.giftReview?btn('reviewMakeup','处理补送','primary','skill'):
     s.initiative?.pending?btn('fillOrder','代抽剩余顺位','secondary','sort'):
     host&&s.advanceBlocked?btn('advance','待处理背包','secondary df-caution','list'):
-    bot?btn('botAct','执行人机行动','primary','play'):throwDice?btn('roll',seat(s,s.current)?.bot?'立即投骰':'代 '+num(s.current)+' 号投骰','primary','play'):
+    bot?btn('botAct','让人机行动','primary','play'):throwDice?btn('roll',seat(s,s.current)?.bot?'立即投骰':'代 '+num(s.current)+' 号投骰','primary','play'):
     btn('advance',(pending?'提前结算'+(s.phase==='items'?'道具':'水粮'):advanceText(s))+icon('next'),caution?'secondary df-caution':'primary');
   const title=locked?'全员已提交':s.guided&&s.phase==='review'?'本轮回顾':
     turn?(waiting?'本轮完成':who(s,s.current)+' 行动中'):stage(s);
-  const paused=s.remaining!==null;
-  const control=paused?btn('resume','继续','secondary','play'):btn('pause','暂停','secondary','pause');
   const cue=deskCue(s,host);
   return '<section class="box clockface'+(locked?' st-ready':'')+(turn&&!waiting?' df-turn':'')+'"><div class="lb-clock">'+
     '<div><div class="df-round"><strong>'+(s.demo?'演示 · ':'')+'第 '+s.round+' / '+s.rounds+' 轮</strong>'+
-    (cue?'<span>'+cue+'</span>':'')+(locked?'':'<div class="timing" data-hint role="status"></div>')+'</div>'+
+    mode+(cue?'<span>'+cue+'</span>':'')+(locked||prep||s.autoAdvance&&paused?'':'<div class="timing" data-hint role="status"></div>')+'</div>'+
     '<h2'+(actor?.name.length>6?' class="df-long-title"':'')+'>'+title+'</h2></div>'+
-    (locked?'':'<div class="countdown" data-time>--:--</div>')+'</div>'+
-    (host?'<div class="clockactions">'+(locked?(paused?control:''):control+btn('extend','30 秒','secondary','plus'))+next+'</div>':'')+'</section>';
+    (locked||prep?'':'<div class="countdown" data-time>--:--</div>')+'</div>'+
+    (host?'<div class="clockactions">'+(prep?control:locked?(paused||s.autoAdvance?control:''):control+btn('extend','30 秒','secondary','plus'))+next+'</div>':'')+'</section>';
 }
 export function reviewMakeup({from,to,stat}){
   const gene={power:'武力',speed:'速度',load:'负重'}[stat];
   return '<p>'+num(from)+' 号向 '+num(to)+' 号补送 1 张道具。</p>'+
     (gene?'<p class="callout">'+num(to)+' 号转移 1 点'+gene+'给 '+num(from)+' 号</p>'+
-      '<p>确认后立即交付，不占本轮赠送。若已线下补偿，请取消。</p>':
-      '<p>等待 '+num(to)+' 号在手机选择转移的基因。</p>')+
+      '<p>确认后立即交付，不占本轮赠送。已线下补偿请取消。</p>':
+      '<p>等 '+num(to)+' 号选好基因后再确认。</p>')+
     '<div class="actions">'+btn('rejectMakeup','取消补送','secondary')+
-    (gene?btn('approveMakeup','确认补送','primary'):btn('close','先等待','primary'))+'</div>';
+    (gene?btn('approveMakeup','确认补送','primary'):btn('close','稍后处理','primary'))+'</div>';
 }
 function liveFeed(s){
   const c=s.checks, info=[];
@@ -205,7 +228,7 @@ function stageContent(s){
     const reminder=s.phase==='rations'?'缺水或缺粮各扣 1 血':'不用道具也要确认';
     panel='<div class="rt-foot'+(left.length?' df-pending':'')+'">'+(left.length?
       '<strong>请 '+left.map(num).join('、')+' 号在手机确认</strong><small>'+reminder+'</small>':
-      icon('check')+'等待房主结算')+'</div>';
+      icon('check')+(s.autoAdvance?(s.remaining===null?'即将结算':'已暂停'):'等待房主结算'))+'</div>';
   }
   return settlement(s,true)+panel+'<div class="bulletin"></div>';
 }
@@ -222,7 +245,7 @@ function endPage(s,host){
   if(s.guided)return '<main class="end final-board"><section class="box finish end-left">'+
     '<div class="lb-final-title"><h1>最终排名</h1><span>'+rankRule(s.checks.ranks)+'</span>'+journeyLink(s)+'</div>'+ranking(s)+'</section></main>';
   const ordered=[...s.players].sort((a,b)=>b.score-a.score);
-  return '<main class="end"><section class="box end-left"><div class="finishpic"><img src="/team.png" alt=""></div><h1>本局结束！</h1><p>共完成 '+s.rounds+' 轮 · 以下为手动登记的公开数值</p><div class="endrows">'+
+  return '<main class="end"><section class="box end-left"><div class="finishpic"><img src="/team.png" alt=""></div><h1>本局结束！</h1><p>共完成 '+s.rounds+' 轮 · 房主登记的分数</p><div class="endrows">'+
     ordered.map(p=>'<div>'+avatar(p.seat,isShadow(s,p.seat),p.avatar)+num(p.seat)+' 号　'+esc(p.name)+publicJobTag(s,p)+'<b>'+p.score+'</b></div>').join('')+'</div></section><section class="box finish">'+
     publicJobs(s)+history(s)+(host?btn('publish','修正末轮公示','secondary','edit')+btn('reset','返回大厅','primary','back'):'')+'</section></main>';
 }
@@ -242,15 +265,18 @@ export function phoneView(s){
   const loss=s.checks?.opening?.scores?.find(r=>r.seat===p.seat)?.loss;
   const birth=s.phase==='talk'&&s.round===1&&s.sheet?.log?.find(t=>/^出生(战斗|乱斗) · 武力/.test(t));
   if(s.phase==='lobby'){
-    const caption=p.ready?'已准备，等待开局':s.players.length===MAX_SEATS?'全员已入座':'点空座换位';
+    const caption=p.ready?'等待开局':s.players.length===MAX_SEATS?'全员已入座':'点空座换位';
     mid='<div class="row"><h2>'+caption+'</h2><span class="pill">'+s.players.length+' / '+(s.capacity||MAX_SEATS)+'</span></div><div class="chairs">'+Array.from({length:MAX_SEATS},(_,j)=>{
       const old=seat(s,j+1);
       return btn('seat',(old?avatar(j+1,false,old.avatar):'<span class="vacant">'+icon('plus')+'</span>')+'<span>'+num(j+1)+' · '+(old?(old===p?'我':esc(old.name)):'空座')+'</span>'+(old?.ready?icon('check'):''),old===p?'mine':'','','data-id="'+(j+1)+'" aria-label="'+num(j+1)+' 号'+(old?(old===p?'我的座位':esc(old.name))+(old.ready?' 已准备':''):'空座')+'" '+(old?'disabled':''));
-    }).join('')+'</div>'+btn('ready',p.ready?'取消准备':'我准备好了',p.ready?'secondary':'primary',p.ready?'':'check');
+    }).join('')+'</div>'+btn('ready',p.ready?'取消准备':'准备',p.ready?'secondary':'primary',p.ready?'':'check');
   }else if(s.phase==='ended'){
-    mid='<div class="row"><h2>本局结束！</h2>'+journeyLink(s)+'</div>'+(s.guided?ranking(s,true):'')+history(s);
+    mid='<div class="row"><h2>本局结束！</h2>'+journeyLink(s)+'</div>'+
+      (s.sheet?btn('logs','个人记录'+icon('next'),'secondary pr-open','history'):'')+
+      (s.guided?ranking(s,true):'')+history(s);
   }else if(s.phase==='playback'){
-    mid=report(s.checks.report,personalRecap(s),s.checks.hpSteps)+'<div class="rc-pending">等待房主开启'+operationName(s.playback.next)+'</div>';
+    mid=(s.sheet?btn('logs','个人记录'+icon('next'),'secondary pr-open','history'):'')+
+      report(s.checks.report,personalRecap(s),s.checks.hpSteps)+'<div class="rc-pending">'+(s.autoAdvance?(s.remaining===null?'接下来 · ':'已暂停 · '):'等待房主开启')+operationName(s.playback.next)+'</div>';
   }else{
     const action=s.guided?actionBar(s):current&&!done(s)?btn('done','我已完成','primary jumbo','check'):'';
     const alternate=!!(action&&s.guided&&current&&s.sheet?.job==='私家侦探'&&!s.sheet.plan.moved&&!s.sheet.over);
@@ -274,7 +300,7 @@ export function publicInfo(s){
     (s.history.length?history(s):'');
 }
 export function history(s,dialog=false){
-  return (dialog?publicJobs(s):'<h2>回合记录</h2>')+(s.history.length?[...s.history].reverse().map(r=>'<details '+(s.phase!=='ended'&&r===s.history.at(-1)?'open':'')+'><summary>第 '+r.round+' 轮</summary>'+report(r.report,null,r.hpSteps)+(r.notice?'<p class="notice">'+esc(r.notice)+'</p>':'')+(r.flags.length?'<p>标记楼层　'+r.flags.join('、')+'</p>':'')+'<div class="scores">'+r.scores.map(x=>'<span>'+num(x.seat)+' 号 <b>'+x.score+'</b></span>').join('')+'</div></details>').join(''):'<p>房主确认结算后，这里会保存每轮的楼层标记、公开数值和文字。</p>')+
+  return (dialog?publicJobs(s):'<h2>回合记录</h2>')+(s.history.length?[...s.history].reverse().map(r=>'<details '+(s.phase!=='ended'&&r===s.history.at(-1)?'open':'')+'><summary>第 '+r.round+' 轮</summary>'+report(r.report,null,r.hpSteps)+(r.notice?'<p class="notice">'+esc(r.notice)+'</p>':'')+(r.flags.length?'<p>标记楼层　'+r.flags.join('、')+'</p>':'')+'<div class="scores">'+r.scores.map(x=>'<span>'+num(x.seat)+' 号 <b>'+x.score+'</b></span>').join('')+'</div></details>').join(''):'<p>首轮结算后可查看记录。</p>')+
     (s.checks?.opening?'<details><summary>开局 · 出生战斗</summary>'+openingPanel(s,true)+'</details>':'');
 }
 export function personal(s){return notebook(s)}

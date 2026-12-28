@@ -78,3 +78,12 @@ test('其他座位看不到交易，大屏和房主不读取私人背包',()=>{
     assert.equal(tradePanel(s),'');
   }
 });
+
+test('发给人机的交易只显示一次回复时间，保留替换提示',()=>{
+  const s=player(1,['水']);
+  s.players[1].bot=true;
+  const panel=tradePanel(s);
+  assert.equal(panel.match(/约 3 秒/g)?.length,1);
+  assert.match(panel,/新请求将替换已发出的请求/);
+  assert.doesNotMatch(panel,/人机待回复|可用 1 张/);
+});

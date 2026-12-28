@@ -9,6 +9,7 @@ const stage=s=>[s.round,s.phase,s.current,s.finished.length,s.checks?.openingPen
 export function stageTrack(s,old){
   if(!old||stage(s)===stage(old)||s.phase==='lobby'||s.phase==='playback'||s.remaining!==null)return;
   if(s.initiative?.pending||['rations','dice','items'].includes(s.phase))return 'bell';
+  if(s.phase==='talk'&&s.skipDiscussion)return s.checks?.openingPending?'bell':undefined;
   if(s.phase==='turn'){
     if(s.finished.includes(s.current))return 'done';
     if(s.players.some(p=>p.bot&&p.seat===s.current))return;
@@ -132,6 +133,7 @@ export function cue(s,old){
 }
 export function timeout(s,seconds){
   if(seconds>0){lastReminder='';return}
+  if(s.autoAdvance&&['playback','review'].includes(s.phase))return;
   if(!ready()||!s.deadline||s.remaining!==null||s.phase==='turn'&&s.finished.includes(s.current))return;
   const key='t:'+s.deadline;
   if(lastReminder!==key){lastReminder=key;void play('time',key)}

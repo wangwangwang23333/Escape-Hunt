@@ -69,7 +69,9 @@ test('八步公开每席当时生命，战斗、吸血、轰炸、毒气、水�
   assert.deepEqual(steps.map(frame=>frame[0].delta),[0,-1,-1,-4,-2,-2,2,0]);
   assert.deepEqual(steps.map(frame=>frame[1].hp),[10,10,9,5,3,2,2,2]);
   assert.deepEqual(steps[0].slice(-2).map(r=>r.delta),[4,2]);
-  assert.ok(steps.every(frame=>frame[2].shadow&&!frame[0].shadow));
+  assert.ok(steps.every(frame=>!frame[0].shadow));
+  assert.ok(steps.slice(0,7).every(frame=>frame[2].shadow&&frame[2].hp===0));
+  assert.deepEqual(steps[7][2],{seat:3,hp:3,delta:3});
   assert.equal(steps[4][4].hp,0);
   assert.ok(steps.slice(0,7).every(frame=>!frame[4].shadow));
   assert.ok(steps[7][4].shadow);
@@ -166,22 +168,21 @@ test('说明模式四种战斗算例的逐人扣血与正式局一致',async()=>
   }
 });
 
-test('手术室只计算存活者，双人治疗后不战斗，暗影下轮原地复活并仅保护一轮', () => {
+test('手术室只计算存活者，双人治疗后不战斗，暗影立即原地复活且仅下一轮受保护', () => {
   const [room,a,b,shadow] = make([
     {location:'B202',hp:3,power:10},{location:'B202',hp:7,power:0},
     {location:'B202',hp:0,shadow:true}
   ]);
   resolve(room);
-  assert.deepEqual(scores(room),[6,9,0]);
+  assert.deepEqual(scores(room),[6,9,2]);
   assert.deepEqual(a.plan.recap,{round:1,location:'B202',room:'手术回复 4 血，免战',combat:'手术免战',gas:'所在楼层无毒气'});
   assert.equal(b.plan.recap.room,'手术回复 3 血，免战');
   assert.deepEqual(shadow.plan.recap,{round:1,location:'B202',room:'',combat:'暗影不参战',gas:'暗影免疫毒气'});
   assert.equal(room.report[0],'房间效果无公开项目');
   assert.doesNotMatch(room.report[1],/B202/);
   assert.match(room.report[2],/B202/);
-  assert.match(room.report[7],/3 号下轮复活/);
-  assert.equal(shadow.blood,2);
-  assert.equal(shadow.shadow,true);
+  assert.match(room.report[7],/3 号复活/);
+  assert.deepEqual([shadow.location,shadow.revived,shadow.shadow,shadow.blood,shadow.hp],['B202',false,false,0,2]);
   room.round++;
   onRound(room);
   assert.ok([a,b,shadow].every(p=>!p.plan.recap));
@@ -257,8 +258,8 @@ test('暗影分别累计吸血，暗影使者免疫并按有效吸血次数恢�
     {location:'103',shadow:true,hp:0}
   ]);
   resolve(room);
-  assert.deepEqual(scores(room),[8,7,0,0]);
-  assert.deepEqual([a.blood,b.blood],[2,1]);
+  assert.deepEqual(scores(room),[8,7,2,0]);
+  assert.deepEqual([a.blood,b.blood],[0,1]);
   assert.equal(envoy.infect,0);
   assert.deepEqual(room.hazards,[]);
   assert.match(room.report[1],/战斗/);
@@ -277,7 +278,8 @@ test('火箭筒不消耗且只伤存活者，生命归零后道具与催眠仍�
   assert.deepEqual([a.hp,a.shadow,a.nextBoost,d.hp,d.shadow],[2,false,true,1,false]);
   assert.ok(b.bag.includes('火箭筒'));
   assert.deepEqual(room.game.spent,['药片','肾上腺素']);
-  assert.equal(c.hp,0);
+  assert.doesNotMatch(c.log.join(' '),/火箭筒/);
+  assert.deepEqual([room.game.hpSteps[3][2].hp,c.hp],[0,2]);
   assert.match(room.report[3],/B103/);
   assert.doesNotMatch(room.report[3],/2 号/);
   room.round++;
@@ -313,7 +315,7 @@ test('毒气加权并列、旧层禁投、化学家增伤、面具、解毒房�
   assert.doesNotMatch(room.report.join(' '),/B502|B403|化学家|防毒面具|B501/);
   assert.deepEqual(players.map(p=>p.plan.recap.gas),[
     '毒气扣 5 血','所在楼层无毒气','防毒面具挡住毒气','未受毒气伤害',
-    '毒气扣 5 血','毒气扣 3 血','停机坪免疫毒气','暗影免疫毒气','复活当轮免疫毒气'
+    '毒气扣 5 血','毒气扣 3 血','停机坪免疫毒气','暗影免疫毒气','复活后首轮免疫毒气'
   ]);
 
   const [warehouse]=make([{location:'B501',plan:{vote:'B5'}}]);
@@ -327,13 +329,7 @@ test('毒气加权并列、旧层禁投、化学家增伤、面具、解毒房�
   assert.equal(reduced.sheets.get('p1').plan.recap.gas,'毒气未扣血');
 });
 
-test('逐轮毒气伤害与水粮独立，餐厅仅免水粮', () => {
-  for(const [index,damage] of [1,2,2,3,3,4].entries()) {
-    const [room]=make([{location:'B204'}], index+1);
-    room.hazards=['B2'];
-    resolve(room);
-    assert.equal(scores(room)[0],10-damage);
-  }
+test('按预选上交水粮并拆包，餐厅与复活免交，暗影不参与公示', () => {
   const [room,...players]=make([
     {bag:['水','粮食'],bundle:[['水','粮食']],plan:{use:['水','粮食']}},
     {bag:['水','粮食'],bundle:[['水','粮食']],plan:{use:['水','水']}},
@@ -389,17 +385,20 @@ test('多人同时死亡时入殓师只取一件，预言家按命中人数获�
   assert.doesNotMatch(room.report.join(' '),/预言家|入殓师|金条|B301|B302/);
 });
 
-test('果汁的六个结果、日志上限、重复结算不再掷骰或扣物品', t => {
+test('果汁的六个结果按序追加且保留旧记录，重复结算不再掷骰或扣物品', t => {
   let roll=1;
   const dice=t.mock.method(crypto,'randomInt',(lo,hi)=>{
     assert.deepEqual([lo,hi],[1,7]);
     return roll;
   });
+  const history=Array.from({length:28},(_,i)=>'历史'+i);
   for (;roll<=6;roll++){
-    const [room,p]=make([{hp:8,bag:['果汁','绳索'],plan:{use:['果汁']},log:Array(28).fill('历史')}]);
+    const [room,p]=make([{hp:8,bag:['果汁','绳索'],plan:{use:['果汁']},log:[...history]}]);
     resolve(room);
     assert.deepEqual([p.hp,p.power,p.speed,p.load],[roll===6?10:8,roll===3?4:3,roll===4?4:3,roll===5?5:4]);
-    assert.equal(p.log.length,24);
+    assert.deepEqual(p.log.slice(0,history.length),history);
+    assert.ok(p.log[history.length].startsWith('果汁抽中 '+roll));
+    if(roll===6)assert.match(p.log[history.length+1],/果汁 · 生命 \+2/);
     assert.deepEqual(room.game.spent,['果汁']);
     if(roll===1){assert.deepEqual(p.bag,[]);assert.deepEqual(room.game.stock['103'],['绳索']);}
     else assert.deepEqual(p.bag,['绳索']);
@@ -462,7 +461,7 @@ test('单席练习不提前结束，单人幸存立即胜出，全员暗影按�
   const [single]=make([{}]);
   resolve(single);
   assert.equal(single.game.ended,false);
-  const [last]=make([{hp:3,bag:['金条']},{hp:0},{hp:0,shadow:true,blood:2}]);
+  const [last]=make([{hp:3,bag:['金条']},{hp:0},{hp:0,shadow:true,blood:1}]);
   resolve(last);
   assert.equal(last.game.ended,true);
   assert.equal(last.game.ranks[0].seat,1);

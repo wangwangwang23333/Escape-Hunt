@@ -1,9 +1,80 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {defaults,restorePrefs,settings,startOptions,visibilityMode,poolTitle,startSummary}=require('../public/match-settings.js');
+const {defaults,restorePrefs,settings,readSettings,startOptions,visibilityMode,poolTitle,startSummary}=require('../public/match-settings.js');
 const {board,publicInfo,phoneView,publish}=require('../public/views.js');
 const {leaderboard}=require('../public/standings.js');
+
+test('新房间和旧设置默认关闭游戏大厅，开启后才显示玩家广场入口',()=>{
+  const {dock}=require('../public/handset.js');
+  const s={phase:'lobby',players:[]};
+  assert.equal(defaults.plaza,false);
+  assert.equal(restorePrefs({guided:true}).plaza,false);
+  assert.match(settings(defaults,s),/name="plaza">/);
+  assert.match(settings({...defaults,plaza:true},s),/name="plaza" checked/);
+  assert.doesNotMatch(dock(s),/data-tab="plaza"/);
+  assert.match(dock({...s,plaza:true}),/data-tab="plaza"/);
+});
+
+test('默认和旧设置保留手动推进与自由讨论，正式职业版可独立切换两个选项',()=>{
+  for(const prefs of [defaults,restorePrefs({talk:95}),restorePrefs(null)]){
+    assert.deepEqual([prefs.autoAdvance,prefs.skipDiscussion],[false,false]);
+  }
+  const players=[{seat:1,ready:true},{seat:2,ready:true,bot:true}];
+  for(const autoAdvance of [false,true])for(const skipDiscussion of [false,true]){
+    const prefs={...defaults,autoAdvance,skipDiscussion,talk:95};
+    const html=settings(prefs,{players});
+    const summary=startSummary(prefs,players,false);
+    const start=startOptions(prefs,false,2);
+    for(const key of ['autoAdvance','skipDiscussion']){
+      assert.equal(html.includes('name="'+key+'" checked'),prefs[key]);
+      assert.equal(start[key],prefs[key]);
+    }
+    assert.equal(html.includes('data-timer="talk" hidden'),skipDiscussion);
+    assert.equal(html.includes('data-bot-offers hidden'),skipDiscussion);
+    assert.equal(start.botOffers,!skipDiscussion);
+    assert.equal(start.durations.talk,95);
+    assert.equal(start.initiative,true);
+    assert.equal(start.openingBattle,true);
+    assert.equal(summary.includes('全员确认后推进'),autoAdvance);
+    assert.equal(summary.includes('讨论到时'),autoAdvance&&!skipDiscussion);
+    assert.equal(summary.includes('跳过讨论和交易'),skipDiscussion);
+    assert.equal(summary.includes('讨论 01:35'),!skipDiscussion);
+    assert.equal(summary.includes('可主动交易'),!skipDiscussion);
+  }
+});
+
+test('隐藏讨论计时保留有效的自定义值，未填完的秒数沿用原值，切回手动模式不会跳过',()=>{
+  const elements={guided:{value:'1'},capacity:{value:'9'},rounds:{value:'6'},visibility:{value:'seats'},
+    jobs:{value:''},plaza:{checked:false},botOffers:{checked:true},botStyle:{value:'mixed'},
+    autoAdvance:{checked:true},skipDiscussion:{checked:true}};
+  for(const key of ['opening','talk','turn','review'])elements[key]={value:String(defaults[key])};
+  const form={elements,dataset:{preset:'true'},querySelectorAll:()=>defaults.jobs.map(value=>({value}))};
+  elements.talk.value='custom';
+  elements.talkSeconds={defaultValue:'210',value:'73'};
+  const save=()=>readSettings(form,[]).prefs;
+  assert.deepEqual(save(),{...defaults,talk:73,autoAdvance:true,skipDiscussion:true});
+  elements.talkSeconds.value='';
+  assert.equal(save().talk,210);
+  elements.guided.value='0';
+  elements.talkSeconds.value='95';
+  const manual=save();
+  assert.deepEqual([manual.autoAdvance,manual.skipDiscussion,manual.talk],[false,false,95]);
+});
+
+test('演示和手动计时局即使收到旧选项也不启用自动推进和跳过讨论',()=>{
+  for(const demo of [true,false]){
+    const prefs={...defaults,guided:demo,autoAdvance:true,skipDiscussion:true};
+    const start=startOptions(prefs,demo);
+    assert.deepEqual([start.autoAdvance,start.skipDiscussion],[false,false]);
+    assert.doesNotMatch(startSummary(prefs,[],demo),/自动推进|跳过讨论/);
+    if(!demo){
+      const html=settings(prefs,{players:[]});
+      assert.match(html,/class="match-flow" hidden/);
+      assert.doesNotMatch(html,/data-timer="talk" hidden/);
+    }
+  }
+});
 
 test('大厅仅房主有一个设置入口，人数、轮次、计时、职业与三档公开范围一起编辑',()=>{
   const s={phase:'lobby',code:'1234',capacity:8,players:[{seat:2,name:'甲'},{seat:3,name:'乙'}]};
@@ -28,7 +99,7 @@ test('大厅仅房主有一个设置入口，人数、轮次、计时、职业�
 });
 
 test('新房与演示默认采用推荐配置，全选、旧房自选和手动设置仍生效',()=>{
-  const names=['驯兽师','饮品师','化学家','雇佣兵','富豪','慈善家','入殓师','私家侦探','暗影使者'];
+  const names=['驯兽师','黑客','化学家','雇佣兵','富豪','意见领袖','入殓师','私家侦探','暗影使者'];
   assert.deepEqual(defaults.jobs,names);
   assert.equal(poolTitle({...defaults,jobs:[...names].reverse()}),'推荐配置');
   for(const demo of [true,false])assert.deepEqual(startOptions(defaults,demo).jobs,names);
@@ -39,6 +110,8 @@ test('新房与演示默认采用推荐配置，全选、旧房自选和手动�
   assert.doesNotMatch(form(defaults),/节目|调酒师|武器专家|霸道总裁|暗影猎人/);
   assert.match(form(defaults),/<textarea name="jobs"[^>]*><\/textarea>/);
   assert.equal(checked(restorePrefs({jobs:[]})).length,14);
+  assert.deepEqual(startOptions({...defaults,jobs:[]},true).jobs,[]);
+  assert.match(startSummary({...defaults,jobs:['入殓师']},[],true),/演示使用推荐配置/);
   assert.deepEqual(checked(restorePrefs({jobs:['预言家']})),['预言家']);
   const old=['富豪','雇佣兵','驯兽师','黑客','饮品师','私家侦探','病毒携带者','慈善家','化学家'];
   assert.deepEqual(checked(restorePrefs({jobs:old})).sort(),old.slice().sort());

@@ -155,7 +155,7 @@ test('复活的侦探必须离开原房间，尝试跟踪同房玩家不扣次�
   person(2).location='103';person(3).location='B301';
   next();turn(1);
   assert.ok(spy.revived);
-  assert.throws(()=>skill(1,{to:2}),/复活当轮必须离开/);
+  assert.throws(()=>skill(1,{to:2}),/复活后首轮必须离开/);
   assert.deepEqual([spy.plan.moved,spy.used.track,spy.targeted],[false,undefined,[]]);
   skill(1,{to:3});
   assert.deepEqual([spy.location,spy.used.track,spy.targeted],['B301',1,[3]]);

@@ -109,7 +109,7 @@ export function screenMusic(notify,build,room) {
     } catch {
       if(attempt!==current)return;
       pause();
-      notify('音乐未能播放，请检查连接后再点一次音乐。');
+      notify('音乐播放失败，请检查连接后重试。');
     }
   }
   // Both displays see the same public timer and stage, even on separate devices.

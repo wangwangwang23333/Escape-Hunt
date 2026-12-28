@@ -41,7 +41,7 @@ test('42 间房分别校验手机查房、目录与选路的功能、出生点�
     assert.equal(roomFacts(id),info);
   }
   assert.equal(roomFacts('B999'),'');
-  assert.match(roomFacts('B701'),/死亡玩家遗物/);
+  assert.match(roomFacts('B701'),/前几轮阵亡玩家的遗物/);
   assert.match(roomFacts('B204'),/无需上交水粮/);
   assert.match(roomFacts('102'),/扣 1 点生命/);
   assert.doesNotMatch(mapPage({me:'p',sheet:{location:'101',bag:['私牌']}},true),/href=|私牌/);

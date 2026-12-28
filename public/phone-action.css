@@ -10,8 +10,6 @@
 .mobile .player-card .action-grid:has(>button:only-child) button{
   min-height:44px;padding:6px;background:transparent;border-color:transparent;color:#b5cbe4
 }
-.mobile .player-card .room-loot small{margin-left:auto;color:#c2ebe9;font-size:14px;font-weight:500}
-.mobile .player-card .room-loot .ico:last-child{margin-left:0}
 .mobile .pa-shadow{
   display:flex;align-items:center;gap:8px;min-height:42px;padding:5px 9px;
   border-radius:10px;background:#252949;color:#dbd3ff;font-size:14px
@@ -77,9 +75,7 @@
 /* Keep the draw and stock counter together without shrinking card targets. */
 .mobile #modal .fd-bag{gap:9px}
 .mobile #modal .fd-bag #take.fd-deal{gap:8px;padding:10px}
-.mobile #modal .fd-pack{min-height:55px;padding-block:6px}
 .mobile #modal .fd-history{min-height:44px;font-size:14px}
-.mobile #modal .fd-caption{color:#c0d2e8;line-height:1.45}
 .mobile #modal .fd-heading strong{font-size:16px}
 .mobile #modal .fd-item .fd-desc{font-size:14px;line-height:1.42}
 .mobile #modal .fd-item .actions button{min-height:44px}

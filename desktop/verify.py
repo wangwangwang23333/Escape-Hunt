@@ -8,9 +8,10 @@ import zlib
 
 ROOT = Path(__file__).resolve().parent.parent
 APP = '禁闭逃杀.app/Contents/'
-MAC = {'Info.plist', 'MacOS/EscapeHunt', 'MacOS/node', '_CodeSignature/CodeResources',
-       'Resources/AppIcon.icns', 'Resources/LICENSE-Node.txt'}
-WINDOWS = {'禁闭逃杀.exe', 'runtime/node.exe', 'runtime/LICENSE', 'runtime/LICENSE-Go.txt'}
+MAC = {'Info.plist', 'MacOS/EscapeHunt', 'MacOS/node', 'MacOS/lan-cert', '_CodeSignature/CodeResources',
+       'Resources/AppIcon.icns', 'Resources/LICENSE-Node.txt', 'Resources/LICENSE-Go.txt'}
+WINDOWS = {'禁闭逃杀.exe', 'runtime/node.exe', 'runtime/LICENSE', 'runtime/LICENSE-Go.txt',
+           'game/desktop/lan-cert.exe'}
 TEXT = {'.cjs', '.js', '.mjs', '.html', '.css', '.svg', '.txt'}
 
 
@@ -18,6 +19,8 @@ def game_files():
     names = {'server.cjs', 'desktop/boot.cjs', 'vendor/qrcode.js', 'vendor/LICENSE.txt',
              'public/index.html', 'public/app.js', 'public/screen-music.js', 'public/audio/night-lift.mp3', 'public/tutorial.html', 'public/manual.txt'}
     names.update(p.relative_to(ROOT).as_posix() for p in (ROOT / 'server').glob('*.cjs'))
+    names.update({'vendor/ws/index.js', 'vendor/ws/LICENSE', 'vendor/ws/package.json'})
+    names.update(p.relative_to(ROOT).as_posix() for p in (ROOT / 'vendor/ws/lib').glob('*.js'))
     for file in (ROOT / 'public').rglob('*'):
         if not file.is_file() or file.name in {'.DS_Store', 'night-lift-live.wav'}:
             continue
@@ -90,11 +93,12 @@ def verify(directory, platform, sources):
             if before != after:
                 raise ValueError(f'与当前源码不一致 {game + name}')
         if mac:
-            for exe in ('EscapeHunt', 'node'):
+            for exe in ('EscapeHunt', 'node', 'lan-cert'):
                 check_mac(archive, prefix + APP + 'MacOS/' + exe)
         else:
             check_windows(archive, prefix + '禁闭逃杀.exe', 2)  # GUI
             check_windows(archive, prefix + 'runtime/node.exe', 3)  # Console
+            check_windows(archive, game + 'desktop/lan-cert.exe', 3)
     print(f'{path.name} 校验通过，共 {len(names)} 个文件')
 
 

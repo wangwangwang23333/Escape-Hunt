@@ -5,6 +5,8 @@
 const {byFloor, floor, neighbors} = require('../public/routes.mjs');
 const {styleFor} = require('./bot-style.cjs');
 const {depleted} = require('./bot-memory.cjs');
+const {surgeryTraffic} = require('./bot-combat.cjs');
+const {futureCosts} = require('./bot-vote.cjs');
 const levels = Object.keys(byFloor);
 
 function pressure(room,s) {
@@ -79,8 +81,14 @@ function destinationValues(room,s,next=false) {
     B503:s.bag.includes('防毒面具')?4:10,
     B206:final?19:9, B601:s.job==='饮品师'?18:6,
     B701:round>2?8:1,'201':final?5:17,B101:s.job==='化学家'?14:6,
-    B202:s.hp<7?11:2,B304:final && s.speed>2?13:3
+    B304:final && s.speed>2?13:3
   };
+  // Today's operation is scored from full outcomes in selectPath. Only
+  // allow a speculative future visit to count as a reason to move closer.
+  if (next && s.hp<10) {
+    const {pair,melee}=surgeryTraffic(room,s,true);
+    values.B202=Math.max(0,9*Math.min(4,10-s.hp)*pair-12*melee);
+  }
   // A recently emptied deck is still a legal transit room. No other
   // player's visit reveals whether the pile has since been replenished.
   for (const id in values) if (depleted(room,s.seat,id)) values[id]=0;
@@ -140,27 +148,22 @@ function vote(room,s,goal) {
   const safe=free.filter(level=>level!==floor(s.location) && !(s.location==='B501' && level==='B4'));
   if (!safe.length) return free.find(x=>!atRisk(room,s.location,x))||free[0];
   const sites=pressure(room,s);
-  const style=styleFor(room,s.seat), future=room.round<room.rounds;
-  const mask=s.bag.includes('防毒面具');
-  const need=destinationValues(room,s,true);
-  const immune=id=>mask||s.clearedGas?.includes(id);
+  const costs=futureCosts(room,s,goal);
+  // Shadows are immune. Only a public death suggests loot that might
+  // attract a living visitor to the morgue. Never inspect the actual pile.
+  if (!depleted(room,s.seat,'B701') && room.history?.some(h=>h.report?.[7]?.includes('成为暗影'))) {
+    sites.B701=4;
+  }
   // The same public evidence makes overlapping votes likely without sharing
   // private ballots. Target the most attractive room, not the largest floor.
   const score = level => {
-    let best=0, extra=0, cost=future && goal && !immune(goal) && atRisk(room,goal,level)?40:0;
+    let best=0, extra=0, cost=0;
+    for (const [id,value] of costs) if (atRisk(room,id,level)) cost=Math.max(cost,value);
     for (const [id,value] of Object.entries(sites)) {
       if (!atRisk(room,id,level)) continue;
       const demand=id===s.plan.blockedRoom ? 0 : value;
       best=Math.max(best,demand);
       extra+=demand;
-      if (future && !immune(id)) {
-        // Leave a backup source open if the planned draw falls through.
-        if (goal && ['101','B505','B204','B501'].includes(id) && need[id]>10) cost+=15;
-        if (id==='B301' && s.hp<=6 && style!=='aggressive') cost+=17;
-        if (id==='B107' && s.job==='雇佣兵' && !s.combat?.gun) cost+=13;
-        if (id==='B601' && s.job==='饮品师' && !s.bag.includes('果汁')) cost+=10;
-        if (style==='cautious' && need[id]>=13) cost+=14;
-      }
     }
     // Only actions the voter took itself can add targeting evidence.
     if (atRisk(room,s.plan.rocket,level)) best+=6;

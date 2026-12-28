@@ -23,24 +23,25 @@ function view(s,act='bag',id) {
 }
 test('背包按实有牌归类，职业、催眠与暗影改变效果说明',()=>{
   const s=player(['刀','刀','霰弹枪','绳索'],'雇佣兵');
-  let html=view(s);
+  const html=view(s);
   assert.match(html,/负重 1 \/ 6/);
   assert.match(html,/刀 <b>× 2/);
-  assert.match(html,/战斗力 \+2，按枪处理 · 免负重/);
-  assert.match(html,/上下相接[\s\S]*每层 1 步/);
-  assert.doesNotMatch(html,/自动生效|>持有</);
-  assert.doesNotMatch(html,/依据职业卡使用/);
   assert.equal(html.match(/class="item-card fd-item"/g).length,3);
-  assert.equal(html.match(/class="fd-thumb /g).length,4); // Three stacks and the backpack itself.
   s.sheet.forced='103';
   assert.match(view(s),/催眠指定路线只能走普通通路/);
   s.sheet.shadow=true;s.sheet.bag=[];
   assert.match(view(s),/暗影不能携带道具，可直接跨层/);
-  const drink=player(['果汁','果汁'],'饮品师');
-  assert.match(view(drink),/投骰 1～6 点，或选目标和 3 种效果，随机抽 1 种 · 免负重/);
-  assert.match(view(drink),/data-act="juice"/);
-  assert.doesNotMatch(view(drink),/data-act="use"/);
 });
+test('末轮背包、预选和翻牌都不再承诺下一轮的肾上腺素效果',()=>{
+  const s=player(['肾上腺素']);
+  s.sheet.lastDraw={round:s.round,location:'B501',cards:['肾上腺素'],indices:[0]};
+  s.rounds=s.round;
+  for(const html of [view(s),view(s,'use','肾上腺素'),reveal(s)]){
+    assert.match(html,/末轮使用无效/);
+    assert.doesNotMatch(html,/下轮速度/);
+  }
+});
+
 test('回收装置展示个别状态，满载仍可尝试，空堆、未移动、已使用、超重或待选时说明原因',()=>{
   const s=player(['水','循环回收装置']);
   const reason=()=>{
@@ -57,7 +58,7 @@ test('回收装置展示个别状态，满载仍可尝试，空堆、未移动�
   s.sheet.choices=[];s.sheet.load=1;reason();
   s.sheet.load=2;
   const full=view(s);
-  assert.ok(full.indexOf('循环回收装置')<full.indexOf('水 <b>'));
+  assert.match(full,/<h3>循环回收装置<\/h3>.*<h3>水<\/h3>/);
   assert.match(full,/背包已满/);
   assert.match(full,/data-act="recycle" class="primary"/);
   s.sheet.plan.gift={item:'循环回收装置',to:2,from:1};
@@ -65,7 +66,7 @@ test('回收装置展示个别状态，满载仍可尝试，空堆、未移动�
   assert.match(view(s),/data-act="recycle"/);
   assert.doesNotMatch(view(s),/data-act="discard"[^>]+data-id="循环回收装置"/);
   s.current=2;
-  assert.doesNotMatch(view(s),/data-act="recycle"|道具堆为空/);
+  assert.doesNotMatch(view(s),/data-act="recycle"|暂无可回收的道具/);
 });
 test('单张预留与同名余量分开处理，丢弃、赠送取消、交易撤回和预选数量保持一致',()=>{
   const s=player(['药片','药片','药片'],'慈善家');
@@ -118,7 +119,7 @@ test('同一次抽牌支持取消、清空和重选，垃圾场至多保留两�
   global.document={addEventListener(k,fn){hooks[k]=fn}};
   t.after(()=>{delete global.document});
   initCards();
-  const fields={output:{},'[data-fd-tip]':{},'[data-fd-clear]':{},'[type="submit"]':{}};
+  const fields={output:{},'[data-fd-clear]':{},'[type="submit"]':{}};
   const form={dataset:{fdMax:'2'},querySelector:k=>fields[k],querySelectorAll:()=>cards};
   const cards=Array.from({length:4},()=>({form,checked:false,matches:k=>k.startsWith('#take')}));
   function toggle(i){cards[i].checked=!cards[i].checked;hooks.change({target:cards[i]})}

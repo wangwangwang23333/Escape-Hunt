@@ -57,7 +57,7 @@ test('选座不写空笔记，标记可逆，保持旧记录、草稿、自动�
   noteStatus(form,'pending');
   assert.equal(button.textContent,'保存中…');
   noteStatus(form,'failed');
-  assert.equal(button.textContent,'重新保存');
+  assert.equal(button.textContent,'重试');
   assert.match(form.querySelector('.draft-hint').textContent,/保存失败/);
   syncNotebook({...state,private:{notes:changes.at(-1)}});
   noteStatus(form,'saved');

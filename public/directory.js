@@ -42,9 +42,8 @@ export function directory(body, floor='') {
 }
 function searchPage(q) {
   const ids = searchRooms(q);
-  return '<div class="dir-label" role="status"><b>全楼搜索 · '+ids.length+' 间</b>'+
-    '<span>点房号查物资与通路</span></div>'+(ids.length ? cards(ids) :
-    '<p class="dir-empty">没有找到房间。试试 B105 或回收站。</p>');
+  if(!ids.length)return '<p class="dir-empty" role="status">未找到房间，试试 B105 或回收站。</p>';
+  return '<div class="dir-label" role="status"><b>找到 '+ids.length+' 间</b></div>'+cards(ids);
 }
 export function roomPage(id, back='返回') {
   const refs = passages(id);
@@ -58,8 +57,7 @@ export function roomPage(id, back='返回') {
     btn('floor','查看 '+level+' 全层','text','','data-id="'+level+'"')+'</div>'+
     '<div class="dir-current" role="heading" aria-level="3" tabindex="-1"><b>'+id+'</b><strong>'+roomName(id)+'</strong><span>'+level+'</span></div>'+
     roomFacts(id)+details+(extra ? '<section class="dir-links dir-special"><h3>有条件通路</h3><p>'+extra[0]+'</p>'+
-    (extra[1].length ? cards(extra[1]) : '')+'</section>' : '')+
-    '<p class="dir-note">点房号可继续查阅。查询不会更改位置。</p>';
+    (extra[1].length ? cards(extra[1]) : '')+'</section>' : '');
 }
 
 // The trail belongs to this open dialog. Closing it drops all queries and history.

@@ -16,18 +16,23 @@ const art=new Map([
 ].map(([item,tone,category],i)=>[item,{tone,category,i}]));
 art.set('酒',art.get('果汁'));
 
+export const lastRound=s=>Boolean(s?.round&&s.round===s.rounds);
+export const juiceEffects=['丢弃所有道具','无事发生','武力永久 +1','速度永久 +1','负重永久 +1','生命 +2'];
+export const juiceMethod=faces=>faces?faces.map(n=>juiceEffects[n-1]).join(' / '):'普通投骰';
+
+
 const where = id => esc([id,roomName(id)].filter(Boolean).join(' · '));
 const hidden = s => !s?.sheet || s.me===null || s.me==='host' || s.me==='screen';
 const clamp = n => Math.max(0,Math.min(8,Math.trunc(Number(n))||0));
 
 const supplies = new Map([
-  ['水', ['第 6 步','第 2 轮起交 1 张，缺水扣 1 生命']],
-  ['粮食', ['第 6 步','第 2 轮起交 1 张，缺粮扣 1 生命']],
-  ['药片', ['第 7 步','每张回复 2 生命，上限 10']],
-  ['肾上腺素', ['第 7 步','下轮速度 10，生命最低为 1']],
-  ['果汁', ['第 7 步','为自己投骰，随机 1～6 点']],
-  ['酒', ['第 7 步','为自己投骰，触发随机效果']],
-  ['金条', ['行动或终局','抽卡房可检视库存并自选 1 张，金库、垃圾场除外。末轮存活才兑换 1 生命']],
+  ['水', ['水粮结算','第 2 轮起交 1 张，缺水扣 1 生命']],
+  ['粮食', ['水粮结算','第 2 轮起交 1 张，缺粮扣 1 生命']],
+  ['药片', ['道具结算','每张回复 2 生命，上限 10']],
+  ['肾上腺素', ['道具结算','下轮速度 10，生命最低为 1']],
+  ['果汁', ['道具结算','为自己投骰，1 点丢弃所有道具']],
+  ['酒', ['道具结算','为自己投骰，1 点丢弃所有道具']],
+  ['金条', ['行动或终局','从库存额外选 1 张非金条牌，金库、垃圾场禁用。末轮存活每根回 1 血，上限 10']],
   ['刀', ['','战斗力 +2']],
   ['手枪', ['','战斗力 +2，战力最高时压制无枪者（并列最高免伤）']],
   ['霰弹枪', ['','战斗力 +4，战力最高时压制无枪者（并列最高免伤）']],
@@ -36,21 +41,29 @@ const supplies = new Map([
   ['防毒面具', ['','免疫毒气伤害']],
   ['次元口袋', ['','背包容量无限']],
   ['循环回收装置', ['移动后','每轮可随机取回 1 张已消耗的牌']],
-  ['垃圾', ['','占用负重，无额外效果']]
+  ['垃圾', ['','仅占 1 点负重']]
 ]);
 
-function supply(item,x={}) {
+const exemptItem=(job,item)=>(job==='雇佣兵'&&['刀','手枪','霰弹枪'].includes(item))||(job==='饮品师'&&item==='果汁');
+// Loose cards must fit immediately. Airdrop packages allow discarding afterwards.
+export function fitsGround(x,item){
+  return item==='次元口袋'||x.bag.includes('次元口袋')||exemptItem(x.job,item)||x.weight<x.load;
+}
+
+function supply(item,state) {
+  const x=state?.sheet||{};
   const job=x.job;
   const {tone:group,category,i}=art.get(item)||art.get('背包');
   let [when,effect]=supplies.get(item)||['',''];
-  if (job==='饮品师' && item==='果汁') effect='投骰 1～6 点，或选目标和 3 种效果，随机抽 1 种';
+  if (item==='肾上腺素' && lastRound(state)) effect='末轮使用无效';
+  if (job==='饮品师' && item==='果汁') effect='选人后可投骰，或从指定的 3 种效果中随机抽 1 种';
   if (job==='雇佣兵' && item==='刀') effect='战斗力 +2，按枪处理';
   if (item==='绳索') {
     if (x.shadow) effect='暗影可直接跨层，无需绳索';
     else if (x.forced) { when='本轮停用'; effect='催眠指定路线只能走普通通路'; }
   }
-  if (item==='次元口袋' && x.bag?.includes(item)) effect='容量无限，失去后要重新检查负重';
-  const exempt=(job==='雇佣兵' && ['刀','手枪','霰弹枪'].includes(item)) || (job==='饮品师' && item==='果汁');
+  if (item==='次元口袋' && x.bag?.includes(item)) effect='容量无限，失去后须丢弃超过负重的道具';
+  const exempt=exemptItem(job,item);
   const tone=item==='水'||item==='粮食'?'ration':group;
   const illustration='<span class="fd-still" style="--art-x:'+(i%4*100/3)+'%;--art-y:'+(Math.floor(i/4)*100/3)+'%" aria-hidden="true"></span>';
   return {tone,category,illustration,when,effect,exempt};
@@ -61,10 +74,10 @@ export function thumbnail(item) {
   return '<span class="fd-thumb fd-'+tone+'" aria-hidden="true">'+illustration+'</span>';
 }
 
-export function inventoryRow(item,quantity,x,actions='',reserve='',planned='',status='') {
-  const {when,effect,exempt}=supply(item,x);
+export function inventoryRow(item,quantity,state,actions='',reserve='',planned='',status='') {
+  const {when,effect,exempt}=supply(item,state);
   return '<article class="item-card fd-item">'+thumbnail(item)+
-    '<div class="fd-copy"><div class="fd-title"><h3>'+esc(item)+' <b>× '+quantity+'</b></h3>'+
+    '<div class="fd-copy"><div class="fd-title"><h3>'+esc(item)+(quantity>1?' <b>× '+quantity+'</b>':'')+'</h3>'+
     (when?'<span>'+when+'</span>':'')+'</div><div class="fd-desc">'+effect+(exempt?' · 免负重':'')+'</div>'+
     (status?'<div class="fd-status">'+esc(status)+'</div>':'')+
     (reserve?'<div class="fd-reserved">'+icon('lock')+esc(reserve)+'</div>':'')+
@@ -73,15 +86,19 @@ export function inventoryRow(item,quantity,x,actions='',reserve='',planned='',st
 }
 
 export function inventoryHeader(x) {
+  if(x.shadow)return '';
   const infinite=x.bag.includes('次元口袋');
-  const load=x.shadow?0:x.load;
-  const portion=infinite ? 100 : Math.min(100,100*x.weight/Math.max(1,load));
-  const detail=x.over?'超重 '+(x.weight-load)+' 点':infinite?'':'剩余 '+(load-x.weight)+' 点';
-  return '<div class="fd-pack'+(x.over?' fd-over':'')+'">'+
-    thumbnail('背包')+
-    '<div><div class="fd-load"><strong>负重 '+x.weight+' / '+(infinite?'∞':load)+'</strong>'+(detail?'<span>'+detail+'</span>':'')+'</div>'+
-    '<div class="fd-meter"><i style="width:'+portion+'%"></i></div></div>'+
-    '<span class="fd-total"><b>'+x.bag.length+'</b> 张</span></div>';
+  const portion=Math.min(100,100*x.weight/Math.max(1,x.load));
+  const meter=infinite?'':'<div class="fd-meter" aria-hidden="true"><i style="width:'+portion+'%"></i></div>';
+  return '<div class="fd-pack'+(x.over?' fd-over':'')+'">'+thumbnail('背包')+
+    '<strong>负重 '+x.weight+' / '+(infinite?'∞':x.load)+'</strong>'+meter+
+    (x.over?'<b>超重 '+(x.weight-x.load)+' 点</b>':'')+'</div>';
+}
+
+// Only the server knows the pile size. Never infer it from the capped hand.
+export function pileLabel(s) {
+  const n=s.sheet?.loot?.remaining;
+  return !hidden(s)&&Number.isInteger(n)&&n>=0?'库存 '+n+' 张':'';
 }
 
 export function deck(s) {
@@ -90,12 +107,13 @@ export function deck(s) {
   const count = clamp(loot?.deckSize);
   const max = Math.min(count,clamp(loot?.limit));
   if (!max || loot?.canDraw===false) return '';
+  const stock=pileLabel(s);
   const labels = Array.from({length:count},(_,i)=>
     '<label class="fd-pick"><input type="checkbox" name="indices" value="'+i+'" aria-label="第 '+(i+1)+' 张牌">'+
     back(i)+'<span class="fd-check" aria-hidden="true"></span></label>').join('');
   return '<form id="take" data-sheet class="fd-deal" data-fd-max="'+max+'">'+
     '<div class="fd-heading"><strong>'+where(location)+'</strong><output aria-live="polite">已选 0 / '+max+'</output></div>'+
-    '<div class="fd-caption" data-fd-tip>每轮限抽 1 次</div>'+
+    (stock?'<b class="fd-caption">'+stock+'</b>':'')+
     '<div class="fd-hand" style="--fd-cols:'+(count===5||count===6?3:Math.min(count,4))+'">'+labels+'</div>'+
     '<div class="fd-action"><button type="button" data-fd-clear disabled>清空</button>'+
     '<button type="submit" class="primary" disabled>确认抽取</button></div></form>';
@@ -121,13 +139,14 @@ export function reveal(s) {
   const counts = new Map();
   for (const item of cards) counts.set(item,(counts.get(item)||0)+1);
   const summary=[...counts].map(([item,n])=>{
-    const {effect,exempt}=supply(item,s.sheet);
+    const {effect,exempt}=supply(item,s);
     return '<div class="fd-effect"><b>'+esc(item)+(n>1?' × '+n:'')+'</b><span>'+effect+(exempt?' · 免负重':'')+'</span></div>';
   }).join('');
+  const stock=location===s.sheet.location&&round===s.round?pileLabel(s):'';
   const choose=s.sheet.loot?.choose?.length;
   const note=choose?'非垃圾道具最多保留 2 张':s.sheet.over?'背包超重':'';
   return '<section class="fd-reveal" style="--fd-cols:'+(cards.length===4||cards.length===2?2:3)+';--fd-end:'+(cards.length*135+255)+'ms">'+
-    '<div class="fd-heading"><strong>'+where(location)+'</strong><span>第 '+esc(round)+' 轮</span></div>'+
+    '<div class="fd-heading"><strong>'+where(location)+'</strong><span>'+(stock||'第 '+esc(round)+' 轮')+'</span></div>'+
     '<div class="fd-results" role="list" aria-label="抽取结果">'+hand+'</div>'+
     '<div class="fd-summary">'+summary+(note?'<div class="fd-pending">'+note+'</div>':'')+'</div>'+
     '<button type="button" data-act="collect" class="primary">'+(choose?'挑选道具':s.sheet.over?'整理背包':'收下')+'</button></section>';
@@ -144,7 +163,6 @@ function update(form,changed) {
   }
   for (const input of inputs) input.disabled=!input.checked && count>=limit;
   form.querySelector('output').textContent='已选 '+count+' / '+limit;
-  form.querySelector('[data-fd-tip]').textContent=count===limit?'每轮限抽 1 次 · 再点取消':'每轮限抽 1 次';
   form.querySelector('[data-fd-clear]').disabled=!count;
   const submit=form.querySelector('[type="submit"]');
   submit.disabled=!count || count>limit;

@@ -114,7 +114,7 @@ test('记录和职业只发给本人，旧版本与代操作被拒，撤销、�
   assert.equal(updated.version, start.version + 1);
   assert.ok(updated.checks.ready.includes(2));
   assert.ok(!updated.checks.ready.includes(7));
-  assert.match((await state(host)).undoLabel, /02 号更新个人记录/);
+  assert.match((await state(host)).undoLabel, /第 1 轮 · 02 号的操作/);
   assert.doesNotMatch((await state(host)).undoLabel, /103|加点|职业/);
   await act(a.token, 'sheet', {...build, expectedVersion:start.version}, 409);
   for (const frame of [...screen.frames, ...owner.frames]) {
@@ -605,6 +605,7 @@ test('抽牌仅本人可见，前后存盘与回退重抽沿用原牌位，换�
   for (const token of [a,b]) await api.act(token, 'sheet', build);
   await api.next(await api.run('order', {order:[1,2]}));
   const arrival = await use(a, 'move', {path:['B106','B107']});
+  assert.equal(arrival.sheet.loot.remaining, 8);
   assert.equal(arrival.sheet.loot.deckSize, 8);
   assert.equal(arrival.sheet.loot.limit, 2);
   assert.equal(arrival.sheet.lastDraw, null);
@@ -619,12 +620,16 @@ test('抽牌仅本人可见，前后存盘与回退重抽沿用原牌位，换�
   const record = {round:1, location:'B107', indices:[7,1], cards:s.sheet.bag};
   assert.equal(record.cards.length, 2);
   assert.deepEqual(s.sheet.lastDraw, record);
+  assert.equal(s.sheet.loot.remaining, 6);
+  assert.equal(streams[2].frames.at(-1).sheet.loot.remaining, 6);
   assert.deepEqual(streams[2].frames.at(-1).sheet.lastDraw, record);
   for (const i of [0,1,3]) {
     const snap = streams[i].frames.at(-1);
     assert.doesNotMatch(JSON.stringify(snap), /drawOrder|indices|刀|手枪|霰弹枪/);
-    if (i === 3) assert.equal(snap.sheet.lastDraw, null);
-    else assert.ok(!('sheet' in snap));
+    if (i === 3) {
+      assert.equal(snap.sheet.lastDraw, null);
+      assert.ok(!('remaining' in snap.sheet.loot));
+    } else assert.ok(!('sheet' in snap));
   }
   await api.action(a, request, 409);
   await use(a, 'draw', {count:1, indices:[0]}, 409);
@@ -640,6 +645,7 @@ test('抽牌仅本人可见，前后存盘与回退重抽沿用原牌位，换�
   assert.deepEqual(s.sheet.lastDraw.cards, record.cards.slice().reverse());
   s = await use(a, 'vote', {level:'B7'});
   await api.act(a, 'done', position(s));
+  assert.ok(!('remaining' in (await api.state(a)).sheet.loot));
   await use(b, 'move', {path:['B106']});
   s = await use(b, 'vote', {level:'B7'});
   s = await api.act(b, 'done', position(s));

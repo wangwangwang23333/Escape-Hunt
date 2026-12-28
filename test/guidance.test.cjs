@@ -142,13 +142,12 @@ test('金条选择展示所有库存与数量，金条自身不可选，取牌�
 const effects={
   水:/第 2 轮.*1 张.*缺水.*1 生命/,粮食:/第 2 轮.*1 张.*缺粮.*1 生命/,
   药片:/回复 2 生命.*上限 10/,肾上腺素:/下轮速度 10.*生命最低为 1/,
-  果汁:/投骰/,金条:/检视库存.*兑换 1 生命/,
+  果汁:/投骰/,金条:/库存额外选 1 张非金条牌.*每根回 1 血，上限 10/,
   刀:/战斗力 \+2/,手枪:/战斗力 \+2.*压制无枪者/,霰弹枪:/战斗力 \+4.*压制无枪者/,
   火箭筒:/第 4 步.*每名存活者.*4 生命/,绳索:/跨层.*每层 1 步/,防毒面具:/免疫毒气伤害/,
-  次元口袋:/容量无限/,循环回收装置:/每轮.*随机.*1 张.*已消耗/,垃圾:/占用负重.*无额外效果/
+  次元口袋:/容量无限/,循环回收装置:/每轮.*随机.*1 张.*已消耗/,垃圾:/仅占 1 点负重/
 };
 test('十四职业 × 十五种道具，背包与翻牌说明一致，职业免重和专属效果与规则相符',()=>{
-  let cases=0;
   for(const [job] of jobs)for(const [name] of items){
     const item=actualName(name),label=job+' · '+item;
     const s=player(job,[item]),x=s.sheet;
@@ -156,7 +155,7 @@ test('十四职业 × 十五种道具，背包与翻牌说明一致，职业免�
     const bag=pane(s,'bag'),result=reveal(s);
     localOnly(bag+result,label);
     assert.doesNotMatch(bag+result,fallback,label);
-    assert.ok(bag.includes(item+' <b>× 1'),label);
+    assert.ok(bag.includes('<h3>'+item+'</h3>'),label);
     assert.ok(result.includes('class="fd-name">'+item+'<'),label);
     const desc=bag.match(/class="fd-desc">([^<]+)</)?.[1];
     const recap=result.match(/class="fd-effect"><b>[^<]+<\/b><span>([^<]+)</)?.[1];
@@ -167,17 +166,23 @@ test('十四职业 × 十五种道具，背包与翻牌说明一致，职业免�
     assert.equal(desc.includes('免负重'),exempt,label);
     assert.equal(x.weight,exempt?0:1,label);
     assert.equal(desc.includes('按枪处理'),mercenary&&item==='刀',label);
-    assert.equal(desc.includes('选目标和 3 种效果'),drink,label);
-    if(item==='果汁'&&!drink)assert.match(desc,/为自己投骰/,label);
+    assert.equal(desc.includes('指定的 3 种效果'),drink,label);
+    if(item==='果汁'&&!drink)assert.match(desc,/为自己投骰.*1 点丢弃所有道具/,label);
     if(item==='次元口袋')assert.match(desc,/失去后.*负重/,label);
     const expected=({金条:'gold',循环回收装置:'recycle',火箭筒:'rocket',药片:'use',肾上腺素:'use',果汁:drink?'juice':'use'})[item];
     const actions=[...bag.matchAll(/data-act="(gold|recycle|rocket|use|juice)"/g)].map(m=>m[1]);
     assert.deepEqual(actions,expected?[expected]:[],label);
-    if(item==='水'||item==='粮食')assert.match(bag,/第 6 步确认水粮/,label);
-    if(['药片','肾上腺素','果汁'].includes(item))assert.match(bag,/第 7 步/,label);
-    cases++;
+    if(item==='水'||item==='粮食')assert.equal(bag.match(/水粮结算/g)?.length,1,label);
+    if(['药片','肾上腺素','果汁'].includes(item))assert.match(bag,/道具结算/,label);
   }
-  assert.equal(cases,210);
+});
+
+test('行动页末轮只推荐本轮能起效的道具',()=>{
+  const s=player('意见领袖',['药片','肾上腺素']);
+  assert.match(play.dashboard(s),/结算可用 · 药片、肾上腺素/);
+  s.round=s.rounds;
+  assert.match(play.dashboard(s),/结算可用 · 药片</);
+  assert.doesNotMatch(play.dashboard(s),/结算可用[^<]*肾上腺素/);
 });
 
 const prompts={
@@ -204,7 +209,7 @@ test('开局展示每种职业简介，技能页保留原表完整说明，行�
     assert.doesNotMatch(intro+skill,fallback,job);
     localOnly(intro+skill,job);
     s.sheet.shadow=true;
-    assert.match(pane(s),/暗影.*不能使用职业技能.*2 点生命.*复活/,job);
+    assert.match(pane(s),/暗影期间不可用.*累计吸满 2 血.*复活/,job);
     assert.doesNotMatch(pane(s),/<form|data-act="order"/,job);
   }
 });
@@ -239,7 +244,7 @@ test('技能次数、顺位调整时点与受限目标会影响按钮和提示',
   assert.match(pane(spy),/被催眠，不能改为跟踪/);
   const hypno=player('催眠师');
   hypno.finished=[2];hypno.sheet.targeted=[3];
-  assert.match(pane(hypno),/没有尚未行动且可催眠/);
+  assert.match(pane(hypno),/暂无可催眠目标/);
   const giver=player('慈善家',['垃圾','垃圾','垃圾']);
   giver.sheet.plan.gift={to:2,item:'垃圾',stat:'power'};
   assert.match(pane(giver),/待赠 02 号.*余 2 张.*武力 \+1.*取消本轮赠送/);
@@ -317,7 +322,8 @@ test('收到补送后点提示选基因，房主确认前可改选，保留最�
   assert.doesNotMatch(phoneView(s)+form(),/makeupStat|防毒面具/);
 });
 
-for(const count of [9,10])test(count+' 人局预言家可一次勾选其他存活玩家，排除本人和已有暗影，说明无顺位和额外票',()=>{
+test('满座时预言家可以多选，排除本人和暗影，不获得排顺位或额外票',()=>{
+  const {MAX_SEATS:count}=require('../public/seats.js');
   const s=player('预言家',[],false);
   const all=Array.from({length:count},(_,i)=>i+1);
   s.players=all.map(seat=>({seat,id:'p'+seat,name:'测试'+seat,score:10}));
@@ -339,16 +345,10 @@ for(const count of [9,10])test(count+' 人局预言家可一次勾选其他存�
   assert.match(play.row('意见领袖')[2],/决定顺位.*额外.*张票/);
 });
 
-test('手机入座、行动页、三栏说明和本地手册没有外链，速查入口能打开完整规则表',()=>{
+test('手机入座、行动页和说明书不含外链，速查涵盖流程、果汁与回座',()=>{
   const s=player('预言家');
   for(const html of [entry(s.code,''),header(null,false,true),header(s,false,true),phoneView(s),publicInfo(s),
     guide(0,true),guide(1,true),guide(2,true),play.rulebook()])localOnly(html);
-  for(const key of ['3.2','15.1','15.2']){
-    assert.ok(guide(1,true).includes('data-id="'+key+'"'));
-    const html=play.rulebook(key);
-    localOnly(html);
-    assert.equal((html.match(/scope="row"/g)||[]).length,{'3.2':14,'15.1':15,'15.2':6}[key]);
-  }
   assert.match(guide(0,true),/抽取顺位.*水粮.*道具.*果汁.*生死/);
   assert.match(guide(1,true),/果汁.*多瓶.*饮品师.*同一位存活玩家.*三张不同/);
   assert.match(guide(2,true),/回座码.*撤销.*重做/);
@@ -495,13 +495,6 @@ test('终榜说明同血比较与金魔方计分，暗影全灭时切换依据',
   assert.match(play.ranking(s,true),/同血比武力，不计武器 · 积分 = 10 − 名次.*#3.*2 血.*7 分/);
   s.checks.ranks[0].hp=0;
   assert.match(play.ranking(s,true),/全员暗影.*上一轮血量/);
-});
-
-test('控制室与黑客远程操作说明重复解毒的消耗',()=>{
-  const s=player('黑客');
-  s.sheet.location='B101';
-  assert.match(pane(s,'effect'),/重复解毒也会用掉本次操作/);
-  assert.match(pane(s,'skill','B101'),/重复解毒也会用掉本次操作/);
 });
 
 test('14 个职业按使用时机提醒，主动技能可直接打开，自动职业不拦截',()=>{

@@ -1,4 +1,5 @@
 import {MAX_SEATS} from './seats.js';
+import {frameTime} from './recap-time.js';
 import {esc,num} from './shared.js';
 import {highlights,honorsHTML} from './highlights.js';
 import {avatar} from './avatars.js';
@@ -108,15 +109,15 @@ function progressLabels(index,count){
     '<button type="button" data-recap="step-'+i+'" class="'+(i===index?'current':i<index?'past':'ready')+'"'+
     (i===index?' aria-current="step"':'')+'>'+name+'</button>').join('')+'</div>';
 }
-function explanation(index,round,text){
+function explanation(index,round,text,lastRound){
   const note=[
     '',
     '',
-    text==='未发生暗影吸血'?'':'每名暗影从同房存活者各吸 1 血，暗影使者免疫。',
-    text==='无火箭筒袭击'?'':'每次命中，房内存活玩家各扣 4 血。',
-    '本轮毒气基础伤害 '+[1,2,2,3,3,4][Math.min(5,Math.max(0,round-1))]+' 点。已有毒气的楼层也会结算。',
+    text==='未发生暗影吸血'?'':'每个暗影从同房存活者各吸 1 血，暗影使者免疫。累计 2 点可在本轮末复活。',
+    text==='无火箭筒袭击'?'':'每次命中，同房存活者各扣 4 血。',
+    '新旧毒区基础伤害均为 '+[1,2,2,3,3,4][Math.min(5,Math.max(0,round-1))]+' 血。',
     round===1||!/(未交|交水(?!和)|交粮食)/.test(text)?'':'每缺一项扣 1 血。',
-    [text.includes('使用药片')?'药片每张 +2 血':'',text.includes('使用肾上腺素')?'肾上腺素下轮速度 10，生命保底 1':''].filter(Boolean).join(' · '),
+    [text.includes('使用药片')?'药片每张 +2 血':'',text.includes('使用肾上腺素')?(lastRound?'肾上腺素末轮使用无效':'肾上腺素下轮速度 10，生命保底 1'):''].filter(Boolean).join(' · '),
     text.includes('成为暗影')&&!text.includes('本局结束')?'新增暗影下轮从 B701 出发。':''
   ][index];
   return note?'<div class="rc-explain">'+note+'</div>':'';
@@ -124,8 +125,7 @@ function explanation(index,round,text){
 function duration(frame){
   if(frame.awards)return 3600+frame.awards.reduce((sum,a)=>sum+a.seats.length,0)*650;
   if(frame.rows)return 3000+frame.rows.length*650;
-  if(frame.map)return Math.min(12500,6000+(frame.text.length+frame.map.detail.length)*80);
-  return Math.min(10500,2750+frame.text.length*82);
+  return frameTime(frame.text,frame.map?.detail);
 }
 
 // The last position is the original full list, not an additional slide.
@@ -174,14 +174,14 @@ export function recapHTML(data,at,elapsed=0){
   const settlement=kind==='playback'||kind==='review';
   const body=frame.map?recapMap(frame,index,round):
     '<div class="rc-title">'+icon(frame.rank||frame.awards?trophy:symbols[index])+'<strong>'+esc(frame.title)+'</strong></div>'+
-    (settlement?effectHTML(index,frame.text):'')+publicResult(frame,index)+(settlement?explanation(index,round,frame.text):'');
+    (settlement?effectHTML(index,frame.text):'')+publicResult(frame,index)+(settlement?explanation(index,round,frame.text,frames[7]?.lastRound):'');
   return '<div class="rc-stage rc-'+tone+(paused?' rc-held':'')+'" style="--rc-time:'+time+'ms;--rc-delay:-'+elapsed+'ms">'+
     '<div class="rc-meta">'+(settlement?'<b>第 '+esc(round)+(kind==='playback'?' 轮结算':' 轮回顾')+'</b>':'')+
     (paused?'<span>已暂停</span>':'<span role="status" aria-label="自动播放"></span>')+'<strong>'+num(index+1)+' / '+num(settlement?8:n)+'</strong></div>'+
     (settlement?progressLabels(index,n):'')+
     '<div class="rc-progress" aria-hidden="true">'+(settlement?stepNames:frames).map((_,i)=>'<i class="'+(i<index?'rc-past':i===index?'rc-active':'')+'"></i>').join('')+'</div>'+
     '<div class="rc-content" aria-live="polite" aria-atomic="true">'+body+
-    (frame.lastRound?'<div class="rc-explain">先判生死，存活者每根金条补 1 血，最多 10 血。积分按名次发放。</div>':'')+'</div>'+
+    (frame.lastRound?'<div class="rc-explain">先判死亡与复活。存活者每根金条补 1 血，上限 10 血。积分按名次计算。</div>':'')+'</div>'+
     (frame.me?hpGrid(frame.hp,frame.me):'')+
     '<div class="rc-nav">'+control('prev','上一步',index===0)+control('toggle',paused?'继续':'暂停')+
     (index+1<n?control('next','下一步'):'')+control('all','查看全部')+'</div></div>';
@@ -202,7 +202,7 @@ function restore(key,version,data){
   return {index:data.start||0,paused:false,elapsed:0};
 }
 
-export function syncRecap(root,state,phone=false){
+export function syncRecap(root,state,phone=false,controlClock=null){
   const old=readers.get(root);
   const data=recapData(state,phone);
   const key='floor:recap:'+state?.code;
@@ -238,6 +238,10 @@ export function syncRecap(root,state,phone=false){
   shell.className='rc-reader'+(data.kind==='playback'?' rc-segment':'');
   shell.setAttribute('aria-label',data.kind==='ended'?'名次揭晓':'本轮结算');
   let at=same?old.position():restore(key,version,data);
+  const timed=state.autoAdvance&&['review','playback'].includes(state.phase);
+  reader.held=timed&&state.remaining!=null;
+  if(reader.held)at.paused=true;
+  else if(timed&&same&&old.held)at.paused=false;
   let start;
   const elapsed=()=>at.elapsed+(at.paused?0:Math.max(0,Date.now()-start));
   reader.position=()=>({...at,elapsed:elapsed()});
@@ -266,6 +270,10 @@ export function syncRecap(root,state,phone=false){
   function go(action){
     if(readers.get(root)!==reader)return;
     if(action==='zoom')return zoom(at.index);
+    if(action==='toggle'&&timed&&controlClock&&(!at.paused||reader.held)){
+      controlClock(reader.held?'resume':'pause');
+      return;
+    }
     const step=/^step-([0-7])$/.exec(action);
     const next=step&&Number(step[1])<data.frames.length?{index:Number(step[1]),paused:true}:moveRecap(data.frames.length,at,action);
     if(action==='replay'&&data.skipRoom)next.index=1;
@@ -275,7 +283,13 @@ export function syncRecap(root,state,phone=false){
   function zoom(index){
     const frame=data.frames[index];
     if(!frame?.map||readers.get(root)!==reader)return;
-    if(!at.paused)go('toggle');
+    // Zoom belongs to this display. A room-wide pause would rebuild this
+    // element on the server echo and immediately dismiss the map.
+    if(!at.paused){
+      at.elapsed=elapsed();
+      at.paused=true;
+      paint();
+    }
     const popup=root.ownerDocument.createElement('dialog');
     popup.className='rc-zoom';
     popup.setAttribute('aria-label',frame.title+'地图');

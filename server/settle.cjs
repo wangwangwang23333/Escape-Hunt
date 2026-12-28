@@ -15,10 +15,7 @@ const list = players => players.map(p => p.seat + ' 号').join('、');
 const enabled = (room, id) => !room.game.blocked.includes(id);
 const ordered = room => [...room.sheets.values()].sort((a, b) => a.seat - b.seat);
 
-function log(p, text) {
-  p.log.push(text);
-  if (p.log.length > 24) p.log.splice(0, p.log.length - 24);
-}
+const {append:log} = require('./personal-records.cjs');
 
 function hp(p, delta, source) {
   const before = p.hp;
@@ -78,6 +75,13 @@ function reportStep(room, text) {
   room.report.push(text);
 }
 
+function revive(p) {
+  p.shadow = false;
+  p.hp = Math.min(MAX_HP, p.blood);
+  p.blood = 0;
+  log(p, '在 ' + p.location + ' 复活，生命 ' + p.hp);
+}
+
 function onRound(room) {
   room.report = [];
   delete room.game.hpSteps;
@@ -85,13 +89,12 @@ function onRound(room) {
   const players = ordered(room);
   for (const p of players) {
     delete p.plan.recap;
-    p.revived = p.shadow && p.blood >= 2;
-    if (p.revived) {
-      p.shadow = false;
-      p.hp = Math.min(MAX_HP, p.blood);
-      p.blood = 0;
-      log(p, '在 ' + p.location + ' 复活，生命 ' + p.hp + '，本轮免毒气和水粮');
-    }
+    // Older saves deferred the revival itself until the following turn.
+    const deferred = p.shadow && p.blood >= 2;
+    if (deferred) revive(p);
+    p.revived = deferred || (!p.shadow && p.protectNext === true);
+    delete p.protectNext;
+    if (p.revived) log(p, '复活后首轮，免毒气和水粮，须离开原房间');
     p.boost = !p.shadow && !!p.nextBoost;
     p.nextBoost = false;
     if (!p.shadow) p.lastHp = p.hp;
@@ -229,7 +232,7 @@ function gasProtection(room, p, level) {
   const site = p.location;
   if (!room.hazards.includes(level)) return '所在楼层无毒气';
   if (site === 'B501' && !room.hazards.includes('B4')) return 'B4 无毒气，大仓库安全';
-  if (p.revived) return '复活当轮免疫毒气';
+  if (p.revived) return '复活后首轮免疫毒气';
   if (p.bag.includes('防毒面具')) return '防毒面具挡住毒气';
   if (site === '202' && enabled(room, site)) return '停机坪免疫毒气';
   // Do not disclose a secret detox or the action that caused it.
@@ -374,7 +377,7 @@ function copies(cards, name) {
 const hypnoticRecovery=p=>p.plan.hypno && p.plan.moved!==false;
 // Decide only after combat, gas, gifts and rations. The free hypnosis heal
 // is queued first; adrenaline protects next round, never this death check.
-function botItems(room,p) {
+function botItems(room,p,hazardCount=room.hazards.length) {
   const final = room.round >= room.rounds;
   const style = styleFor(room,p.seat);
   const held = item => copies(p.bag,item);
@@ -397,7 +400,7 @@ function botItems(room,p) {
   else if (final) juice = bottles;
   else if (style==='cautious' && healed>3 && p.bag.length>bottles) juice = 0;
   else if (style==='aggressive') juice = Math.min(2,bottles);
-  const danger = healed <= 5 || p.speed < 3 || room.hazards.length >= 3 ||
+  const danger = healed <= 5 || p.speed < 3 || hazardCount >= 3 ||
     (!held('水') && !held('粮食') && healed <= 7);
   const adrenaline = !final && !!held('肾上腺素') && !!(healed || juice) &&
     (danger || style==='aggressive' || room.round+1 === room.rounds || held('肾上腺素') > 1);
@@ -543,7 +546,7 @@ function items(room, living, state) {
   return true;
 }
 
-function deaths(room, living, shadows, opening=false) {
+function deaths(room, living, opening=false) {
   // Freeze the death set once. Roles earlier in seat order cannot change
   // which players were alive at this boundary.
   const lost = living.filter(p => p.hp === 0);
@@ -553,8 +556,8 @@ function deaths(room, living, shadows, opening=false) {
   for (const p of lost) {
     journey.note(room, p, 'shadow', opening);
     loot.push(...drop(p));
-    Object.assign(p, {shadow:true, location:'B701', blood:0, infect:0, nextBoost:false});
-    log(p, '成为暗影，' + (opening ? '首轮' : '下轮') + '从 B701 出发');
+    Object.assign(p, {shadow:true, location:'B701', blood:0, infect:0, nextBoost:false, revived:false});
+    if (opening) log(p, '成为暗影，首轮从 B701 出发');
   }
   for (const p of survivors) {
     if (p.job === '入殓师' && lost.length) {
@@ -581,7 +584,7 @@ function deaths(room, living, shadows, opening=false) {
     }
   }
   if (loot.length) (room.game.stock.B701 ??= []).push(...loot);
-  return { lost, survivors, pending:shadows.filter(p => p.blood >= 2) };
+  return { lost, survivors };
 }
 
 function openingBattle(room) {
@@ -591,7 +594,7 @@ function openingBattle(room) {
   const living = players.filter(p => !p.shadow);
   const before = players.map(p => p.hp);
   const events = combat(room, groupByRoom(living), {opening:true});
-  const {lost, survivors} = deaths(room, living, [], true);
+  const {lost, survivors} = deaths(room, living, true);
   if (lost.length) events.push(list(lost) + '成为暗影');
   for (const p of survivors) p.lastHp = p.hp;
   for (const p of players) log(p, '出生战斗结束，生命 ' + p.hp);
@@ -687,16 +690,23 @@ function continueSettlement(room, force=false, fallbackRations) {
     return 'dice';
   }
   delete game.settlement;
-  const {lost, survivors, pending} = deaths(room, living, shadows);
+  const {lost, survivors} = deaths(room, living);
+  // Only shadows from the start of settlement can return. They miss this
+  // round's living-role rewards, but count for every end condition and rank.
+  const revived = shadows.filter(p => p.blood >= 2);
+  for (const p of revived) {
+    revive(p);
+    journey.note(room, p, 'revive');
+    survivors.push(p);
+  }
   game.ended = room.round >= room.rounds || (players.length > 1 && survivors.length < 2);
   if (game.ended) rank(room, players, survivors);
+  else for (const p of revived) p.protectNext = true;
+  for (const p of lost) log(p, game.ended ? '成为暗影' : '成为暗影，下轮从 B701 出发');
   const changes = [lost.length ? list(lost) + '成为暗影' : '没有新增暗影'];
-  if (!game.ended && pending.length) changes.push(list(pending) + '下轮复活');
+  if (revived.length) changes.push(list(revived) + '复活');
   if (game.ended) changes.push('本局结束');
-  for (const p of players) {
-    p.boost = false;
-    if (p.log.length > 24) p.log.splice(0, p.log.length - 24);
-  }
+  for (const p of players) p.boost = false;
   reportStep(room, changes.join('；'));
   showHP(room, players);
   game.resolvedRound = room.round;
@@ -708,4 +718,4 @@ function continueSettlement(room, force=false, fallbackRations) {
 function finish() {}
 
 module.exports = {resolve, onRound, finish, openingBattle, combatant, gasDamage, continueSettlement, owesRations, rationStatus, chooseRation,
-  itemStatus, chooseItems, rollDice, validJuiceFaces};
+  itemStatus, chooseItems, rollDice, validJuiceFaces, botItems};

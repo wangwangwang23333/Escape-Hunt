@@ -26,6 +26,10 @@ function stateFor(s,n,shadow){
     const card=draws.revealed.find(r=>r.seat===n);
     return card?['picked','第 '+card.rank+' 位']:['',seat(s,n).bot?'待补抽':'待抽'];
   }
+  if(s.discussion&&c.ready.includes(n)){
+    if(seat(s,n).bot)return ['',''];
+    return s.discussion.confirmed.includes(n)?['ok','已结束']:['','讨论中'];
+  }
   if(phase==='talk'&&s.guided)return c.ready.includes(n)?['ok','']:['wait','待确认'];
   if(phase==='turn')return s.finished.includes(n)?['ok','完成']:s.current===n?['acting','行动中']:
     s.order[s.order.indexOf(s.current)+1]===n?['next','下一位']:['',''];
@@ -40,6 +44,7 @@ function stateFor(s,n,shadow){
 function progress(s){
   const all=s.players.length;
   if(s.initiative?.pending)return '已抽 '+s.initiative.revealed.length+' / '+all;
+  if(s.discussion)return '已结束 '+s.discussion.confirmed.length+' / '+s.discussion.total;
   if(s.phase==='talk'&&s.guided)return '就绪 '+s.checks.ready.length+' / '+all;
   if(s.phase==='turn')return '已完成 '+s.finished.length+' / '+all;
   if(['items','rations'].includes(s.phase)){
