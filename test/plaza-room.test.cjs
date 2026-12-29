@@ -32,11 +32,12 @@ async function table(t,n,password,enable=true,gameId) {
     assert.equal(response.status,status,data.error||body?.op||body?.type||path);
     return data;
   }
-  const {code,token}=await api('',{password,gameId});
+  const {code,token,state}=await api('',{password,gameId});
   tokens.set('host',token);
   const request=(tail,body,token,status)=>api('/'+code+tail,body,token,status);
   const grant=async purpose=>(await request('/access',{password,purpose})).token;
   const guest=password?await grant('seat'):undefined;
+  if(n>state.capacity)await request('/action',{type:'capacity',expectedVersion:state.version,capacity:n},token);
   for(let seat=1;seat<=n;seat++){
     const login=await request('/join',{seat,name:'访客'+seat},guest);
     tokens.set(seat,login.token);

@@ -18,3 +18,5 @@
 .fc-number sup{position:absolute;top:-.46em;right:-.57em;line-height:1.45;min-width:1.56em;color:#083329;background:#8df4c7;border-radius:1em;font-weight:800;font-size:.75em;box-shadow:0 0 0 1px #15413c}
 .fc-number.fc-missing{background:#0f222b;border:1px dashed #839c9b;box-shadow:none;color:#a9bfbc}
 .fc-number.fc-missing::before{display:none}
+.fc-bot{display:inline-flex;vertical-align:-.18em;color:#a5dcff;margin-right:.18em}
+.fc-bot .ico{width:1.15em;height:1.15em}

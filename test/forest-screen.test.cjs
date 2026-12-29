@@ -68,6 +68,20 @@ test('出局卡片只显示轮次，普通落败不重复说明，特殊原因�
   }
 });
 
+test('人机在大屏、行动提示和个人详情使用同一图标，保留迎战与出局轮次',()=>{
+  for(const count of [6,10,14]){
+    const state=table('hunt'),f=state.forest;
+    f.people.length=f.order.length=count;
+    Object.assign(f.people[1],{name:'人机·阿夏',bot:true,defended:true});
+    Object.assign(f.people[4],{name:'人机·松子',bot:true,alive:false,death:{index:1,round:3,reason:'尖刺'}});
+    const html=forestScreen(state);
+    assert.equal(html.match(/class="fc-bot"/g).length,5);
+    assert.match(html,/阿夏<\/bdi><span class="ft-defended"/);
+    assert.match(html,/松子<\/bdi><em class="ft-status">第 3 轮出局/);
+    assert.doesNotMatch(html,/>人机·/);
+  }
+});
+
 test('森林结算展示并列名次、公开身份和出局顺序，全灭时没有冠军',()=>{
   const state=table('ended');
   const people=state.forest.people;

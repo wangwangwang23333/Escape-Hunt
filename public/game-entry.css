@@ -42,6 +42,13 @@
 .hero[data-game=forest] .comic-tag i{background:repeating-linear-gradient(90deg,#16644f 0 21%,transparent 21% 35%)}
 .hero[data-game=forest] .ribbon{background:#113932;color:#f4ffe5;box-shadow:-5px 0 #ffc25c}
 .game-caption{color:#a4e6f0;font-size:14px;font-weight:650;margin-bottom:10px}
+.mobile .chairs.forest-chairs button small{flex:none;margin-left:auto;color:#a1c9ff;font-size:12px}
+.mobile:has(.forest-chairs) #toast{top:calc(60px + env(safe-area-inset-top,0px));bottom:auto}
+@media(max-height:700px){
+  .mobile .personal:has(.forest-chairs){padding:10px}
+  .mobile .chairs.forest-chairs{gap:4px}
+  .mobile .chairs.forest-chairs button{min-height:44px;padding-block:4px}
+}
 .launch [data-join-game] .hero{min-height:0;aspect-ratio:2.5;border-radius:12px}
 .launch [data-join-game] .hero h1{margin:0;font-size:13cqw;text-align:left}
 .launch [data-join-game] .hero .party{max-height:115%}
@@ -65,11 +72,16 @@
   }
   .df-lobby[data-game=forest] .person em .ico{display:none}
 }
+@media(min-width:951px){
+  .df-lobby[data-game=forest] .slots{grid-template-columns:repeat(var(--seat-columns),minmax(0,1fr))}
+}
+@media(min-width:951px) and (max-width:1200px){
+  .df-lobby[data-game=forest] .slots:has(>:nth-child(11)){grid-template-columns:repeat(5,minmax(0,1fr))}
+}
 @media(min-width:1201px){
-  .df-lobby[data-game=forest] .slots{grid-template-columns:repeat(7,minmax(0,1fr))}
-  .df-lobby[data-game=forest] .person.filled{padding-inline:.54vw;column-gap:.36vw}
-  .df-lobby[data-game=forest] .person>.avatar{width:clamp(30px,2.65vw,52px)}
-  .df-lobby[data-game=forest] .person em .ico{display:none}
+  .df-lobby[data-game=forest] .slots:has(>:nth-child(11)) .person.filled{padding-inline:.54vw;column-gap:.36vw}
+  .df-lobby[data-game=forest] .slots:has(>:nth-child(11)) .person>.avatar{width:clamp(30px,2.65vw,52px)}
+  .df-lobby[data-game=forest] .slots:has(>:nth-child(11)) .person em .ico{display:none}
 }
 @media(min-width:951px){
   .df-lobby[data-game=starwar] .slots{grid-template-columns:repeat(3,minmax(0,1fr))}

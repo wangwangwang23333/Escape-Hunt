@@ -104,7 +104,7 @@ function validateGameState(state, game, players) {
   const roster = new Map(players);
   const seats = new Set([...players.values()].map(p => p.seat));
   for (const p of state.examples) {
-    requireValid((game.id === STARWAR || game.id === SPORTS) && p.bot === true && p.ready === true && p.score === 0 &&
+    requireValid(game.independentBots && p.bot === true && p.ready === true && p.score === 0 &&
       typeof p.id === 'string' && p.id && p.id !== 'host' && !roster.has(p.id) && typeof p.name === 'string' &&
       Number.isInteger(p.seat) && p.seat >= 1 && p.seat <= game.maxSeats && !seats.has(p.seat));
     roster.set(p.id, p);
@@ -117,7 +117,7 @@ function validateGameState(state, game, players) {
   if (game.id === FOREST && state.phase !== 'lobby') {
     requireValid(Object.keys(state.game).every(key => ['forest','avatarRevision'].includes(key)));
     requireValid(state.rounds === 4 && validClock(state, state.phase === 'forest') &&
-      forest.valid(state.game.forest, players, state.phase, state.round));
+      forest.valid(state.game.forest, roster, state.phase, state.round));
     return;
   }
   if (game.lobbyOnly || game.id === FOREST) {
@@ -203,11 +203,19 @@ function validate(room, code) {
     requireValid((step.gameId ?? DEFAULT_GAME) === room.gameId && !Object.hasOwn(step.flow, 'gameId'));
     if (game.id !== ESCAPE_HUNT) {
       const setting = ['settings','capacity'].includes(step.type) ||
-        ((game.id === STARWAR || game.id === SPORTS) && ['addBot','fillBots','remove'].includes(step.type));
+        (game.independentBots && ['addBot','fillBots','remove'].includes(step.type));
       requireValid(setting ? step.flow.phase === 'lobby' :
         (game.id === STARWAR && ['star','starBot','reset'].includes(step.type)) ||
         (game.id === SPORTS && ['sport','reset'].includes(step.type)));
-      validateGameState(step.flow, game, room.players);
+      // Forest capacity changes can move human seats. Check bots against the
+      // human seats from that same snapshot, not the lobby's current numbers.
+      if (game.id === FOREST) {
+        requireValid(Array.isArray(step.participants) && step.participants.length === room.players.size);
+        const members = new Map(step.participants.map(p => [p.id, p]));
+        requireValid(members.size === room.players.size && new Set(step.participants.map(p => p.seat)).size === members.size &&
+          step.participants.every(p => room.players.has(p.id) && Number.isInteger(p.seat) && p.seat >= 1 && p.seat <= game.maxSeats));
+        validateGameState(step.flow, game, members);
+      } else validateGameState(step.flow, game, room.players);
       if (Object.hasOwn(step, 'personal')) {
         requireValid(step.type === 'reset' && Array.isArray(step.personal));
         validatePersonal(room, step.personal);

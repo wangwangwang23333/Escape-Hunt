@@ -96,25 +96,38 @@ export function starLobbySummary(s){
   return {resources,discussion,actions:automatic?'':timed?'行动超时只提醒，仍可继续操作。':'所有行动均不限时。'};
 }
 
+function lobbySeats(game,s,cap){
+  const limit=game.id===FOREST?cap:game.maxSeats;
+  // Preserve occupied high numbers in older saves, then fill low vacancies.
+  const seats=new Set(s.players.map(p=>p.seat));
+  for(let i=1;seats.size<limit;i++)seats.add(i);
+  return [...seats].sort((a,b)=>a-b);
+}
+const lobbyName=p=>esc(p.bot?p.name.replace(/^人机[·\s]+/,''):p.name);
 function lobbyControls(game,s,host,prefs,waiting,cap,cfg){
   const n=s.players.length;
   const playerLink=host?'<a class="text solo-link" href="/join/'+s.code+'" target="_blank" rel="noopener">'+icon('phone')+'在本机打开玩家页</a>':'';
+  const available=cfg.playableGames?.includes(game.id);
+  const addBots=n<cap?btn('addBot','添加人机','secondary','plus')+
+    (cap-n>1?btn('fillBots','补满 '+(cap-n)+' 席','secondary','people'):''):'';
+  const roomTools=host?'<div class="bot-tools">'+
+    (game.independentBots&&(available||game.id===SPORTS)?addBots:'')+
+    btn('settings','房间设置','secondary','settings')+'</div>':'';
   if(game.id===FOREST){
-    const need=game.minPlayers-n;
-    const message=!cfg.playableGames?.includes(FOREST)?'请重启主持台以启用对局':
+    const need=game.minPlayers-n,auto=n>0&&s.players.every(p=>p.bot);
+    const message=!available?'请重启主持台以启用对局':
       need>0?'再有 '+need+' 人就能开局':waiting?'等待 '+waiting+' 人准备':host?'':'等待房主开始';
     return {
-      tools:host?'<div class="bot-tools">'+btn('settings','房间设置','secondary','settings')+'</div>':'',
+      tools:roomTools,
       settings:'',
-      action:(message?'<p>'+message+'</p>':btn('forestStart','随机分座并开局'+icon('next'),'primary jumbo'))+
-        (n<cap?playerLink:'')
+      action:(message?'<p>'+message+'</p>':btn('forestStart',auto?'开始人机演示'+icon('play'):'随机分座并开局'+icon('next'),'primary jumbo'))+
+        (n<cap?playerLink:'')+(host&&!n&&available?'<small>补满人机后可观看自动演示</small>':'')
     };
   }
   if(game.id===SPORTS){
     const enough=n>=game.minPlayers;
-    const add=host&&n<cap?btn('addBot','添加人机','secondary','plus')+(cap-n>1?btn('fillBots','补满 '+(cap-n)+' 席','secondary','people'):''):'';
     return {
-      tools:host?'<div class="bot-tools">'+add+btn('settings','房间设置','secondary','settings')+'</div>':'',
+      tools:roomTools,
       settings:'<div class="settings-line"><span>'+icon('people')+'2–6 人 · '+(n===2?'双人双将':'轮抽组队')+'</span><span>'+icon('map')+sportSummary(s.sportRules)+'</span></div>',
       action:(host&&enough?btn('sportSetup','开始比赛'+icon('next'),'primary jumbo'):
         '<p>'+(enough?'等待房主开赛':'还需 '+(game.minPlayers-n)+' 人'+(host?'，可添加人机':''))+'</p>')+(n<cap?playerLink:'')
@@ -122,30 +135,26 @@ function lobbyControls(game,s,host,prefs,waiting,cap,cfg){
   }
   if(game.id===STARWAR){
     const {resources,discussion}=starLobbySummary(s);
-    const available=cfg.playableGames?.includes(STARWAR);
     const bots=s.players.filter(p=>p.bot).length;
     const auto=n>0&&n===bots;
     const launch=!available?'<p>请重启主持台以启用对局。</p>':n&&host?
       btn('starStart',auto?'开始人机演示'+icon('play'):n===1?'开始单人练习':'开始游戏'+icon('next'),'primary jumbo'):
       '<p>'+(n?'等待房主开局':'等待玩家入座')+'</p>';
-    const fill=host&&available&&n<cap?btn('addBot','添加人机','secondary','plus')+
-      (cap-n>1?btn('fillBots','补满 '+(cap-n)+' 席','secondary','people'):''):'';
     return {
-      tools:host?'<div class="bot-tools">'+fill+btn('settings','房间设置','secondary','settings')+'</div>':'',
+      tools:roomTools,
       settings:'<div class="settings-line"><span>'+icon('map')+'12 × 12 星图 · 4 轮争夺</span><span>'+resources+'</span><span>'+icon('clock')+discussion+'</span>'+
         (bots?'<span>'+bots+' 位人机</span>':'')+'</div>',
       action:launch+(n<cap||!auto?playerLink:'')+(host&&!n&&available?'<small>可先补满人机，观看自动演示</small>':'')
     };
   }
   if(game.lobbyOnly)return {
-    tools:host?'<div class="bot-tools">'+btn('settings','房间设置','secondary','settings')+'</div>':'',
+    tools:roomTools,
     settings:'',
     action:'<p>仅开放大厅，暂不能开局。</p>'+(n<cap?playerLink:'')
   };
   if(!host)return {tools:'',settings:'',action:'<p>'+(waiting?'等待玩家准备':n?'等待房主开局':'等待玩家入座')+'</p>'};
   const tools='<div class="bot-tools">'+btn('settings','对局设置','secondary','settings')+
-    (n&&n<cap&&prefs.guided?btn('addBot','添加人机','secondary','plus')+
-    (n+1<cap?btn('fillBots','补满 '+(cap-n)+' 席','secondary','people'):''):'')+'</div>';
+    (n&&prefs.guided?addBots:'')+'</div>';
   const settings='<div class="settings-line"><span>'+icon('clock')+prefs.rounds+' 轮</span>'+
     (prefs.guided?'<span>开局 '+time(prefs.opening)+'</span>':'')+
     (prefs.guided&&prefs.autoAdvance?'<span>自动推进</span>':'')+
@@ -162,23 +171,23 @@ function lobbyControls(game,s,host,prefs,waiting,cap,cfg){
 }
 function lobby(s,host,cfg,invite,prefs){
   const game=getGame(s.gameId);
-  const n=s.players.length,cap=s.capacity||game.maxSeats,waiting=s.players.filter(p=>!p.ready).length;
-  // The capacity limits participants, not the seat numbers they can choose.
-  const slots=Array.from({length:game.maxSeats},(_,i)=>{
-    const p=seat(s,i+1),number=num(i+1);
-    const name=p?.bot?p.name.replace(/^人机[·\s]+/,''):p?.name;
+  const n=s.players.length,cap=s.capacity??game.defaultCapacity,waiting=s.players.filter(p=>!p.ready).length;
+  const slots=lobbySeats(game,s,cap).map(id=>{
+    const p=seat(s,id),number=num(id);
+    const bot=p?.bot&&(game.id===STARWAR||game.id===FOREST);
     const state=!p?'':p.bot?'人机':p.ready?'已准备':'待准备';
-    const inside=(p?avatar(i+1,false,p.avatar):'')+'<b>'+number+'</b><span class="df-name">'+(p?esc(name):'空座')+'</span>'+
-      (p?'<em class="'+(game.id===STARWAR&&p.bot?'sa-bot':p.ready?'df-ready':'df-wait')+'">'+(game.id===STARWAR&&p.bot?icon('screen'):p.ready?icon('check'):'')+state+'</em>':'');
+    const inside=(p?avatar(id,false,p.avatar):'')+'<b>'+number+'</b><span class="df-name">'+(p?lobbyName(p):'空座')+'</span>'+
+      (p?'<em class="'+(bot?'sa-bot':p.ready?'df-ready':'df-wait')+'">'+(bot?icon('screen'):p.ready?icon('check'):'')+state+'</em>':'');
     return p&&host?btn('remove',inside,'person filled','','data-id="'+p.id+'" title="管理 '+number+' 号座位"'):
       '<div class="person'+(p?' filled':'')+'"'+(p?'':' aria-label="'+number+' 号空座"')+'>'+inside+'</div>';
   }).join('');
   const {tools,settings,action}=lobbyControls(game,s,host,prefs,waiting,cap,cfg);
   const status=waiting?'<span class="df-wait">'+waiting+' 人未准备</span>':n?'<span class="df-ready">全员就绪</span>':'';
   const full=n===cap;
+  const columns=game.id===FOREST?' style="--seat-columns:'+Math.ceil(cap/2)+'"':'';
   return '<main class="lobby df-lobby" data-game="'+game.id+'"><div class="left">'+cover(game)+
     '<section class="box crew"><div class="row"><h2>'+icon('people')+'入座 <em>'+n+' / '+cap+'</em></h2>'+status+tools+'</div>'+
-    '<div class="slots">'+slots+'</div>'+settings+'</section></div>'+
+    '<div class="slots"'+columns+'>'+slots+'</div>'+settings+'</section></div>'+
     '<aside class="box ticket"><div class="ticket-head">'+tag('房间号')+'<strong>'+s.code+'</strong></div>'+
     '<button class="qr-button" data-act="qr" aria-label="放大入座二维码">'+qr(invite)+'</button>'+
     '<h2>'+(full?'已满员 · 扫码回座':'扫码入座')+'</h2>'+
@@ -329,13 +338,17 @@ export function phoneView(s,options={}){
   const loss=s.checks?.opening?.scores?.find(r=>r.seat===p.seat)?.loss;
   const birth=s.phase==='talk'&&s.round===1&&s.sheet?.log?.find(t=>/^出生(战斗|乱斗) · 武力/.test(t));
   if(s.phase==='lobby'){
-    const game=getGame(s.gameId);
-    const caption=p.ready?(game.lobbyOnly?'已准备':'等待开局'):s.players.length===game.maxSeats?'全员已入座':'点空座换位';
+    const game=getGame(s.gameId),cap=s.capacity??game.defaultCapacity;
+    const seats=lobbySeats(game,s,cap);
+    const caption=p.ready?(game.lobbyOnly?'已准备':'等待开局'):s.players.length===seats.length?'全员已入座':'点空座换位';
     const star=s.gameId===STARWAR&&starLobbySummary(s);
-    mid=(game.id===FOREST?'<div class="game-caption">森林之战 · 6～14 人，开局随机分座<small>请先记好右上角的回座码，换设备时使用。</small></div>':game.id===SPORTS?'<div class="game-caption">胡闹运动会 · 2–6 人竞速<small>'+sportSummary(s.sportRules)+'</small></div>':star?'<div class="game-caption">星际之战 · 4 轮领地争夺<small>'+star.resources+'<br>'+star.discussion+'</small></div>':game.lobbyOnly?'<div class="game-caption">'+esc(game.name)+' · 仅开放大厅</div>':'')+
-      '<div class="row"><h2>'+caption+'</h2><span class="pill">'+s.players.length+' / '+(s.capacity||game.maxSeats)+'</span></div><div class="chairs'+(star?' swp-chairs':'')+'">'+Array.from({length:game.maxSeats},(_,j)=>{
-      const old=seat(s,j+1);
-      return btn('seat',(old?avatar(j+1,false,old.avatar):'<span class="vacant">'+icon('plus')+'</span>')+'<span>'+num(j+1)+' · '+(old?(old===p?'我':esc(old.name)):'空座')+'</span>'+(old?.ready?icon('check'):''),old===p?'mine':'','','data-id="'+(j+1)+'" aria-label="'+num(j+1)+' 号'+(old?(old===p?'我的座位':esc(old.name))+(old.ready?' 已准备':''):'空座')+'" '+(old?'disabled':''));
+    const forest=game.id===FOREST;
+    mid=(forest?'<div class="game-caption">森林之战 · 开局随机分座<small>换设备前，先记下右上角的回座码。</small></div>':game.id===SPORTS?'<div class="game-caption">胡闹运动会 · 2–6 人竞速<small>'+sportSummary(s.sportRules)+'</small></div>':star?'<div class="game-caption">星际之战 · 4 轮领地争夺<small>'+star.resources+'<br>'+star.discussion+'</small></div>':game.lobbyOnly?'<div class="game-caption">'+esc(game.name)+' · 仅开放大厅</div>':'')+
+      '<div class="row"><h2>'+caption+'</h2><span class="pill">'+s.players.length+' / '+cap+'</span></div><div class="chairs'+(star?' swp-chairs':forest?' forest-chairs':'')+'">'+seats.map(id=>{
+      const old=seat(s,id),bot=forest&&old?.bot;
+      const name=!old?'空座':old===p?'我':bot?lobbyName(old):esc(old.name);
+      const status=bot?'<small>人机</small>':old?.ready?icon('check'):'';
+      return btn('seat',(old?avatar(id,false,old.avatar):'<span class="vacant">'+icon('plus')+'</span>')+'<span>'+num(id)+' · '+name+'</span>'+status,old===p?'mine':'','','data-id="'+id+'" aria-label="'+num(id)+' 号'+(old?(old===p?'我的座位':esc(old.name))+(old.ready?' 已准备':''):'空座')+'" '+(old?'disabled':''));
     }).join('')+'</div>'+btn('ready',p.ready?'取消准备':'准备',p.ready?'secondary':'primary',p.ready?'':'check');
   }else if(s.phase==='ended'){
     mid='<div class="row"><h2>本局结束！</h2>'+journeyLink(s)+'</div>'+

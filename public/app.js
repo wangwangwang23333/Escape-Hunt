@@ -13,7 +13,7 @@ import {createNotePanel} from './star-notes.js';
 import {phoneAction,starBag} from './star-phone.js';
 import {starGuide,starLog,skipWarning} from './star-desk.js';
 import {itemGuide} from './star-item-guide.js';
-import {getGame,ESCAPE_HUNT,STARWAR,SPORTS} from './games.js';
+import {getGame,ESCAPE_HUNT,STARWAR,SPORTS,FOREST} from './games.js';
 import {readSportSettings,updateCircuit} from './sport-settings.js';
 import {intermissionText,sportSetup,sportGuide,sportTrackGuide,bindSportGuide,sportLog,sportDetails,sportTile,sportPreview,botTask} from './sports.js';
 import {createSportPlayback,animateSport,introduceRunners} from './sport-motion.js';
@@ -503,6 +503,10 @@ function paintNow(s){
   if(modal.open&&modal.dataset.kind==='starBag'){
     if(!s.star?.self||s.phase==='ended')modal.close();
     else if(s.version!==old?.version)modal.querySelector('.dialog-body').innerHTML=starBag(s);
+  }
+  if(phone&&s.gameId===FOREST&&s.phase==='lobby'&&old?.phase==='lobby'&&old.me===s.me){
+    const seat=s.players.find(p=>p.id===s.me)?.seat;
+    if(seat&&old.players.find(p=>p.id===s.me)?.seat!==seat)notify('你现在是 '+num(seat)+' 号');
   }
   if(s.forest||old?.forest){
     if(s.forest?.stage!==old?.forest?.stage||s.forest?.n!==old?.forest?.n||s.round!==old?.round){
@@ -1429,7 +1433,10 @@ async function click(dataset){
       return perform('advance',{...pos,force:s.demo});
     case 'force':case 'advanceOK':return perform('advance',{...confirmPos,force:act==='force'});
     case 'reset':
-      if(s.forest)return confirm('返回大厅','保留当前座位，清除本局身份、排名、笔记和战报。返回后不能撤销。','resetOK','确认返回');
+      if(s.forest){
+        const seats=s.players.some(p=>p.bot)?'保留真人座位，移除所有人机。':'保留当前座位。';
+        return confirm('返回大厅',seats+'本局身份、排名、笔记和战报将清空，返回后不能撤销。','resetOK','确认返回');
+      }
       return confirm('返回大厅','真人座位会保留。换座、增删成员或开新局前，可撤销这次返回并恢复本局。','resetOK','确认返回');
     case 'resetOK':return perform('reset');
   }

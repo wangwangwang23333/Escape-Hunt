@@ -1,6 +1,7 @@
 import {esc,num,icon} from './shared.js';
 import {parseMark} from './forest-mark.js';
 import {suitNames} from './forest-rules.js';
+import {glyph} from './star-icons.js';
 
 // Draw each suit with the same view box so system emoji fonts can't change its size.
 const paths={
@@ -37,4 +38,10 @@ export function noteTag(cell){
   const parts=[hp===null?'':hp,identity].filter(v=>v!=='');
   return '<span class="fn-tag" role="img" aria-label="笔记 '+esc(parts.join('，'))+'">'+icon('edit')+
     (hp===null?'':'<b>'+hp+'</b>')+sign+esc(rank)+'</span>';
+}
+
+const botMark='<span class="fc-bot" role="img" aria-label="人机" title="人机">'+glyph('robot')+'</span>';
+export function forestName(p,tooltip=false){
+  const text=p.bot?p.name.replace(/^人机[·・]/,''):p.name;
+  return '<bdi'+(tooltip?' title="'+esc(p.name)+'"':'')+'>'+(p.bot?botMark:'')+esc(text)+'</bdi>';
 }

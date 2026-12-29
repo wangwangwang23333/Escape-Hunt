@@ -54,7 +54,7 @@ test('森林之战可建房和投屏，6～14 位真人准备后可开局',()=>{
     assert.doesNotMatch(board({...s,players},host,config,'/join/1234'),/forestStart/);
     assert.equal(html.match(/class="person( filled)?"/g).length,14);
     assert.equal(html.includes('data-act="settings"'),host);
-    assert.doesNotMatch(html,/data-act="(start|demo|starStart|sportSetup|addBot|fillBots)"/);
+    assert.doesNotMatch(html,/data-act="(start|demo|starStart|sportSetup)"/);
   }
   const phone={...s,me:'a',plaza:true};
   const html=phoneView(phone);
@@ -62,6 +62,72 @@ test('森林之战可建房和投屏，6～14 位真人准备后可开局',()=>{
   assert.match(html,/14 号我的座位/);
   assert.deepEqual(phoneTabs(phone).map(([tab])=>tab),['home','plaza','forestGuide']);
   assert.deepEqual(phoneTabs({...phone,plaza:false}).map(([tab])=>tab),['home','forestGuide']);
+});
+
+test('森林大厅默认 10 席，调至 6～14 席后房主、投屏和手机展示相同数量',()=>{
+  const game=getGame('forest'),cfg={playableGames:['forest']};
+  assert.equal(game.defaultCapacity,10);
+  assert.match(createForm(game),/默认 10 人/);
+  for(const capacity of [undefined,6,7,8,9,10,11,12,13,14]){
+    const n=capacity??10;
+    const s={code:'1234',gameId:'forest',phase:'lobby',capacity,me:'a',players:[{id:'a',seat:1,name:'甲'}]};
+    const form=settings({},s);
+    assert.deepEqual([...form.matchAll(/<option value="(\d+)"/g)].map(m=>+m[1]),[6,7,8,9,10,11,12,13,14]);
+    assert.ok(form.includes('<option value="'+n+'" selected>'+n+' 人'));
+    for(const host of [true,false]){
+      const desk=board(s,host,cfg,'/join/1234');
+      assert.equal(desk.match(/class="person( filled)?"/g).length,n);
+      assert.ok(desk.includes('1 / '+n));
+      for(const act of ['addBot','fillBots','remove','settings'])assert.equal(desk.includes('data-act="'+act+'"'),host);
+      if(host)assert.ok(desk.includes('补满 '+(n-1)+' 席'));
+    }
+    const phone=phoneView(s);
+    assert.equal(phone.match(/data-act="seat"/g).length,n);
+    assert.ok(phone.includes('1 / '+n));
+    assert.doesNotMatch(phone,/data-act="(remove|addBot|fillBots|settings|forestStart)"/);
+  }
+});
+
+test('森林旧房间保留超出上限的已坐玩家，不显示可选高号空座',()=>{
+  const players=[{id:'a',name:'小雨',seat:14},{id:'b',name:'青松',seat:10},{id:'c',name:'小熊',seat:6}];
+  const s={code:'1234',gameId:'forest',phase:'lobby',capacity:6,me:'a',players};
+  const phone=phoneView(s);
+  assert.match(phone,/14 号我的座位" disabled/);
+  assert.match(phone,/10 号青松" disabled/);
+  assert.match(phone,/06 号小熊" disabled/);
+  assert.equal(phone.match(/data-act="seat"/g).length,6);
+  for(const host of [true,false]){
+    const desk=board(s,host,{playableGames:['forest']},'/join/1234');
+    assert.equal(desk.match(/class="person filled"/g).length,3);
+    for(const p of players)assert.ok(desk.includes(p.name));
+    for(const html of [phone,desk]){
+      assert.deepEqual([...html.matchAll(/aria-label="(\d+) 号空座"/g)].map(m=>+m[1]),[1,2,3]);
+    }
+  }
+});
+
+test('森林房主可以从空房补人机，满员时可移出人机或开始演示，混合局仍需真人准备',()=>{
+  const cfg={playableGames:['forest']};
+  const s={code:'1234',gameId:'forest',phase:'lobby',capacity:6,players:[]};
+  const desk=(host=true,config=cfg)=>board(s,host,config,'/join/1234');
+  assert.match(desk(),/补满 6 席/);
+  assert.doesNotMatch(desk(true,{}),/data-act="(addBot|fillBots|forestStart)"/);
+  s.players=Array.from({length:5},(_,i)=>({seat:i+1,name:'人机·松'+i,id:'bot'+i,ready:true,bot:true}));
+  assert.match(desk(),/data-act="addBot"/);
+  assert.doesNotMatch(desk(),/data-act="(fillBots|forestStart)"/);
+  s.players.push({seat:6,name:'人机·竹',id:'bot5',ready:true,bot:true});
+  assert.match(desk(),/data-act="forestStart"[^>]*>开始人机演示/);
+  assert.doesNotMatch(desk(),/data-act="(addBot|fillBots)"/);
+  assert.equal(desk().match(/data-act="remove"/g).length,6);
+  assert.doesNotMatch(desk(false),/data-act="(remove|addBot|fillBots|forestStart)"/);
+  s.players[5]={seat:6,id:'p',name:'阿青',ready:false};
+  assert.doesNotMatch(desk(),/data-act="forestStart"/);
+  const phone=phoneView({...s,me:'p'});
+  assert.match(phone,/全员已入座/);
+  assert.match(phone,/人机/);
+  s.players[5].ready=true;
+  assert.match(desk(),/随机分座并开局/);
+  assert.doesNotMatch(desk(),/开始人机演示/);
 });
 
 test('新前端配合未重启的旧服务时，阻止将星际之战误建成禁闭逃杀',()=>{

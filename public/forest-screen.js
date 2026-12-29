@@ -3,11 +3,11 @@ import {btn,esc,icon,num,time} from './shared.js';
 import {clockState} from './match-clock.js';
 import {skillNames,segments,stageNames,suits} from './forest-rules.js';
 import {skillTips} from './forest-guide.js';
-import {identityCard,suitMark,shield} from './forest-cards.js';
+import {identityCard,suitMark,shield,forestName} from './forest-cards.js';
 
 const find=(f,id)=>f.people.find(p=>p.id===id);
 const number=(f,id)=>num(find(f,id)?.seat);
-const name=p=>'<bdi title="'+esc(p.name)+'">'+esc(p.name)+'</bdi>';
+const name=p=>forestName(p,true);
 const face=(s,p)=>avatar(p.seat,false,s.players.find(player=>player.id===p.id)?.avatar);
 const skillButton=(id,label,cls)=>btn('forestSkill',label,cls,'','data-id="'+id+'" title="'+esc(skillTips[id])+'"');
 const inHunt=f=>['hunt','retry','extra'].includes(f.stage)||!!f.strike;
@@ -79,7 +79,7 @@ function profile(p,f,legacy){
   const close=legacy?'':'<button type="button" popovertarget="ft-seat-'+p.seat+
     '" popovertargetaction="hide" aria-label="关闭">'+icon('close')+'</button>';
   return '<aside class="ft-profile" '+(legacy?'':'popover')+' id="ft-seat-'+p.seat+'"><div>'+
-    '<h3>'+num(p.seat)+' 号 · '+esc(p.name)+'</h3>'+close+'</div>'+
+    '<h3>'+num(p.seat)+' 号 · '+name(p)+'</h3>'+close+'</div>'+
     '<div class="ft-states">'+details(p,f)+'</div>'+(skills||'<p>尚未获得技能</p>')+'</aside>';
 }
 

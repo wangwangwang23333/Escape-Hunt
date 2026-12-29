@@ -29,7 +29,7 @@ export function recoveryUI({query,esc,number,dialog,modal,request,notify,perform
     }
     if(show){
       dialog('找回原座',seats(s));modal.dataset.kind='choose-seat';
-    }else if(s.phase!=='lobby'||s.players.length>=(s.capacity||game.maxSeats)){
+    }else if(s.phase!=='lobby'||s.players.length>=(s.capacity??game.defaultCapacity)){
       launch.innerHTML='<i class="corners"></i><div class="eyebrow">'+esc(game.name)+' · 房间 '+code+' · '+(s.phase==='lobby'?'已满座':s.phase==='ended'?'已结束':'进行中')+'</div><h1>找回原座</h1>'+
         seats(s)+'<button type="button" class="text-link" data-act="changeRoom">换个房间</button>';
       return true;

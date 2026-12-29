@@ -3,6 +3,7 @@ const exchange = require('./forced-exchange.cjs');
 
 const { randomBytes, randomInt, randomUUID } = require('node:crypto');
 const sheets = require('./sheets.cjs');
+const {roster} = require('./roster.cjs');
 const flow = require('./flow.cjs');
 const {setClock, restoreClock, adjustClock} = require('./clock.cjs');
 const {escapeTimes:DEFAULT_TIMES, openingSeconds:OPENING_TIME, escapeTimeRange, inRange, remainingAt} = require('../public/match-clock.js');
@@ -33,7 +34,7 @@ const SPORT_RECONNECT_MS = 180_000;
 const ATTEMPT_WINDOW = 60_000;
 const HISTORY_LIMIT = 160;
 const FLOORS = ['2F', '1F', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7'];
-const BOT_NAMES = ['小林', '阿夏', '可可', '松子', '北辰', '青禾', '小乔', '阿乐', '风铃', '星河'];
+const BOT_NAMES = ['小林', '阿夏', '可可', '松子', '北辰', '青禾', '小乔', '阿乐', '风铃', '星河', '山竹', '木棉', '小满', '飞羽'];
 const AVATAR_UPDATE = Symbol('avatarUpdate');
 
 function check(condition, message, status = 400) {
@@ -79,15 +80,6 @@ function identity(room, req) {
   const me = room.keys.get(bearer(req));
   check(me, '身份已失效，请重新加入', 401);
   return me;
-}
-
-function roster(room) {
-  return [...room.players.values(), ...room.examples].sort((a, b) => a.seat - b.seat);
-}
-
-// These games keep bots as independent seats, including in an empty lobby.
-function independentBots(room) {
-  return room.gameId === STARWAR || room.gameId === SPORTS;
 }
 
 // A host can skip an absent player's move or vote, but cannot commit a
@@ -202,6 +194,7 @@ function findSeat(room, seat, id) {
     while (taken.has(seat)) seat++;
   }
   checkSeat(room, seat);
+  if (room.gameId === FOREST) check(seat <= room.capacity, '请选择 1 至 ' + room.capacity + ' 号座位');
   check(!taken.has(seat), '这个座位刚被选走，请换一个', 409);
   return seat;
 }
@@ -230,7 +223,7 @@ function join(room, data) {
 // Automated seats have public IDs, but no device key, PIN or private notes.
 function addBots(room, data) {
   requirePhase(room, 'lobby');
-  check(independentBots(room) || room.players.size, '请至少一位真人入座后再添加人机', 409);
+  check(getGame(room.gameId).independentBots || room.players.size, '请至少一位真人入座后再添加人机', 409);
   check(roster(room).length < room.capacity, '房间已满', 409);
   const fill = data.type === 'fillBots';
   do {
@@ -240,7 +233,7 @@ function addBots(room, data) {
     for (let i = 2; roster(room).some(p => p.name === name); i++) name = base + i;
     room.examples.push({id:randomUUID(), name, seat, ready:true, score:0, bot:true});
   } while (fill && roster(room).length < room.capacity);
-  if (!independentBots(room)) clearSteps(room);
+  if (!getGame(room.gameId).independentBots) clearSteps(room);
 }
 
 function revokeKeys(room, id) {
@@ -273,11 +266,11 @@ function remove(room, id) {
   const bot = room.examples.findIndex(p => p.bot && p.id === id);
   if (bot !== -1) {
     room.examples.splice(bot, 1);
-    if (!independentBots(room)) clearSteps(room);
+    if (!getGame(room.gameId).independentBots) clearSteps(room);
     return;
   }
   check(room.players.delete(id), '该玩家已离开', 409);
-  if (!independentBots(room) && !room.players.size) room.examples = [];
+  if (!getGame(room.gameId).independentBots && !room.players.size) room.examples = [];
   room.personal.delete(id);
   clearSteps(room);
   revokeKeys(room, id);
@@ -394,9 +387,8 @@ function shuffle(items) {
 }
 
 function reset(room) {
-  const {maxSeats} = getGame(room.gameId);
   Object.assign(room, {
-    capacity: room.capacity ?? maxSeats,
+    capacity: room.capacity ?? getGame(room.gameId).defaultCapacity,
     phase: 'lobby', round: 0, rounds: room.gameId === ESCAPE_HUNT ? 6 : 0, order: [], current: null, finished: [],
     guided: false, step: 0, sheets: new Map(), report: [], hazards: [], game: {},
     deadline: null, remaining: null, durations: {...DEFAULT_TIMES},
@@ -713,8 +705,9 @@ function rewind(room, backwards) {
   check(step, backwards ? '没有可撤销的操作' : '没有可重做的操作', 409);
   check((step.gameId ?? DEFAULT_GAME) === room.gameId && !Object.hasOwn(step.flow, 'gameId'),
     '该记录与当前游戏不符，无法恢复', 409);
+  const resize = room.gameId === FOREST && ['settings','capacity'].includes(step.type);
   check(step.participants.length === room.players.size &&
-    step.participants.every(p => room.players.get(p.id)?.seat === p.seat), '座位已变，无法恢复这一步', 409);
+    step.participants.every(p => resize ? room.players.has(p.id) : room.players.get(p.id)?.seat === p.seat), '座位已变，无法恢复这一步', 409);
   const opposite = capture(room, step.type, step.seat);
   // A phase change names its destination on redo. An individual sheet edit
   // keeps its original action label.
@@ -730,8 +723,13 @@ function rewind(room, backwards) {
   if(flow.discussion(room))room.game.discussionOpenedAt=room.version+1;
   restoreDraws(room);
   sheets.restoreVotes(room);
-  for (const {id, score, ready} of step.participants) {
-    Object.assign(room.players.get(id), {score, ready});
+  for (const {id, seat, score, ready} of step.participants) {
+    const player = room.players.get(id);
+    if (resize && player.seat !== seat) {
+      cancelRequests(room, id);
+      player.seat = seat;
+    }
+    Object.assign(player, {score, ready});
   }
   if (step.personal) room.personal = new Map(step.personal);
   if (step.jobs) {
@@ -914,7 +912,7 @@ function applyAction(room, me, data, receivedAt) {
     check(game.id === SPORTS, '当前游戏不支持比赛操作', 409);
     return sportAction(room, me, data);
   }
-  if (independentBots(room) && (type === 'addBot' || type === 'fillBots' ||
+  if (game.independentBots && (type === 'addBot' || type === 'fillBots' ||
       (type === 'remove' && room.examples.some(p => p.id === data.id)))) {
     check(host, '仅房主可以管理人机', 403);
     requirePhase(room, 'lobby');
@@ -1197,6 +1195,13 @@ function hostAction(room, data) {
       check(data.capacity >= roster(room).length, '房间人数不能小于已入座人数', 409);
       if (data.type === 'settings') room.prefs = readSettings(room, data.prefs);
       room.capacity = data.capacity;
+      if (room.gameId === FOREST) {
+        // Preserve occupied numbers that still fit. A moved player's PIN follows their ID.
+        for (const player of roster(room)) if (player.seat > room.capacity) {
+          cancelRequests(room, player.id);
+          player.seat = findSeat(room, null, player.id);
+        }
+      }
       return;
     }
     case 'addBot':
@@ -1545,8 +1550,13 @@ function createRooms({storage,plaza} = {}) {
   const automatic=flow.scheduler(inventoryBlocker,(room,type)=>{
     if (rooms.get(room.code)!==room) return;
     if (type === 'forest') {
-      if (Date.now()<room.deadline) return automatic.sync(room);
-      return change(room, forest.timeout);
+      const now = Date.now();
+      if (now >= room.deadline) return change(room, forest.timeout);
+      const action = forest.botAction(room);
+      if (!action) return automatic.sync(room);
+      return change(room, draft => forest.act(draft, action.id, {
+        ...action.move, match:room.game.forest.match, step:room.game.forest.step, nonce:randomUUID()
+      }, now));
     }
     if (type === 'star' || type === 'sport') {
       const op = type === 'sport' ? 'next' : 'advance';

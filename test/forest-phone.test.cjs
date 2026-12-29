@@ -67,6 +67,34 @@ test('交易中因物种消亡出局，手机退出报价页并保留观战入�
   assert.doesNotMatch(draw(a),/发送报价|我付出|我收到/);
 });
 
+test('人机用图标区分，选人、笔记、交易和座位名单保留昵称与迎战状态',async()=>{
+  const {noteRows}=require('../public/forest-notes.js');
+  for(const count of [6,10,14]){
+    const {state,people:[a]}=table(count);
+    const s=state(a),f=s.forest,p=f.people[1];
+    Object.assign(p,{bot:true,name:'人机·松子'});
+    f.people[2].name='人机·真人';
+    const draw=()=>forestPhone(s);
+    const tap=(act,id='')=>forestPhoneAction(s,{act,id},()=>{},assert.fail);
+    assert.match(draw(),/class="fc-bot" role="img" aria-label="人机".*?<\/span>松子<\/bdi>/);
+    assert.match(draw(),/<bdi>人机·真人<\/bdi>/);
+    assert.match(noteRows(s,{cells:{}}),/class="fc-bot".*?<\/span>松子<\/bdi>/);
+    await tap('fpPick',p.id);
+    assert.match(draw(),/人机只考虑等值交换/);
+    assert.match(draw(),/data-act="fpOffer"[^>]* disabled/);
+    await tap('fpCard','1');
+    assert.doesNotMatch(draw(),/data-act="fpOffer"[^>]* disabled/);
+    Object.assign(f,{stage:'hunt',actor:s.me,step:f.step+1});
+    f.self.legal=[p.id];
+    p.defended=true;
+    await tap('fpRoster');
+    const html=draw();
+    assert.match(html,/aria-label="02 号，人机·松子，已迎战/);
+    assert.equal(html.match(/class="fc-bot"/g).length,2);
+    assert.match(html,/松子<\/bdi><span class="fp-fought"/);
+  }
+});
+
 test('双向报价可以修改，同号卡独立计数，改价后旧确认失效',async()=>{
   const {f,tap,controls,draw,state,people:[a,b,c]}=table();
   a.cards.push(2);a.received=9;

@@ -2,8 +2,10 @@
 const {randomInt,randomUUID}=require('node:crypto');
 const {seatFace}=require('../public/seats.js');
 const {setClock}=require('./clock.cjs');
+const {roster}=require('./roster.cjs');
 const {check,shuffle,log,label}=require('./forest-common.cjs');
 const combat=require('./forest-combat.cjs');
+const bots=require('./forest-bots.cjs');
 const {trade,prune}=require('./forest-trade.cjs');
 const {identities,segments,skillPool,seconds,skillNames,suitNames,suits}=require('../public/forest-rules.js');
 
@@ -200,18 +202,19 @@ function sync(room,refresh){
   room.phase=f.stage==='ended'?'ended':'forest';
   room.round=f.round;
   room.rounds=4;
-  for(const p of f.people)room.players.get(p.id).seat=p.seat;
+  const seats=new Map(f.people.map(p=>[p.id,p.seat]));
+  for(const p of roster(room))p.seat=seats.get(p.id);
   for(const [ticket,r] of room.requests)if(room.players.get(r.owner)?.seat!==r.seat)room.requests.delete(ticket);
   if(refresh)setClock(room,room.phase==='ended'?null:seconds[f.stage]*1000);
 }
 function start(room){
-  const list=shuffle([...room.players.values()]),count=list.length;
+  const list=shuffle(roster(room)),count=list.length;
   check(count>=6&&count<=14 && list.every(p=>p.ready),'需要 6～14 人全部准备后开局',409);
   // Anchor unchosen portraits to the lobby seat before shuffling the numbers.
   for(const p of list)p.avatar??=seatFace(p.seat);
   const deck=shuffle(identities(count)),cards=Array.from({length:count},(_,i)=>i+1);
-  const people=list.map(({id,name},i)=>({
-    id,name,seat:i+1,identity:deck[i],cards:cards.slice(),hp:20,received:0,skills:[],used:[],
+  const people=list.map(({id,name,bot},i)=>({
+    id,name,...(bot?{bot:true}:{}),seat:i+1,identity:deck[i],cards:cards.slice(),hp:20,received:0,skills:[],used:[],
     host:null,wolves:null,death:null,insight:null,receipts:[],rank:null
   }));
   const f=room.game.forest={people,count,match:randomUUID(),round:0,step:0,events:[],offers:[],
@@ -247,7 +250,7 @@ function project(f,me){
   const {stage,n,step,actor,order,index,match,events}=f;
   const people=f.people.map(p=>{
     const {id,name,seat,skills,used,protected:safe,sleeping,defended,dodged,host,wolves,done,death}=p;
-    return {id,name,seat,skills,used,protected:safe,sleeping,defended,dodged,host,wolves,done,death,alive:p.hp>0,
+    return {id,name,...(p.bot?{bot:true}:{}),seat,skills,used,protected:safe,sleeping,defended,dodged,host,wolves,done,death,alive:p.hp>0,
       ...(stage==='ended'?{identity:p.identity,hp:p.hp,rank:p.rank}:{})};
   }).sort((a,b)=>a.seat-b.seat);
   const out={stage,n,step,actor,order,index,match,events,people};
@@ -269,6 +272,27 @@ function project(f,me){
   return out;
 }
 
+// Only the active seat can act during a turn. Free play and auctions allow
+// concurrent decisions, but publish one action at a time to every screen.
+function botAction(room){
+  const f=room.game.forest;
+  if(!room.examples?.length||room.phase!=='forest')return null;
+  const ids=new Set(room.examples.map(p=>p.id));
+  if(f.actor&&!ids.has(f.actor))return null;
+  const seats=f.actor?[f.actor]:[...ids];
+  // Rotate the first bidder so no seat always wins equal bids.
+  const offset=f.auction?(f.step%seats.length):0;
+  let ready=null;
+  for(let i=0;i<seats.length;i++){
+    const id=seats[(offset+i)%seats.length];
+    const move=bots.choose(project(f,id),f.round,ids);
+    if(!move)continue;
+    if(move.op!=='done')return {id,move};
+    ready??={id,move};
+  }
+  return ready;
+}
+
 function valid(f,players,phase,round){
   if(!f || f.count!==players.size || f.count<6 || f.count>14 || f.people.length!==f.count ||
     f.round!==round || !segments[round-1]?.includes(f.n) || !Number.isSafeInteger(f.step) || f.step<1 ||
@@ -286,7 +310,7 @@ function valid(f,players,phase,round){
   const counts=Array(f.count+1).fill(0);
   for(const p of f.people){
     const registered=players.get(p.id);
-    if(p.seat!==registered.seat || p.seat>f.count || p.name!==registered.name ||
+    if(p.bot!==registered.bot || p.seat!==registered.seat || p.seat>f.count || p.name!==registered.name ||
       !Number.isSafeInteger(p.hp) || p.hp<0 || !!p.death!==(p.hp===0) ||
       !cards(p.cards)||p.cards.some(n=>++counts[n]>f.count) ||
       !unique(p.skills)||!unique(p.used)||!p.used.every(n=>p.skills.includes(n))||
@@ -314,4 +338,4 @@ function valid(f,players,phase,round){
     f.actor===(f.stage==='goat'?r.to:r.defender)&&
     (f.stage==='tail'?Number.isInteger(r.loss)&&person(f,f.actor).cards.length>=2:person(f,r.to)?.hp>0));
 }
-module.exports={start,act,timeout,project,valid};
+module.exports={start,act,timeout,project,valid,botAction};

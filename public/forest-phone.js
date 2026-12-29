@@ -1,5 +1,5 @@
 import {btn,esc,icon,num,time} from './shared.js';
-import {identityCard as face,numberCard,suitMark,shield,noteTag} from './forest-cards.js';
+import {identityCard as face,numberCard,suitMark,shield,noteTag,forestName} from './forest-cards.js';
 import {parseMark} from './forest-mark.js';
 import {avatar} from './avatars.js';
 import {clockState} from './match-clock.js';
@@ -8,7 +8,7 @@ import {skillNames,stageNames,suits,suitNames} from './forest-rules.js';
 
 const person=(f,id)=>f.people.find(p=>p.id===id);
 const label=p=>num(p.seat)+' 号';
-const named=p=>label(p)+' · <bdi>'+esc(p.name)+'</bdi>';
+const named=p=>label(p)+' · '+forestName(p);
 const codes=(f,ids)=>ids.map(id=>num(person(f,id).seat)).join(' → ');
 const has=(p,id)=>p.skills.includes(id);
 const count=(cards,n)=>cards.filter(c=>c===n).length;
@@ -80,7 +80,7 @@ function grid(f,allowed,selected,{reason,paid=false,ordered=false}={}){
     const fought=p.alive&&hunt(f.stage)&&p.defended;
     const {hp,identity}=parseMark(cell?.mark);
     const note=cell&&!state?'笔记 '+[hp===null?'':hp+' 血',identity].filter(Boolean).join(' '):'';
-    const name='<span class="fp-person"><bdi>'+esc(p.name)+'</bdi>'+tag+'</span>';
+    const name='<span class="fp-person">'+forestName(p)+tag+'</span>';
     const done=f.stage==='free'&&p.alive&&p.done;
     const mark=k>=0?'<i aria-hidden="true">'+(ordered?k+1:icon('check'))+'</i>':
       done?'<i class="fp-finished" aria-label="已完成">'+icon('check')+'</i>':'';
@@ -161,8 +161,8 @@ function ownQuote(f,o){
   const own=o.from===f.self.id;
   return {id:o.id,version:o.version,to:own?o.to:o.from,give:own?o.give:o.want,want:own?o.want:o.give};
 }
-function quoteError(f,q){
-  if(!q.give.hp&&!q.want.hp&&!q.give.cards.length&&!q.want.cards.length)return '选择要交换的生命或号码卡。';
+function quoteError(f,q,empty='选择要交换的生命或号码卡。'){
+  if(!q.give.hp&&!q.want.hp&&!q.give.cards.length&&!q.want.cards.length)return empty;
   if(q.give.hp>=f.self.hp)return '付出后至少要保留 1 血。';
   if(q.want.hp>10-f.self.received)return '超过本轮可收取的生命。';
   if(q.give.cards.some(n=>count(q.give.cards,n)>count(f.self.cards,n)))return '手里没有足够的号码卡。';
@@ -186,7 +186,9 @@ function tradeEditor(f,d){
   const stale=q.id&&!self.offers.some(o=>o.id===q.id&&o.version===q.version);
   if(!peer?.alive||stale)return section(title('报价已变化','请重新查看最新报价。')+key('Back','','返回','fp-main'));
   const side=q[d.side],giving=d.side==='give',max=giving?Math.min(self.hp-1,10):10-self.received;
-  const error=quoteError(f,q);
+  const botTip=peer.bot?'人机只考虑等值交换，1 血约合 1 张卡。':undefined;
+  const error=quoteError(f,q,botTip);
+  const tip=error||botTip||(q.id?'改价后，双方需重新确认。':'双方确认后成交。');
   const tab=(k,name)=>'<div class="fp-side">'+key('Side',k,name+icon(d.side===k?'check':'next'),'fp-key',on(d.side===k))+
     '<div>'+terms(q[k],d.side===k)+'</div></div>';
   const pick=f.people.map(({seat})=>{
@@ -200,7 +202,7 @@ function tradeEditor(f,d){
     key('HP',-1,icon('minus'),'fp-key','aria-label="少 1 血"'+disabled(side.hp))+'<output>'+side.hp+'</output>'+
     key('HP',1,icon('plus'),'fp-key','aria-label="多 1 血"'+disabled(side.hp<max))+'</div></div>'+
     '<div class="fp-grid fp-deck">'+pick+'</div>'+
-    hint(error||(q.id?'改价后，双方需重新确认。':'双方确认后成交。'),!!error&&(side.hp>0||side.cards.length>0))+
+    hint(tip,!!error&&(side.hp>0||side.cards.length>0))+
     primary('Offer',q.id?'发送新报价':'发送报价',!error,'',current(f)));
 }
 function free(f,d,p){

@@ -99,7 +99,9 @@ test('同一服务按房号识别游戏，旧客户端默认禁闭逃杀，加�
 test('森林之战支持 14 号入座、换座和回座，满 14 人后拒绝新成员', async t => {
   const {create} = fixture(t);
   const {state, call, run, act, read} = await create({gameId:'forest'});
-  assert.equal(state.capacity, 14);
+  assert.equal(state.capacity, 10);
+  await call('/join', {name:'甲', seat:11}, null, 400);
+  assert.equal((await run('capacity', {capacity:14})).capacity, 14);
   await run('capacity', {capacity:15}, 400);
   await call('/join', {name:'甲', seat:15}, null, 400);
   const {token} = await call('/join', {name:'甲', seat:14});
@@ -120,6 +122,7 @@ test('森林之战复用座位和语音设置，拒绝其他游戏的对局指�
   const {create, restart} = fixture(t, true);
   const {host, read, call, act, run} = await create({gameId:'forest'});
   const screen = await call('/events');
+  await run('capacity', {capacity:14});
   const {token} = await call('/join', {name:'甲', seat:14});
   await act(token, 'avatar', {avatar:'toon-3'});
   await act(token, 'ready', {ready:true});
@@ -128,7 +131,7 @@ test('森林之战复用座位和语音设置，拒绝其他游戏的对局指�
   assert.equal(screen.at(-1).plaza, true);
   assert.equal(screen.at(-1).players[0].ready, true);
   assert.ok(screen.every(s => s.gameId === 'forest' && s.phase === 'lobby' && !s.recoveryCode));
-  for (const type of ['start','demo','addBot','fillBots','star','sport','reset']) {
+  for (const type of ['start','demo','star','sport','reset']) {
     await run(type, {op:'start'}, 409);
   }
   await run('settings', {capacity:6, prefs:{plaza:true, sport:{}}}, 400);
@@ -145,9 +148,11 @@ test('森林之战复用座位和语音设置，拒绝其他游戏的对局指�
   });
   const player = await read(token);
   assert.deepEqual([player.gameId,player.capacity,player.plaza], ['forest',6,true]);
-  assert.deepEqual([player.players[0].seat,player.players[0].avatar], [14,'toon-3']);
+  assert.deepEqual([player.players[0].seat,player.players[0].avatar], [1,'toon-3']);
   assert.equal((await run('undo')).capacity, 14);
+  assert.equal((await read(token)).players[0].seat, 14);
   assert.equal((await run('redo')).plaza, true);
+  assert.equal((await read(token)).players[0].seat, 1);
 });
 
 test('星际之战拒绝禁闭逃杀指令、旧版演示、职业设置和越界座号', async t => {
@@ -1268,6 +1273,7 @@ test('森林之战房主没有裁决权限，14 人随机发牌，私密交易�
   const tick=ms=>t.mock.timers.tick(ms);
   const {create,restart}=fixture(t,true);
   const {host,read,call,run,act}=await create({gameId:'forest'});
+  await run('capacity',{capacity:14});
   const credentials=new Map();
   for(let i=1;i<=14;i++){
     const {state,token}=await call('/join',{name:'玩家'+i});
@@ -1415,4 +1421,137 @@ test('森林之战在断尾倒计时中重启，保留出牌和剩余时间，�
   assert.deepEqual((await read(defend)).forest,cut.forest);
   await act(defend,'forest',opts,409);
   assert.equal((await read(attack)).forest.self.cards.length,8);
+});
+
+test('森林大厅默认 10 人，扩容和缩容保留成员、回座码与人机，撤销后可读档', async t => {
+  const {create, restart} = fixture(t, true);
+  const {run, call, act, read, state} = await create({gameId:'forest'});
+  assert.equal(state.capacity, 10);
+  const a = await call('/join', {name:'青杉',seat:10});
+  await act(a.token,'ready',{ready:true});
+  await act(a.token,'seat',{seat:11},400);
+  await act(a.token,'addBot',{expectedVersion:(await read()).version},403);
+  await run('addBot',{seat:11},400);
+  const mixed = await run('fillBots');
+  assert.equal(mixed.players.length, 10);
+  assert.equal(mixed.players.filter(p=>p.bot&&p.ready).length, 9);
+  await call('/join',{name:'满座'},null,409);
+  await run('capacity',{capacity:9},409);
+  await run('capacity',{capacity:14});
+  const big = await run('fillBots');
+  assert.deepEqual(big.players.map(p=>p.seat), Array.from({length:14},(_,i)=>i+1));
+  assert.equal(new Set(big.players.map(p=>p.name)).size,14);
+  assert.doesNotMatch(JSON.stringify(big),/undefined/);
+  await call('/recover',{seat:14,request:true},null,403);
+  const bot = big.players.at(-1);
+  await run('remove',{id:bot.id});
+  await run('undo');
+  for (const p of big.players.slice(0,8)) await run('remove',{id:p.id});
+  const pending = await call('/recover',{seat:10,request:true});
+  const small = await run('settings',{capacity:6,prefs:{plaza:true}});
+  assert.deepEqual(small.players.map(p=>p.seat), [1,2,3,4,5,6]);
+  assert.ok(small.players.some(p=>p.id===bot.id&&p.bot));
+  assert.ok(small.players.every(p=>p.ready));
+  await call('/recover',{ticket:pending.ticket},null,410);
+  restart();
+  const original = await run('undo');
+  assert.equal(original.capacity,14);
+  assert.deepEqual(original.players.map(p=>p.seat),[9,10,11,12,13,14]);
+  restart();
+  const again = await run('redo');
+  assert.deepEqual(again.players,small.players);
+  const seat = again.players.find(p=>p.id===a.state.me).seat;
+  const back = await call('/recover',{seat,code:a.state.recoveryCode});
+  assert.equal(back.state.me,a.state.me);
+  assert.equal(back.state.capacity,6);
+  assert.equal((await create({gameId:'forest'})).state.capacity,10);
+});
+
+test('森林混合局 · 人机分步准备和回复交易，房主离线仍会捕食，到真人停下', async t => {
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:1740000000000});
+  const tick=ms=>t.mock.timers.tick(ms);
+  const {create,restart}=fixture(t,true);
+  const {run,call,act,read}=await create({gameId:'forest'});
+  const {token,state:{me}}=await call('/join',{name:'青杉'});
+  await run('fillBots');
+  await run('forest',{op:'start'},409);
+  await act(token,'ready',{ready:true});
+  const screen=await call('/events');
+  const start=await run('forest',{op:'start'});
+  const ready=s=>s.forest.people.filter(p=>p.done).length;
+  assert.equal(ready(start),0);
+  tick(350);
+  assert.equal(ready(screen.at(-1)),1);
+  for(let i=1;i<9;i++)tick(350);
+  const waiting=await read(token),f=waiting.forest;
+  assert.equal(ready(waiting),9);
+  assert.equal(waiting.deadline,start.deadline);
+  assert.equal(f.people.filter(p=>p.bot).length,9);
+  const bot=f.people.find(p=>p.bot);
+  const send=(op,fields={})=>act(token,'forest',{op,step:f.step,match:f.match,nonce:op,...fields});
+  const give={hp:1,cards:[]},want={hp:0,cards:[bot.seat]};
+  await send('offer',{to:bot.id,give,want});
+  tick(1450);
+  const offer=(await read(token)).forest.self.offers[0];
+  assert.deepEqual(offer.confirmed,[bot.id]);
+  assert.equal((await send('confirm',{id:offer.id,version:offer.version})).forest.self.hp,19);
+  assert.doesNotMatch(JSON.stringify(screen),/notebook|confirmed|receipts|"identity"|"cards"/);
+  const hunt=await send('done',{done:true});
+  assert.equal(hunt.forest.stage,'hunt');
+  await run('botAct',{},409);
+  await run('forest',{op:'skip',step:hunt.forest.step,match:f.match,nonce:'fake'},403);
+  restart();
+  for(let i=0;i<10;i++){
+    const prev=await read();
+    if(prev.forest.actor===me)break;
+    tick(1449);
+    assert.equal((await read()).version,prev.version);
+    tick(1);
+    const next=await read();
+    assert.equal(next.version,prev.version+1);
+    assert.equal(next.forest.step,prev.forest.step+1);
+    assert.ok(!next.forest.self);
+  }
+  const mine=await read(token);
+  assert.equal(mine.forest.actor,me);
+  tick(5000);
+  assert.equal((await read()).version,mine.version);
+  assert.equal(mine.forest.self.hp>0,true);
+  assert.ok(mine.forest.self.notebook);
+});
+
+test('森林全人机演示 · 服务器从开局推进至终局，逐次竞价且可重开',async t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:1740000000000});
+  const {create}=fixture(t);
+  const {run,call,read}=await create({gameId:'forest'});
+  const screen=await call('/events');
+  const full=await run('fillBots');
+  assert.ok(full.players.every(p=>p.bot));
+  const start=await run('forest',{op:'start'});
+  let state=start, bids=0,hunts=0;
+  for(let i=0;i<1500&&state.phase!=='ended';i++){
+    const before=state;
+    t.mock.timers.tick(500);
+    state=screen.at(-1);
+    if(state.version===before.version)continue;
+    assert.equal(state.version,before.version+1);
+    assert.equal(state.forest.self,undefined);
+    if(before.forest.stage==='hunt')hunts++;
+    if(before.forest.stage==='auction'&&state.forest.step===before.forest.step){
+      assert.ok(state.forest.auction.price>before.forest.auction.price);
+      assert.equal(state.deadline,Date.now()+10000);
+      bids++;
+    }
+  }
+  assert.equal(state.phase,'ended');
+  assert.ok(hunts>=10&&bids>0);
+  assert.ok(state.forest.people.every(p=>p.bot&&p.identity&&Number.isInteger(p.hp)));
+  assert.deepEqual((await read()).forest,state.forest);
+  const lobby=await run('reset');
+  assert.equal(lobby.capacity,10);
+  assert.equal(lobby.players.length,0);
+  t.mock.timers.tick(300000);
+  assert.equal((await read()).version,lobby.version);
+  await run('fillBots');
+  assert.notEqual((await run('forest',{op:'start'})).forest.match,start.forest.match);
 });

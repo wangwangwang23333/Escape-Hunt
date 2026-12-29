@@ -2,13 +2,13 @@ import {btn,esc,icon,num} from './shared.js';
 import {avatar} from './avatars.js';
 import {notebookModel} from './notebook-model.js';
 import {parseMark,makeMark} from './forest-mark.js';
-import {noteTag,suitMark,identityCard} from './forest-cards.js';
+import {noteTag,suitMark,identityCard,forestName} from './forest-cards.js';
 import {skillNames,suits,suitNames} from './forest-rules.js';
 import {skillTips} from './forest-guide.js';
 
 const key=(act,label,id='',cls='text',attrs='')=>btn('fn'+act,label,cls,'','data-id="'+esc(id)+'" '+attrs);
 const other=(id,s)=>id!==s.me&&s.forest.people.some(p=>p.id===id);
-const name=p=>'<b>'+num(p.seat)+'</b> <bdi>'+esc(p.name)+'</bdi>';
+const name=p=>'<b>'+num(p.seat)+'</b> '+forestName(p);
 const face=(p,s)=>avatar(p.seat,false,s.players.find(q=>q.id===p.id)?.avatar);
 const ranks=['K','Q','J'];
 const blank={mark:'',text:''};

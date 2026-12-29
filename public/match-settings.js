@@ -77,7 +77,7 @@ const timerHidden=(key,guided,skip)=>key==='opening'?!guided:key==='talk'&&guide
 export function settings(p,s){
   const game=getGame(s.gameId),min=s.players.length;
   const counts=(max,current,unit,min=1,start=1)=>Array.from({length:max-start+1},(_,i)=>option(i+start,(i+start)+' '+unit,current,i+start<min)).join('');
-  const capacity='<label>人数上限<select name="capacity">'+counts(game.maxSeats,s.capacity||game.maxSeats,'人',min,game.minPlayers)+'</select></label>';
+  const capacity='<label>人数上限<select name="capacity">'+counts(game.maxSeats,s.capacity??game.defaultCapacity,'人',min,game.minPlayers)+'</select></label>';
   const access=passwordField('settings',s.passwordRequired)+
     '<div class="plaza-setting"><label><span>'+(game.id!==ESCAPE_HUNT?'语音广场<small>玩家入座后可使用附近语音与多人私聊':'游戏大厅<small>附近语音与多人私聊 · 保存后可生成开麦二维码')+'</small></span>'+
     '<input type="checkbox" role="switch" name="plaza"'+(p.plaza===true?' checked':'')+'></label></div>';
