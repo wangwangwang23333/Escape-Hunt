@@ -1,11 +1,16 @@
 'use strict';
 
 const {randomInt} = require('node:crypto');
-const {tracks} = require('../public/sport-rules.js');
+const {portalTo} = require('../public/sport-rules.js');
+const {twists} = require('../public/sport-twists.js');
+const {twistBonus} = require('./sport-twists.cjs');
+const {cellsFor} = require('./sport-tracks.cjs');
+const {emit} = require('./sport-events.cjs');
 
 const option = (value, label) => ({value:String(value), label});
-const pass = option('pass','跳过');
+const pass = option('pass','这次不用');
 const faces = [1,2,3,4,5,6].map(n => option(n,n+' 点'));
+const square = n => n ? '第 '+n+' 格' : '起点';
 const active = p => p && !p.out && !p.rank;
 const distance = (a,b) => Math.abs(a.pos-b.pos);
 const foremost = runners => runners.filter(p => runners.every(q => p.pos>=q.pos));
@@ -31,7 +36,7 @@ function turn(g,api,choice) {
     if (choice!=null || !playing(who)) return;
     g.prompt={runner:who.id,title,options,auto,...(secret?{secret:true}:{})};
   }
-  const targets = list => list.map(p => option(p.id,name(p)+' · '+p.pos+' 格'));
+  const targets = list => list.map(p => option(p.id,name(p)+(p===r?'（自己）':'')+' · '+square(p.pos)));
   function select(title,list,optional=false) {
     if (!list.length || choice==='pass') return;
     if (choice!=null) return runner(Number(choice));
@@ -47,8 +52,9 @@ function turn(g,api,choice) {
   // Suggestions use the visible track and this runner's own powers. A human
   // always receives every legal choice, even for an obvious finishing move.
   function clearRun(n) {
-    const dest=r.pos+n, tile=tracks[g.track][dest];
-    return dest<=30 && tile!=='trip' && !(tile<0);
+    const dest=r.pos+n, tile=cellsFor(g)[dest];
+    const gate=portalTo(tile);
+    return dest<=30 && tile!=='trip' && !(tile<0) && (!gate || gate>dest);
   }
   function extra(p) {
     if (playing(p) && !t.next) t.next=p.id;
@@ -60,7 +66,7 @@ function turn(g,api,choice) {
     switch(id) {
       case 25:
         if (r.prediction || g.runners.some(p=>p.rank===1)) return;
-        if (choice==null) return ask('幕后军师 · 秘密预言冠军',targets(live()),String(r.id),r,true);
+        if (choice==null) return ask('幕后军师 · 暗选冠军，猜中拿银奖，押中自己拿双奖',targets(live()),String(r.id),r,true);
         r.prediction=Number(choice);
         skill(r,25,'已锁定冠军预言');
         break;
@@ -72,26 +78,26 @@ function turn(g,api,choice) {
         break;
       case 64:
         if (others.length && others.every(p=>p.pos<=r.pos-4)) {
-          skill(r,64,'领先至少 4 格，过热退赛');
+          skill(r,64,'领先至少 4 格，跑到冒烟，退赛！');
           if (playing(r)) api.eliminate(r);
         }
         break;
       case 65:
         if (others.length && others.every(p=>p.pos>=r.pos+5)) {
-          skill(r,65,'落后全场至少 5 格');
+          skill(r,65,'落后所有人至少 5 格，掀桌取消本场！');
           if (playing(r)) api.cancel(r);
         }
         break;
       case 15:
         if (others.length && others.every(p=>p.pos<r.pos)) {
-          skill(r,15,'独自领先，跳过主移动');
+          skill(r,15,'独自领跑，偷个懒，跳过主移动');
           end();
         }
         break;
       case 63: {
         const p=runner(r.partner);
         if (playing(p) && distance(r,p)<=5 && r.pos!==p.pos) {
-          skill(r,63,'追上'+name(p));
+          skill(r,63,'相距不超过 5 格，瞬移到'+name(p)+'身边');
           if (playing(p)) warp(r,p.pos);
         }
         break;
@@ -110,7 +116,7 @@ function turn(g,api,choice) {
         const front=last(others.filter(p=>p.pos>r.pos))[0];
         const back=foremost(others.filter(p=>p.pos<r.pos))[0];
         if (front && back) {
-          skill(r,79,'交换前后最近的选手，自己前进 1 格');
+          skill(r,79,'让'+name(front)+'和'+name(back)+'换位，自己前进 1 格');
           swap(front,back);
           move(r,1);
         }
@@ -127,23 +133,23 @@ function turn(g,api,choice) {
       }
       case 27:
         if (others.some(p=>p.pos!==r.pos)) {
-          skill(r,27,'其他选手向自己靠近 1 格');
+          skill(r,27,'派对开场！其他选手各向这里靠近 1 格');
           for (const p of others) if (playing(r) && playing(p)) move(p,Math.sign(r.pos-p.pos));
         }
         break;
       case 6:
-        if (use('啦啦队长 · 所有末位前进 2 格，自己再前进 1 格','加油',
+        if (use('啦啦队长 · 末位选手各走 2 格，你再走 1 格','给末位加油',
           others.every(p=>p.pos>=r.pos) && clearRun(3))) {
           const group=last(live());
-          skill(r,6,'为末位选手加油');
+          skill(r,6,'末位选手各前进 2 格，自己再前进 1 格');
           for (const p of group) move(p,2);
           move(r,1);
         }
         break;
       case 18: {
-        const p=select('催眠师 · 把谁拉到自己身边？',others.filter(p=>p.pos!==r.pos),true);
+        const p=select('催眠师 · 你在'+square(r.pos)+'，把谁拉过来？',others.filter(p=>p.pos!==r.pos),true);
         if (p) {
-          skill(r,18,'拉来'+name(p));
+          skill(r,18,'把'+name(p)+'拉到自己身边');
           if (playing(r)) warp(p,r.pos);
         }
         break;
@@ -151,13 +157,13 @@ function turn(g,api,choice) {
       case 35: {
         const cells=[...new Set(others.map(p=>p.pos))].filter(n=>n!==r.pos && others.filter(p=>p.pos===n).length===2);
         if (!cells.length || choice==='pass') return;
-        if (choice==null) return ask('电灯泡 · 瞬移到两人同格处',[...cells.map(n=>option(n,'第 '+n+' 格')),pass],'pass');
-        skill(r,35,'瞬移到第 '+choice+' 格');
+        if (choice==null) return ask('电灯泡 · 选个恰好有两人的格子瞬移过去',[...cells.map(n=>option(n,square(n))),pass],'pass');
+        skill(r,35,'瞬移到'+square(Number(choice))+'，挤进两人中间');
         warp(r,Number(choice));
         break;
       }
       case 48: {
-        const p=select('绊王者 · 绊倒一位领跑者',foremost(live()).filter(p=>!p.tripped),true);
+        const p=select('绊王者 · 想绊倒哪位领跑选手？',foremost(live()).filter(p=>!p.tripped),true);
         if (p) {
           skill(r,48,'绊倒'+name(p));
           trip(p);
@@ -165,9 +171,9 @@ function turn(g,api,choice) {
         break;
       }
       case 49:
-        if (!r.krakenUsed && others.length && use('触手怪 · 拉来并绊倒其他所有选手，每场一次','伸出触手')) {
+        if (!r.krakenUsed && others.length && use('触手怪 · 拉来并绊倒其他所有选手，每场限一次','现在伸出触手')) {
           r.krakenUsed=true;
-          skill(r,49,'拉来并绊倒全场');
+          skill(r,49,'伸出触手，拉来并绊倒其他所有选手');
           const pos=r.pos;
           for (const p of others) {
             warp(p,pos);
@@ -177,8 +183,8 @@ function turn(g,api,choice) {
         break;
       case 70: {
         const p=last(others.filter(p=>p.pos>r.pos))[0];
-        if (p && p.pos>r.pos+1 && use('小尾巴 · 追到'+name(p)+'身后，再正常移动','跟上',clearRun(p.pos-r.pos-1))) {
-          skill(r,70,'跟到'+name(p)+'身后');
+        if (p && p.pos>r.pos+1 && use('小尾巴 · 先跟到'+name(p)+'身后，再正常移动','瞬移到'+square(p.pos-1),clearRun(p.pos-r.pos-1))) {
+          skill(r,70,'跟到'+name(p)+'身后，瞬移到'+square(p.pos-1));
           warp(r,p.pos-1);
         }
       }
@@ -188,7 +194,7 @@ function turn(g,api,choice) {
   function main() {
     const others=other();
     if (can(39) && others.length) {
-      if (choice==null) return ask('骗子豹 · 秘密设置步数',faces,String(randomInt(1,7)),r,true);
+      if (choice==null) return ask('骗子豹 · 暗选步数，上家猜中就不能走',faces,String(randomInt(1,7)),r,true);
       t.hidden=Number(choice);
       t.guesser=others.at(-1).id;
       queue('guess');
@@ -197,8 +203,8 @@ function turn(g,api,choice) {
       const legs=can(22), mole=can(51) && others.every(p=>distance(p,r)>1);
       if (legs) list.push(option('legs','不掷骰 · 基础 5 格'));
       if (mole) list.push(option('mole','不掷骰 · 基础 6 格'));
-      if (can(12)) for (const p of others) list.push(option('swap:'+p.id,'与'+name(p)+'换位 · '+p.pos+' 格'));
-      if (can(83)) for (const p of others) list.push(option('pull:'+p.id,'与'+name(p)+'相向靠拢并绊倒'));
+      if (can(12)) for (const p of others) list.push(option('swap:'+p.id,'与'+name(p)+'换位 · '+square(p.pos)));
+      if (can(83)) for (const p of others) list.push(option('pull:'+p.id,'与'+name(p)+'一起摔在'+square(Math.floor((r.pos+p.pos)/2))));
       return ask(name(r)+' · 主移动',list,mole && clearRun(6)?'mole':legs && clearRun(5)?'legs':'roll');
     } else if (choice==='roll') {
       queue('predict','roll');
@@ -213,7 +219,7 @@ function turn(g,api,choice) {
         swap(r,p);
       } else {
         const mid=Math.floor((r.pos+p.pos)/2);
-        skill(r,83,'与'+name(p)+'在第 '+mid+' 格相遇并绊倒');
+        skill(r,83,'与'+name(p)+'在'+square(mid)+'碰头，双双绊倒');
         warp(r,mid);
         warp(p,mid);
         trip(r);
@@ -233,11 +239,11 @@ function turn(g,api,choice) {
       const dice=[];
       while (playing(r) && dice.length<6) dice.push(die(r));
       if (!playing(r)) return;
-      skill(r,53,'掷出 '+dice.join('、'));
+      skill(r,53,'六颗骰子掷出 '+dice.join('、')+' 点');
       const pairs=[...new Set(dice.filter((n,i)=>dice.indexOf(n)!==i))].sort();
       if (!playing(r)) return;
       if (!pairs.length) {
-        log('六个点数各不相同，留在原地');
+        log(name(r)+' 六颗骰子没一对，留在原地');
         return end();
       }
       if (pairs.length>1) {
@@ -255,14 +261,14 @@ function turn(g,api,choice) {
     if (choice==='again' || choice==='force') {
       if (choice==='force') {
         const critic=runner(t.critic);
-        skill(critic,40,'要求'+name(r)+'重掷');
+        skill(critic,40,'不认这 '+t.face+' 点，要求'+name(r)+'重掷');
       } else {
-        if (t.rerolls<free) skill(r,24,'使用免费重掷');
-        else if (has(r,9)) skill(r,9,'再次掷骰');
+        if (t.rerolls<free) skill(r,24,'放弃 '+t.face+' 点，免费重掷');
+        else if (has(r,9)) skill(r,9,'放弃 '+t.face+' 点，再掷一次');
         t.rerolls++;
       }
       for (const p of dealers) if (playing(p) && p!==r) {
-        skill(p,9,'有人重掷，前进 1 格');
+        skill(p,9,name(r)+'重掷，自己前进 1 格');
         move(p,1);
       }
       return queue('roll');
@@ -270,8 +276,8 @@ function turn(g,api,choice) {
     if (choice==null && t.rerolls<limit) {
       const danger=t.face===6 && (can(47)||can(31));
       const low=t.face<=2 && r.pos+t.face<30 && t.face!==t.guess && !can(1) && !can(52);
-      return ask('掷出 '+t.face+' 点 · 还可重掷 '+(limit-t.rerolls)+' 次',
-        [option('keep','保留 '+t.face+' 点'),option('again','重掷')],danger||low?'again':'keep');
+      return ask(name(r)+'掷出 '+t.face+' 点，还能重掷 '+(limit-t.rerolls)+' 次',
+        [option('keep','保留 '+t.face+' 点'),option('again','重新掷骰')],danger||low?'again':'keep');
     }
     const critic=other().find(p=>p.pos<r.pos && has(p,40) && !t.critics.includes(p.id));
     if (critic) {
@@ -280,7 +286,7 @@ function turn(g,api,choice) {
       // A decision to keep a die is independent of the next player's veto.
       choice=null;
       const veto=t.face>=5 && critic.seat!==r.seat;
-      return ask('评论家 · '+name(r)+'掷出 '+t.face+' 点',[option('force','要求重掷'),pass],veto?'force':'pass',critic);
+      return ask('评论家 · '+name(r)+'掷出 '+t.face+' 点，接受吗？',[option('force','让对方重掷'),option('pass','接受 '+t.face+' 点')],veto?'force':'pass',critic);
     }
     queue('effective',1,28,62,82,52,'react','move');
   }
@@ -292,31 +298,31 @@ function turn(g,api,choice) {
     }
     const n=t.base=t.face;
     if (t.guess===n && can(13)) {
-      skill(r,13,'预言命中，获得额外回合');
+      skill(r,13,'猜中 '+n+' 点，这回合结束后再行动一次');
       extra(r);
     }
     if (n===6 && can(47)) {
-      skill(r,47,'掷出 6 点，熔翼退赛');
+      skill(r,47,'掷出 6 点，翅膀融化，退赛！');
       if (playing(r)) api.eliminate(r);
       return;
     }
     if (n===6 && can(31)) {
       t.skip=true;
-      skill(r,31,'滚回起点，失去 1 枚铜星');
+      skill(r,31,'掷出 6 点，滚回起点，有铜星就扣 1 枚');
       if (playing(r)) api.stars(r,-1);
       warp(r,0);
     }
     if (n<=2 && can(54)) {
-      skill(r,54,'抽取新能力');
+      skill(r,54,'掷出 '+n+' 点，抽取一项新能力');
       if (playing(r)) api.draw(r);
     }
     if (n<=2 && can(37) && !r.wolf) {
       r.wolf=true;
-      skill(r,37,'变身狼人');
+      skill(r,37,'变身狼人！以后超车就能淘汰对手');
     }
     if (n<=2 && can(76)) {
       const nearby=other().filter(p=>distance(r,p)<=2);
-      skill(r,76,'震倒周围 2 格的选手');
+      skill(r,76,'掷出 '+n+' 点，震倒 2 格内的其他选手');
       for (const p of nearby) trip(p);
     }
     if (can(77) && (r.mainCount-1)%6+1===n) {
@@ -326,46 +332,48 @@ function turn(g,api,choice) {
     if (can(85)) {
       t.base=r.lastRoll===n?6:n+(n>=4?1:-1);
       r.lastRoll=n;
-      skill(r,85,'本次走 '+t.base+' 格');
+      skill(r,85,'掷出 '+n+' 点，基础步数变为 '+t.base+' 格');
     }
   }
 
   function afterRoll(id) {
     if (t.skip || !can(id)) return;
     const n=t.face;
-    if (id===1 && n<=2 && use('炼金术士 · 掷出 '+n+' 点','改为 4 格',clearRun(4))) {
+    if (id===1 && n<=2 && use('炼金术士 · 掷出 '+n+' 点，要改成 4 格吗？','改成 4 格',clearRun(4))) {
       t.base=4;
-      skill(r,1,'改为前进 4 格');
-    } else if (id===28 && use('火箭科学家 · 掷出 '+n+' 点','步数翻倍，移动后绊倒',r.pos+t.base*2===30)) {
+      skill(r,1,'把 '+n+' 点炼成 4 格！');
+    } else if (id===28 && use('火箭科学家 · 基础 '+t.base+' 格。步数翻倍，走完会绊倒','点火加速',r.pos+t.base*2===30)) {
       t.boost=true;
-      skill(r,28,'引爆助推');
+      skill(r,28,'点火！步数翻倍，走完会绊倒');
     } else if (id===62 && (t.last??n)<6) {
       const lastDie=t.last??n;
-      if (choice==null) return ask('炫技者 · 大于 '+lastDie+' 点可累加，否则归零',
-        [option('stop','走 '+t.base+' 格'),option('push','再掷一次')]);
+      if (choice==null) return ask('炫技者 · 再掷要超过 '+lastDie+' 点才能累加，否则归零',
+        [option('stop','收手，走 '+t.base+' 格'),option('push','再掷一次')]);
       if (choice==='push') {
         const next=die(r);
         if (!playing(r)) return;
         t.last=next;
         t.skip=next<=lastDie;
         if (!t.skip) t.base+=next;
-        skill(r,62,'加掷 '+next+' 点，'+(t.skip?'本次归零':'累计 '+t.base+' 格'));
+        skill(r,62,'又掷出 '+next+' 点，'+(t.skip?'没超过 '+lastDie+' 点，步数归零':'累计 '+t.base+' 格'));
         if (!t.skip) queue(62);
       }
-    } else if (id===82 && !r.savedRoll && use('存钱罐 · 本次掷出 '+n+' 点','存到下次，本次不走')) {
+    } else if (id===82 && !r.savedRoll && use('存钱罐 · 这次不走，下次主移动加 '+n+' 格','存下 '+n+' 点')) {
       r.savedRoll=n;
       t.skip=true;
-      skill(r,82,'存入 '+n+' 点');
+      skill(r,82,'存下 '+n+' 点，这次不走，下次一起用');
     } else if (id===52) {
       if (n===2 || n===3 || n===5) {
         const list=n===2?last(live()):n===3?other():foremost(live());
-        const p=select(['','','魔法运动员 · 拉来末位','魔法运动员 · 传送到对方并绊倒他','','魔法运动员 · 领跑者后退 5 格'][n],list);
+        const p=select(['','','魔法运动员 · 把哪位末位选手拉到身边？','魔法运动员 · 瞬移到谁身边，绊倒对方？','','魔法运动员 · 让哪位领跑选手后退 5 格？'][n],list);
         if (!p) return;
         t.magic=p.id;
       } else if (n===1) t.base=7;
       else if (n===4) extra(r);
       else if (n===6) t.tripPassed=true;
-      skill(r,52,['','前进 7 格','拉来末位','传送并绊倒对手','前进 4 格并再行动','领跑者后退 5 格','绊倒超过的选手'][n]);
+      const target=t.magic ? name(runner(t.magic)) : '';
+      skill(r,52,['','1 点变 7 格！','把'+target+'拉到身边','瞬移到'+target+'身边并绊倒对方',
+        '基础 4 格，再行动一次','让'+target+'后退 5 格','基础 6 格，绊倒沿途超越的选手'][n]);
     }
   }
 
@@ -373,15 +381,15 @@ function turn(g,api,choice) {
     if (!playing(p) || p===r) return;
     const n=t.face;
     if (n===1 && has(p,32) && !t.next) {
-      skill(p,32,'下一回合插队');
+      skill(p,32,name(r)+'掷出 1 点，自己插队到下一回合');
       extra(p);
     }
     if (has(p,55)) {
-      if (choice==null) return ask('复仇女神 · '+name(r)+'掷出 '+n+' 点',[option('match','跟掷'),pass],'match',p);
+      if (choice==null) return ask('复仇女神 · '+name(r)+'掷出 '+n+' 点，你也掷中就走 '+n+' 格',[option('match','跟着掷一次'),pass],'match',p);
       if (choice==='match') {
         const result=die(p);
         if (!playing(p)) return;
-        skill(p,55,'跟掷 '+result+' 点，'+(result===n?'稍后跟进':'未命中'));
+        skill(p,55,'跟掷 '+result+' 点，'+(result===n?'点数相同，稍后前进 '+n+' 格':'点数不同，留在原地'));
         if (result===n) t.follow.push(p.id);
       }
     }
@@ -391,11 +399,11 @@ function turn(g,api,choice) {
       move(p,1);
     }
     if (n===6 && has(p,20)) {
-      skill(p,20,'抢跑 2 格');
+      skill(p,20,name(r)+'掷出 6 点，自己抢跑 2 格');
       move(p,2);
     }
     if (p.tripped && has(p,73)) {
-      skill(p,73,'倒地偷爬 1 格');
+      skill(p,73,'趁'+name(r)+'掷骰，趴着偷爬 1 格');
       move(p,1);
     }
   }
@@ -404,23 +412,23 @@ function turn(g,api,choice) {
     let steps=t.base, reverse=false;
     if (r.savedRoll && can(82)) {
       steps+=r.savedRoll;
-      skill(r,82,'释放储存的 '+r.savedRoll+' 点');
+      skill(r,82,'取出存下的 '+r.savedRoll+' 点，基础步数合计 '+steps+' 格');
       delete r.savedRoll;
     }
     if (t.slide) steps*=2;
     if (can(38)) {
       if (other().every(p=>p.pos>=r.pos)) {
         steps*=3;
-        skill(r,38,'垫底，步数乘 3');
+        skill(r,38,'跑在末位，步数变成 3 倍');
       } else {
         reverse=true;
-        skill(r,38,'反向移动');
+        skill(r,38,'没垫底，掉头往回跑');
       }
     }
     function adjust(p,id,n) {
       if (!n || !playing(p)) return;
       steps+=n;
-      skill(p,id,'主移动 '+(n>0?'+':'')+n);
+      skill(p,id,(p===r?'本次':name(r)+'的')+'主移动 '+(n>0?'+':'')+n+' 格');
     }
     const participants=live();
     for (const p of participants) {
@@ -441,12 +449,21 @@ function turn(g,api,choice) {
         if (p===participants.at(-1) && has(p,66)) adjust(p,66,2);
         if (t.face===3 && has(p,50)) {
           reverse=!reverse;
-          skill(p,50,'令移动方向反转');
+          skill(p,50,'让'+name(r)+'掉头，反向移动');
         }
       }
       if (has(p,7) && p.pos===r.pos) adjust(p,7,1);
     }
     if (!playing(r)) return;
+    if (g.twist) {
+      const {key}=g.twist, bonus=twistBonus(key,r,other(),t.face);
+      if (bonus) {
+        steps+=bonus;
+        const text=twists[key].name+' · 主移动 '+(bonus>0?'+':'')+bonus+' 格';
+        log(name(r)+' · '+text);
+        emit(g,'bonus',r,{amount:bonus});
+      }
+    }
     steps=Math.max(0,steps)*(reverse?-1:1)*(t.boost?2:1);
     if (steps) move(r,steps,{main:true,tripPassed:!!t.tripPassed});
     else log(name(r)+' 本次留在原地');
@@ -467,13 +484,13 @@ function turn(g,api,choice) {
     } else modifiedMove();
     if (can(74) && r.mainCount===2 && r.pos<29) {
       const dest=r.pos+Math.floor((30-r.pos)/2);
-      skill(r,74,'折叠剩余路程');
+      skill(r,74,'把剩下的路对折，瞬移到'+square(dest));
       warp(r,dest);
     }
-    if (can(84)) {
-      const n=[1,2].find(n=>tracks[g.track][r.pos+n]);
+    if (can(84) && !g.twist) {
+      const n=[1,2].find(n=>cellsFor(g)[r.pos+n]);
       if (n) {
-        skill(r,84,'冲向前方特殊格');
+        skill(r,84,'前方有特殊格，再走 '+n+' 格看看');
         move(r,n);
       }
     }
@@ -482,21 +499,24 @@ function turn(g,api,choice) {
   function after(id) {
     if (id===16) {
       if (Math.abs(r.pos-t.from)<=1) for (const p of other()) if (playing(p) && has(p,16)) {
-        skill(p,16,'对手移动不超过 1 格，前进 2 格');
+        skill(p,16,name(r)+'这回合净移动不超过 1 格，自己前进 2 格');
         move(p,2);
       }
     } else if (can(id)) {
       if (id===69) {
-        const p=select('狸猫换太子 · 互换操控权',other().filter(p=>p.seat!==r.seat && distance(p,r)<=1),true);
+        const p=select('狸猫换太子 · 换人不换位，接下来你想控制谁？',other().filter(p=>p.seat!==r.seat && distance(p,r)<=1),true);
         if (p) {
-          skill(r,69,'与'+name(p)+'互换操控权');
-          if (playing(p) && playing(r)) [p.seat,r.seat]=[r.seat,p.seat];
+          skill(r,69,'与'+name(p)+'交换队伍，位置不变');
+          if (playing(p) && playing(r)) {
+            [p.seat,r.seat]=[r.seat,p.seat];
+            emit(g,'control',r,{other:p.id});
+          }
         }
       } else if (id===71) {
         const n=die(r);
         if (!playing(r)) return;
         const group=other().filter(p=>p.pos>r.pos && p.pos-r.pos<=n);
-        skill(r,71,'向前喷水 '+n+' 格');
+        skill(r,71,'向前喷水 '+n+' 格，'+(group.length?'绊倒范围内的选手':'喷了个空！'));
         for (const p of group) trip(p);
       } else if (id===45 && other().some(p=>p.pos===r.pos+1)) {
         skill(r,45,'紧跟前方选手，再行动一次');
@@ -516,40 +536,41 @@ function turn(g,api,choice) {
       case 'start':
         if (r.tripped && !can(60)) {
           r.tripped=false;
+          emit(g,'stand',r,{pos:r.pos,skipped:true});
           log(name(r)+' 起身，跳过本次主移动');
           // Standing up is the entire turn. Other runners can still react.
           t.steps=[16];
         } else if (r.tripped) {
           t.slide=true;
-          skill(r,60,'倒地滑行，骰点翻倍');
+          skill(r,60,'趴着也能滑！步数翻倍，滑完起身');
         }
         return;
       case 'main': return main();
       case 'guess': {
         const p=runner(t.guesser);
-        if (choice==null) return ask('上家猜点 · 猜中让骗子豹停下',faces,String(randomInt(1,7)),p,true);
+        if (choice==null) return ask('上家猜点 · '+name(r)+'暗选了几点？猜中就能拦住对方',faces,String(randomInt(1,7)),p,true);
         t.skip=Number(choice)===t.hidden;
         t.base=t.hidden;
-        skill(r,39,'暗设 '+t.hidden+' 点，'+name(p)+'猜 '+choice+' 点，'+(t.skip?'猜中':'猜错'));
+        skill(r,39,'暗选 '+t.hidden+' 点，'+name(p)+'猜 '+choice+' 点，'+(t.skip?'猜中，原地不动':'猜错，按暗选点数移动'));
         return queue('move');
       }
       case 'predict':
         if (can(13)) {
-          if (choice==null) return ask('天才少年 · 预言本次点数',faces,String(randomInt(1,7)));
+          if (choice==null) return ask('天才少年 · 猜这次的点数，猜中再行动一次',faces,String(randomInt(1,7)));
           t.guess=Number(choice);
           log(name(r)+' 预言 '+t.guess+' 点');
         }
         return;
       case 'roll': return roll();
       case 'pairs':
-        if (choice==null) return ask('骰子先生 · 选择重复的点数',t.pairs.map(n=>faces[n-1]),String(t.pairs.at(-1)));
+        if (choice==null) return ask('骰子先生 · 选一个重复出现的点数来移动',t.pairs.map(n=>faces[n-1]),String(t.pairs.at(-1)));
         t.face=Number(choice);
         return queue('reroll');
       case 'reroll': return reroll();
       case 'effective': return effective();
       case 'react': {
         if (t.face===1 && can(32) && !t.next) {
-          skill(r,32,'下一回合插队');
+          skill(r,32,'掷出 1 点，下回合又轮到自己！');
           extra(r);
         }
         return queue(...other().map(p=>['react',p.id]));
@@ -558,7 +579,10 @@ function turn(g,api,choice) {
         if (playing(r)) travel();
         return end();
       case 'after':
-        if (t.slide) r.tripped=false;
+        if (t.slide) {
+          r.tripped=false;
+          emit(g,'stand',r,{pos:r.pos});
+        }
         for (const id of t.follow) move(runner(id),t.face);
         t.follow=[];
         return;

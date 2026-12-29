@@ -95,3 +95,44 @@ test('星际之战可将所有行动设为不限时，也可给每种行动设�
     assert.deepEqual(readSettings({elements},[]).prefs.star,star);
   }
 });
+
+test('胡闹运动会空房即可设置，房间设置和开始比赛沿用同一套选项',()=>{
+  const {sportSetup}=require('../public/sports.js');
+  const saved={rounds:2,circuit:'wind',pool:'second',layout:'random'};
+  const checked=html=>Object.fromEntries([...html.matchAll(/name="(rounds|circuit|pool|layout)" value="([^"]+)" checked/g)]
+    .map(([,key,value])=>[key,key==='rounds'?+value:value]));
+  const room={gameId:'sports',players:[],capacity:4};
+  assert.deepEqual(checked(settings({},room)),{rounds:4,circuit:'tour',pool:'all',layout:'classic'});
+  assert.match(settings({},room),/name="autoNext" checked/);
+  const html=settings({plaza:true,sport:saved},room);
+  assert.equal(html.match(/<form /g).length,1);
+  assert.match(html,/name="plaza" checked/);
+  assert.match(html,/中场奇遇/);
+  assert.match(html,/双向传送/);
+  assert.doesNotMatch(html,/name="(?:initialGold|guided|jobs)"/);
+  for(const form of [html,sportSetup({...room,players:[{},{}],sportRules:saved})]){
+    assert.deepEqual(checked(form),saved);
+    assert.match(form,/name="circuit" value="tour" disabled/);
+    assert.match(form,/name="autoNext" checked/);
+    assert.match(form,/领奖台展示 10 秒后继续/);
+  }
+  const elements={capacity:{value:'4'},plaza:{checked:true},password:{value:''},autoNext:{checked:true}};
+  for(const [key,value] of Object.entries(saved))elements[key]={value:String(value)};
+  for(const autoNext of [true,false]){
+    elements.autoNext.checked=autoNext;
+    const sport={...saved,autoNext};
+    assert.deepEqual(readSettings({elements},[]),{capacity:4,prefs:{plaza:true,sport}});
+    for(const form of [settings({plaza:true,sport},room),sportSetup({...room,players:[{},{}],sportRules:sport})]){
+      assert.equal(form.includes('name="autoNext" checked'),autoNext);
+    }
+  }
+});
+
+test('自动进入下一场默认开启，兼容旧房间并拒绝非布尔值和未知字段',()=>{
+  const {defaultSportRules,validSportRules}=require('../public/sport-rules.js');
+  const {autoNext,...legacy}=defaultSportRules;
+  assert.equal(autoNext,true);
+  for(const rules of [legacy,defaultSportRules,{...legacy,autoNext:false}])assert.ok(validSportRules(rules));
+  for(const invalid of [null,undefined,0,1,'false','true'])assert.equal(validSportRules({...legacy,autoNext:invalid}),false);
+  assert.equal(validSportRules({...defaultSportRules,unknown:true}),false);
+});

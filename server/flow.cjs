@@ -29,6 +29,9 @@ function next(room, inventoryBlocker) {
   if (room.remaining!==null || deadline===null) return null;
   const ready = (key,delay=1200,type='advance') => ({key:[round,phase,current,key].join('/'),delay,type});
   const timed = (key=deadline,type='advance') => ready(key,remainingAt(room),type);
+  if (phase==='sports') {
+    return g.sport?.stage==='podium' && g.sport.autoNext ? timed(deadline,'sport') : null;
+  }
   if (phase==='starwar') {
     return isStarDiscussion(g.star?.stage) ? timed(g.star.stage+'/'+deadline,'star') : null;
   }

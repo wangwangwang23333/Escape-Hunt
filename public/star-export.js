@@ -24,7 +24,7 @@ const json=value=>JSON.stringify(value).replaceAll('<','\\u003c');
 // A downloaded page must be usable via file:// after the room is reset.
 // An import map lets the viewer reuse the actual replay, board and mixer.
 export async function reviewPage(s){
-  const modules=['match-clock','shared','star-auto','star-rules','star-board','star-review','star-audio','star-offline'];
+  const modules=['match-clock','shared','star-auto','star-rules','star-board','star-review','game-audio','star-audio','star-offline'];
   const styles=['style','desk-focus','star-board','star-desk','star-theme'];
   const [js,css,planet,audio]=await Promise.all([
     Promise.all(modules.map(async name=>{

@@ -1,10 +1,10 @@
 /* StarWar styles stay scoped to this game's shared toolbar, desk and review. */
-body:has(.sa-audio) {
+body:has(.st-audio) {
   background:radial-gradient(ellipse at 90% 12%,#27457861,transparent 55%),
     radial-gradient(ellipse at 12% 92%,#07556035,transparent 48%),linear-gradient(145deg,#101f37,#081222 75%);
   background-attachment:fixed
 }
-body:has(.sa-audio):before{
+body:has(.st-audio):before{
   background:radial-gradient(1.2px 1.2px at 31% 46%,#b1e8ff55,transparent) 0 0/141px 105px,
     radial-gradient(1.5px 1.5px at 68% 76%,#b1e8ff55,transparent) 0 0/107px 127px;mask-image:none
 }
@@ -13,7 +13,7 @@ body:has(.sa-audio):before{
 .sr-final button,.sd-player i{display:flex;align-items:center}
 .desk-tools .sa-audio{gap:0;border:1px solid #3b526e;border-radius:10px;background:#0b1a2ca1}
 .desk-tools .sa-audio .nav{min-height:36px;padding:0 .53em;gap:.3em}
-.desk-tools .sa-audio [data-act=stAudio]{border-left:1px solid #3e516c;padding-inline:.35em}
+.desk-tools .sa-audio .nav+.nav{border-left:1px solid #3e516c;padding-inline:.35em}
 .desk-tools .sa-audio [aria-pressed=true],.sa-mixer button[aria-pressed=true],.pocket-bar .sa-lit{color:var(--cyan)}
 .mobile .pocket-bar .sa-audio{width:36px;height:40px;min-height:40px;border-radius:10px}
 .mobile .pocket-bar .sa-audio .ico{display:block;width:21px;height:21px}
@@ -66,7 +66,7 @@ body:has(.sa-audio):before{
   .sd-map .sb-cell:hover,.sd-card .sa-buttons button:enabled:hover,.sr-final button:enabled:hover,.sa-audio .nav:hover{filter:brightness(1.24)}
   .sd-map .sb-cell:hover{outline:1px solid #89d9ff}
 }
-@media(max-width:1120px){.desk-tools .sa-audio [data-act=stMusic] span{display:none}}
+@media(max-width:1120px){.desk-tools .sa-audio .nav span{display:none}}
 @media(max-width:1120px) and (min-width:951px){
   .sd-desk{--sd-pad:10px;--sd-gap:9px}
   .sd-player i{display:none}

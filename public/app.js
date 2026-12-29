@@ -9,8 +9,11 @@ import {phoneAction,starBag} from './star-phone.js';
 import {starGuide,starLog,skipWarning} from './star-desk.js';
 import {itemGuide} from './star-item-guide.js';
 import {getGame,ESCAPE_HUNT,STARWAR,SPORTS} from './games.js';
-import {sportSetup,sportGuide,sportLog,sportDetails,sportTile,botTask} from './sports.js';
-import {showRun} from './sport-art.js';
+import {readSportSettings,updateCircuit} from './sport-settings.js';
+import {intermissionText,sportSetup,sportGuide,sportTrackGuide,bindSportGuide,sportLog,sportDetails,sportTile,sportPreview,botTask} from './sports.js';
+import {createSportPlayback,animateSport,introduceRunners} from './sport-motion.js';
+import {sportIntro} from './sport-intro.js';
+import {createSportAudio,sportAudioPanel} from './sport-audio.js';
 import {homePath,canCreate} from './game-entry.js';
 import {restorePrefs,settings,bindSettings,readSettings,startOptions,startSummary} from './match-settings.js';
 import {skills,skillReceipt} from './skill-card.js';
@@ -77,7 +80,9 @@ function notify(text){
   const toast=$('#toast');toast.textContent=text;toast.className='show';
   clearTimeout(toastId);toastId=setTimeout(()=>toast.className='',3200);
 }
-const starSound=createStarAudio(phone?'player':host?'host':'screen',notify);
+const audioRole=phone?'player':host?'host':'screen';
+const starSound=createStarAudio(audioRole,notify);
+const sportSound=createSportAudio(audioRole,notify);
 const playback=createReview({
   root,host,watching,clock:now,notify,sound:starSound,
   redraw:()=>{if(state?.star)paint(state)},
@@ -110,6 +115,7 @@ function dialog(title,body,kind='',hub=''){
     if(matchMedia('(pointer:fine)').matches)bindChoices(el);
   }
   if(!el.open)el.showModal();
+  if(kind==='sportGuide')bindSportGuide(el);
   if(kind==='plaza')plaza.mount(el.querySelector('.pz'));
   el.scrollTop=0;
   if(tools||timed)tick();
@@ -124,6 +130,7 @@ function showOpeningAdvice(){
     dialog(job+' · 职业技能',tips,'advice');
 }
 function closePrivate(){
+  sportPlayback.cancel();sportSound.dispose();
   playback.sync(null);starSound.dispose();
   pendingAdvice=null;
   if(phone)notes.reset();
@@ -213,7 +220,8 @@ async function perform(type,data={}){
     if(data.force&&state.phase==='rations')data.fallbackRations='available';
   }
   if(document.body.classList.contains('offline'))throw Error('正在重连，请稍候。');
-  const expected=expectedTypes.includes(type)&&host?{expectedVersion:modal.open?editVersion:state.version}:{};
+  const editing=modal.open&&!['starAudio','sportAudio'].includes(modal.dataset.kind);
+  const expected=expectedTypes.includes(type)&&host?{expectedVersion:editing?editVersion:state.version}:{};
   let r;
   try{r=await request(api+'/action',{type,...expected,...data},token)}
   catch(e){
@@ -222,7 +230,7 @@ async function perform(type,data={}){
   }
   if(!used||used!==token)return;
   if(type==='leave'){erase();location.replace('/join');return}
-  if(modal.open&&modal.dataset.kind!=='starAudio')modal.close();
+  if(modal.open&&!['starAudio','sportAudio'].includes(modal.dataset.kind))modal.close();
   paint(r.state);
 }
 // A temporary seat-picker grant cannot read a private hand or play a turn.
@@ -269,6 +277,7 @@ function render(html){
   const expanded=phone&&state?.star&&state.phase==='ended'&&root.querySelectorAll('.sr-standings details[open]');
   const rosters=phone&&state?.sport?[...root.querySelectorAll('[data-roster][open]')].map(d=>d.dataset.roster):[];
   root.innerHTML=view.header(state,host,phone,chosen)+html;
+  if(state?.gameId===SPORTS)sportSound.update();
   for(const id of rosters)root.querySelector('[data-roster="'+id+'"]')?.setAttribute('open','');
   if(expanded?.length){
     const seats=new Set([...expanded].map(el=>el.dataset.seat));
@@ -347,7 +356,33 @@ function refreshTrade(s,old){
   else if(next&&next.id!==old?.sheet?.plan?.tradeReply?.id)notify(next.text);
 }
 const roomTitle=s=>code+' · '+getGame(s.gameId).name+' · '+ui.stage(s)+(phone?'':watching?' · 大屏':' · 主持台');
+const sportPlayback=createSportPlayback({
+  read:()=>state,commit:paintNow,
+  enabled:()=>!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches,
+  instant:after=>sportSound.brief(after.sport.events),
+  present:async(before,after,signal,reveal,catchUp)=>{
+    clearTimeout(robotTimer);
+    if(reveal){
+      if(modal.open&&['sportInfo','sportTile','sportPreview'].includes(modal.dataset.kind))modal.close();
+      render(sportIntro(before,phone));
+      window.scrollTo(0,0);
+      await introduceRunners(root,signal,sportSound.cue,before.players.every(p=>p.bot)?after.sport.eventSpeed:1);
+      if(!after.sport.events.length||signal.aborted)return;
+    }
+    const opts={...sportUI,presenting:true};
+    render(phone?view.phoneView(before,opts):view.board(before,host,cfg,invite(),prefs,opts));
+    if(phone&&!modal.open&&!reference.open)window.scrollTo(0,0);
+    return animateSport(root,before,after,signal,sportSound.cue,catchUp);
+  }
+});
 function paint(s){
+  if(s.sport||sportPlayback.active)return sportPlayback.push(s);
+  paintNow(s);
+}
+function sportRulebook(s){
+  return sportGuide(s?.sport??s?.sportRules,s?.sport?s.rounds:s?.sportRules?.rounds);
+}
+function paintNow(s){
   if(state&&s.version<state.version)return;
   if(phone&&!s.me){erase();modal.close();entry();return}
   const old=state;
@@ -415,17 +450,29 @@ function paint(s){
   if(host&&s.swapPending&&s.checks?.warning!==old?.checks?.warning&&modal.open&&modal.dataset.kind==='confirm')modal.close();
   if(phone)updateReference(s,old);
   if(s.gameId===SPORTS){
-    if(!s.sport)sportUI.paused=false;
+    if(!s.sport){sportUI.paused=false;if(old?.sport)sportSound.dispose()}
     if(s.sport?.stage!=='pick'||s.sport?.self?.picked.length||s.round!==old?.round||s.me!==old?.me)sportUI.chosen=[];
     for(const panel of [reference,modal]){
+      if(panel.open&&panel.dataset.kind==='sportGuide'&&(s.sport?.circuit!==old?.sport?.circuit||s.rounds!==old?.rounds||JSON.stringify(s.sportRules)!==JSON.stringify(old?.sportRules))){
+        panel.querySelector('.dialog-body').innerHTML=sportRulebook(s);
+        bindSportGuide(panel);
+      }else if(panel.open&&panel.dataset.kind==='sportGuide'&&(s.round!==old?.round||s.sport?.layout!==old?.sport?.layout)){
+        const details=panel.querySelector('.sg-tracks');
+        if(details)details.innerHTML=sportTrackGuide(s.sport);
+      }
       if(panel.open&&panel.dataset.kind==='sportLog'){
         if(s.sport)panel.querySelector('.dialog-body').innerHTML=sportLog(s);
         else panel.close();
       }
     }
     if(modal.open&&editVersion!==s.version){
+      if(modal.dataset.kind==='sportPreview'&&(!['draft','pick'].includes(s.sport?.stage)||s.round!==old?.round))modal.close();
+      if(modal.dataset.kind==='sportLineup'){
+        if(s.sport?.stage!=='race'||s.round!==old?.round)modal.close();
+        else modal.querySelector('.dialog-body').innerHTML=sportIntro(s,phone,{static:true});
+      }
       if(modal.dataset.kind==='sportTile'){
-        if(s.sport?.stage==='race')modal.querySelector('.dialog-body').innerHTML=sportTile(s,+modal.dataset.pos);
+        if(s.sport?.stage===old?.sport?.stage&&['pick','race'].includes(s.sport?.stage)&&s.round===old?.round)modal.querySelector('.dialog-body').innerHTML=sportTile(s,+modal.dataset.pos);
         else modal.close();
       }
       if(modal.dataset.kind==='sportSetup'||modal.dataset.kind==='sportInfo'&&
@@ -461,7 +508,6 @@ function paint(s){
   starUI.review=playback.sync(s);
   const options=s.sport?sportUI:starUI;
   render(phone?view.phoneView(s,options):view.board(s,host,cfg,invite(),prefs,options));
-  if(s.sport)showRun(root,old,s);
   if(phone){
     if(s.plaza){
       plaza??=createPlazaUI({notify,reference});
@@ -511,9 +557,9 @@ function scheduleBot(s){
     if(!task||sportUI.paused)return;
     robotTimer=setTimeout(()=>{
       if(state!==s||sportUI.paused||document.body.classList.contains('offline'))return;
-      if(busy||modal.open){scheduleBot(s);return}
+      if(busy||modal.open&&modal.dataset.kind!=='sportAudio'){scheduleBot(s);return}
       lock(async()=>{
-        try{await perform('sport',task)}
+        try{await perform('sport',{...task,speed:sportUI.speed})}
         catch(e){
           if(e.status===409){await connectSnapshot();return}
           // A failed transport already requested a fresh snapshot. The next
@@ -522,7 +568,7 @@ function scheduleBot(s){
           sportUI.paused=true;paint(state);throw e;
         }
       });
-    },(task.op==='next'?4000:s.sport.stage==='race'?1150:650)/sportUI.speed);
+    },sportPlayback.delay+(s.sport.stage==='race'?620:650)/sportUI.speed);
     return;
   }
   if(s.star){
@@ -554,6 +600,11 @@ function tick(){
     return;
   }
   const s=state,{paused,left,expired,due}=clock;
+  if(s.sport?.stage==='podium'){
+    const text=intermissionText(clock);
+    if(face.textContent!==text)face.textContent=text;
+    return;
+  }
   if(s.guided&&s.phase==='turn'&&done(s)&&!s.swapPending){
     referenceAction(s);
     return;
@@ -836,6 +887,10 @@ function swipeBy(direction){
 }
 async function click(dataset){
   let {act,id,seat,tab,tradeId}=dataset;
+  if(sportPlayback.active){
+    if(['sportAuto','sportAutoOK','sportChoose','sportPick','sportDraft','sportNext','sportTile','sportInfo'].includes(act))return;
+    if(['sportSpeed','sportPause','undo','redo','reset'].includes(act))sportPlayback.skip();
+  }
   if(act==='tab'&&tab===topPanel().dataset.hub&&topPanel().open){
     if(!['book','floor'].includes(topPanel().dataset.kind)){
       topPanel().scrollTo(0,0);return;
@@ -851,6 +906,11 @@ async function click(dataset){
   }
   if(!state&&['guide','map'].includes(act))await prepareEscapeHunt();
   const s=state,pos=s&&locationFields(s);
+  if(s?.gameId===SPORTS){
+    sportSound.interact(act,!!s.sport);
+    if(act==='spAudio'){dialog('音乐与音效',sportAudioPanel(),'sportAudio');sportSound.update();return}
+    if(['spMusic','spFx','spSample'].includes(act))return sportSound.action(act,id);
+  }
   if(s?.gameId===STARWAR){
     starSound.interact(act);
     if(act==='stAudio'){dialog('音乐与音效',audioPanel(),'starAudio');starSound.update();return}
@@ -1159,11 +1219,23 @@ async function click(dataset){
       showRulePanel('道具图解',content,phone&&!!s?.star);
       return tick();
     }
-    case 'sportGuide':return dialog('胡闹运动会 · 玩法与运动员',sportGuide(),'sportGuide');
+    case 'sportLineup':{
+      const lineup=sportPlayback.lineup??s;
+      if(lineup.sport?.runners?.length)return dialog('本场阵容',sportIntro(lineup,phone,{static:true}),'sportLineup');
+      return;
+    }
+    case 'sportSkip':return sportPlayback.skip();
+    case 'sportGuide':return dialog('胡闹运动会 · 规则',sportRulebook(s),'sportGuide');
     case 'sportLog':return dialog('赛况与记录',sportLog(s),'sportLog');
     case 'sportSetup':return dialog('比赛设置',sportSetup(s),'sportSetup');
     case 'sportInfo':return dialog('运动员',sportDetails(s,+id),'sportInfo');
+    case 'sportPreview':return dialog('赛道预览',sportPreview(s),'sportPreview');
     case 'sportTile':{
+      if(modal.open&&modal.dataset.kind==='sportPreview'){
+        for(const tile of modal.querySelectorAll('[data-pos]'))tile.classList.toggle('sp-previewing',tile.dataset.pos===id||tile.dataset.tile==='portal:'+id);
+        modal.querySelector('.sp-map-caption').innerHTML='<b>第 '+id+' 格</b>'+sportTile(s,+id);
+        return;
+      }
       dialog('第 '+id+' 格',sportTile(s,+id),'sportTile');
       modal.dataset.pos=id;
       return;
@@ -1182,9 +1254,9 @@ async function click(dataset){
       const task=botTask(s);
       if(!task)return confirm('代行一步','主持台将替当前玩家做一次选择。','sportAutoOK','确认代行');
       sportUI.paused=true;
-      return perform('sport',task);
+      return perform('sport',{...task,speed:sportUI.speed});
     }
-    case 'sportAutoOK':return perform('sport',{op:'auto'});
+    case 'sportAutoOK':return perform('sport',{op:'auto',speed:sportUI.speed});
     case 'sportNext':return perform('sport',{op:'next'});
     case 'sportPause':sportUI.paused=!sportUI.paused;return paint(s);
     case 'sportSpeed':sportUI.speed=nextSpeed(sportUI.speed);return paint(s);
@@ -1295,13 +1367,6 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');
   if(b&&!b.disabled)lock(()=>click(b.dataset));
 });
-document.addEventListener('input',e=>{
-  if(!e.target.matches('[data-sport-search]'))return;
-  const text=e.target.value.trim();
-  const list=e.target.parentElement;
-  for(const card of list.querySelectorAll('.sp-bio'))card.hidden=!card.textContent.includes(text);
-  list.querySelector('[data-sport-empty]').hidden=!!list.querySelector('.sp-bio:not([hidden])');
-});
 document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target,fd=new FormData(f),d=Object.fromEntries(fd);
   lock(async()=>{
@@ -1325,7 +1390,12 @@ document.addEventListener('submit',e=>{
     }
     if(f.dataset.sheet!==undefined)return sheet(play.sheetData(f,fd));
     if(f.id==='claim'||f.classList.contains('approve-seat'))return rec.submit(f,d);
-    if(f.id==='sport-start')return perform('sport',{op:'start',rounds:+d.rounds,pool:d.pool});
+    if(f.id==='sport-start'){
+      sportSound.begin();
+      try{await perform('sport',{op:'start',...readSportSettings(f.elements)})}
+      catch(error){if(!state?.sport)sportSound.dispose();throw error}
+      return;
+    }
     if(f.id==='new-room'){
       if(d.gameId!==chosen.id||!canCreate(chosen,cfg))throw Error('请刷新后重新选择游戏。');
       const room=await request('/api/rooms',{gameId:d.gameId,password:d.password});
@@ -1365,10 +1435,11 @@ document.addEventListener('submit',e=>{
   });
 });
 document.addEventListener('change',e=>{
+  if(e.target.matches('.sp-setup input:is([name=rounds],[name=circuit])'))updateCircuit(e.target.form);
   if(e.target.matches('[data-sr-range]'))playback.action('srSeek',e.target.value);
 });
 document.addEventListener('input',e=>{
-  if(e.target.dataset.volume)return starSound.input(e.target);
+  if(e.target.dataset.volume)return (state?.gameId===SPORTS?sportSound:starSound).input(e.target);
   if(e.target.matches('[data-sr-range]'))return playback.action('srScrub',e.target.value);
   if(phone&&e.target.dataset.sn)return notes.input(e.target);
   if(e.target.closest('.gene-set'))play.tally();
@@ -1417,6 +1488,7 @@ reference.addEventListener('cancel',e=>{
   }
 });
 function shield(){
+  sportPlayback.skip();
   if(phone)playback.pause();
   if(phone&&state?.star)void notes.flush();
   if(reference.open&&reference.dataset.kind==='personal'&&$('#notes')?.dataset.dirty){

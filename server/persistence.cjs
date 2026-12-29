@@ -109,9 +109,11 @@ function validateGameState(state, game, players) {
   }
   requireValid(state.capacity >= roster.size);
   requireValid(state.prefs == null || (game.id === STARWAR ? starSettings.validPrefs(state.prefs) :
+    game.id === SPORTS ? sports.validPrefs(state.prefs) :
     typeof state.prefs.plaza === 'boolean' && Object.keys(state.prefs).length === 1));
   if (game.id === SPORTS) {
-    requireValid(validClock(state, false));
+    const sport = state.game.sport;
+    requireValid(validClock(state, sport?.stage === 'podium' && sport.autoNext === true));
     requireValid(Object.keys(state.game).every(key => ['avatarRevision','sport'].includes(key)));
     if (state.phase === 'lobby') {
       requireValid(state.round === 0 && state.rounds === 0 && !Object.hasOwn(state.game, 'sport'));

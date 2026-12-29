@@ -18,6 +18,8 @@ const starSettings = require('./star-settings.cjs');
 const starNotes = require('./star-notes.cjs');
 const starBots = require('./star-bots.cjs');
 const sports = require('./sports.cjs');
+const { defaultSportRules, sportIntermissionSeconds } = require('../public/sport-rules.js');
+const { playbackMs } = require('../public/sport-timing.js');
 const { plazaEnabled } = require('./plaza.cjs');
 const { over, restoreDraws } = require('./stock.cjs');
 const { DEFAULT_GAME, ESCAPE_HUNT, STARWAR, SPORTS, getGame } = require('../public/games.js');
@@ -123,9 +125,11 @@ function project(room, me) {
       .map(({id, seat, expires}) => ({id, seat, expires})) } : {})
   };
   if (room.gameId === ESCAPE_HUNT) return projectEscapeHunt(room, me, base);
-  if (room.gameId === SPORTS && room.phase !== 'lobby') {
+  if (room.gameId === SPORTS) {
+    if (room.phase === 'lobby') return {...base, sportRules:room.prefs?.sport ?? defaultSportRules};
     if (me === 'host') base.offlineSeats = offlineSportSeats(room);
-    return {...base, round:room.round, rounds:room.rounds, sport:sports.project(matchWithBots(room, base.players), me)};
+    return {...base, round:room.round, rounds:room.rounds, deadline:room.deadline, remaining:room.remaining,
+      sport:sports.project(matchWithBots(room, base.players), me)};
   }
   if (room.gameId === STARWAR) {
     base.starRules = starSettings.rules(room);
@@ -503,6 +507,11 @@ function readJobs(values, count, guided = false) {
 }
 
 function readSettings(room, prefs) {
+  if (room.gameId === SPORTS) {
+    check(sports.validPrefs(prefs), '请检查场数、赛道组合、布局和卡池');
+    const sport = prefs.sport ?? room.prefs?.sport;
+    return sport ? {plaza:prefs.plaza, sport} : {plaza:prefs.plaza};
+  }
   if (room.gameId === STARWAR) {
     check(starSettings.validPrefs(prefs), '请检查星际之战设置，各阶段时长为 0～3600 秒，初始金币为 0～999，每轮行动点为 1～8');
     // A previous client can still change the password or plaza without
@@ -839,8 +848,17 @@ function sportAction(room, me, data) {
   if (leaving) reset(room);
   else {
     const match = matchWithBots(room);
-    sports.act(match, me, data);
+    const reveal = sport?.stage === 'pick';
+    // A change at the starting line applies to this match only.
+    sports.act(match, me, entering ? {...(room.prefs?.sport ?? defaultSportRules), ...data} : data);
     Object.assign(room, {phase:match.phase, round:match.round, rounds:match.rounds});
+    const g = room.game.sport;
+    // A pre-setting save may already be on the podium with no running clock.
+    // Apply the default only when it reaches a new result.
+    if (g.stage === 'podium' && (g.autoNext ??= true)) {
+      const finish = playbackMs(g, reveal, !room.players.size);
+      setClock(room, finish + sportIntermissionSeconds * 1000);
+    } else setClock(room, null);
     if (entering) clearSteps(room);
   }
   remember(room, before);
@@ -1492,8 +1510,9 @@ function createRooms({storage,plaza} = {}) {
 
   const automatic=flow.scheduler(inventoryBlocker,(room,type)=>{
     if (rooms.get(room.code)!==room) return;
-    if (type === 'star') {
-      return change(room, draft=>applyAction(draft,'host',{type,op:'advance',expectedVersion:draft.version}));
+    if (type === 'star' || type === 'sport') {
+      const op = type === 'sport' ? 'next' : 'advance';
+      return change(room, draft=>applyAction(draft,'host',{type,op,expectedVersion:draft.version}));
     }
     change(room, draft=>applyAction(draft,'host',{
       type,phase:draft.phase,round:draft.round,current:draft.current,

@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const {act, project} = require('../server/sports.cjs');
 const {SPORTS, getGame} = require('../public/games.js');
 const {home, header, board, phoneView} = require('../public/views.js');
-const {sportSetup, sportGuide, sportDetails, sportLog, sportTile, botTask} = require('../public/sports.js');
+const {sportSetup, sportGuide, sportDetails, sportLog, sportTile, sportPreview, botTask} = require('../public/sports.js');
 const {athletes, pools, tracks} = require('../public/sport-rules.js');
 const {sprite} = require('../public/sport-sprites.js');
 const {esc} = require('../public/shared.js');
@@ -71,7 +71,13 @@ test('运动会大厅仅房主能开局，满 2 人可开始，满 6 人不再�
     assert.deepEqual(numbers(phone(1),'seat'),[1,2,3,4,5,6]);
     const setup = sportSetup(state('host'));
     assert.deepEqual([...setup.matchAll(/name="rounds" value="(\d+)"/g)].map(m=>Number(m[1])).sort(),[2,4]);
-    assert.deepEqual([...setup.matchAll(/<option value="([^"]+)"/g)].map(m=>m[1]),Object.keys(pools));
+    assert.doesNotMatch(setup,/<select\b/);
+    assert.match(setup,/name="circuit" value="tour" checked/);
+    assert.deepEqual([...setup.matchAll(/name="circuit" value="([^"]+)"/g)].map(m=>m[1]),['tour','base','wind']);
+    assert.match(setup,/name="layout" value="classic" checked/);
+    assert.match(setup,/name="layout" value="random">/);
+    assert.deepEqual([...setup.matchAll(/name="pool" value="([^"]+)"/g)].map(m=>m[1]),Object.keys(pools));
+    assert.match(setup,/name="pool" value="all" checked/);
   }
 });
 
@@ -151,12 +157,48 @@ for (const n of [2,6]) {
   });
 }
 
+test('随机局轮抽和出战时都能预览同一张图，地形说明与大屏和实战一致',()=>{
+  const {play,state,desk,phone}=table(3);
+  play('host','start',{layout:'random',rounds:2});
+  const {sport}=state(1);
+  const checkMap=html=>{
+    const cells=[...html.matchAll(/data-tile="([^"]*)" data-pos="(\d+)"/g)];
+    assert.equal(cells.length,31);
+    for(const [,tile,pos] of cells) assert.equal(tile,String(sport.cells[pos]??''));
+  };
+  assert.ok(enabled(phone(1),'sportPreview'));
+  checkMap(sportPreview(state(1)));
+  while(state(null).sport.stage==='draft'){
+    const {current,market}=state(null).sport;
+    play(current,'draft',{id:market[0]});
+  }
+  checkMap(desk());checkMap(desk(true));
+  const guide=sportGuide(sport,2);
+  assert.match(guide,/data-sg-races="4"[^>]*hidden/);
+  assert.doesNotMatch(guide,/data-sg-races="2"[^>]*hidden/);
+  assert.deepEqual([...guide.matchAll(/<li aria-label="第 (\d+) 格/g)].map(m=>m[1]),Object.keys(sport.cells));
+  const pos=Object.keys(sport.cells).find(i=>sport.cells[i]==='star');
+  assert.match(sportTile(state(2),+pos),/铜星/);
+  assert.doesNotMatch(sportTile(state(2),+pos),/没有选手/);
+  for(let i=0;i<3;i++)play('host','auto');
+  for(const html of [phone(1),desk(),desk(true)])checkMap(html);
+});
+
 test('赛前神秘蛋只有本人可操作，公开赛道含起终点共 31 格，玩家与大屏看到相同站位', () => {
   const {draft,play,state,phone,desk} = table(3);
   draft([11,2,3],[22,51,46]);
   [11,2,3].forEach((id,i)=>play(i+1,'pick',{ids:[id]}));
   const owner = phone(1), host = desk(true), screen = desk();
   const tile=sportTile(state(2),0);
+  for (const html of [host,screen,owner,phone(2)]) {
+    assert.ok(enabled(html,'sportLineup'));
+    assert.match(html,/class="sp-tag"><b>1<\/b><span>&lt;队长&gt;<\/span>/);
+    assert.match(html,/class="sp-crowd" data-size="3"/);
+    assert.equal((html.match(/<b>起点<\/b>/g)||[]).length,3);
+    assert.ok(html.includes('<em>&lt;队长&gt;</em>'));
+    assert.ok(html.includes('01 号 &lt;队长&gt; · 神秘蛋'));
+    assert.ok(!html.includes('<队长>'));
+  }
   assert.ok(tile.includes('&lt;队长&gt;')&&!tile.includes('<队长>'));
   for(const id of [11,2,3])assert.ok(tile.includes(athletes[id].name));
   for(const id of [22,51,46])assert.ok(!tile.includes(athletes[id].name));
@@ -195,7 +237,7 @@ test('赛前神秘蛋只有本人可操作，公开赛道含起终点共 31 格�
   }
 });
 
-test('房主只托管当前人机和已超时的真人，就绪后不再代选，领奖台区分混合局和全人机局', () => {
+test('房主只托管当前人机和已超时的真人，就绪后不再代选，领奖台由房间统一倒计时', () => {
   const {players,draft,play,state,desk,phone} = table(3);
   draft([2,3,5]);
   assert.equal(botTask(state('host')),undefined);
@@ -219,12 +261,62 @@ test('房主只托管当前人机和已超时的真人，就绪后不再代选�
     assert.equal(botTask(s),undefined);
     if (!i) {
       assert.ok(enabled(host,'sportNext'));
-      assert.deepEqual(botTask({...s,players:players.map(p=>({...p,bot:true}))}),{op:'next'});
+      assert.equal(botTask({...s,players:players.map(p=>({...p,bot:true}))}),undefined);
+      const {sportsView,intermissionText}=require('../public/sports.js');
+      const timed={...s,deadline:Date.now()+10000,remaining:null};
+      const paused={...timed,deadline:null,remaining:3500};
+      assert.ok(enabled(sportsView(timed,true,false),'pause'));
+      assert.ok(enabled(sportsView(paused,true,false),'resume'));
+      assert.ok(enabled(sportsView(paused,true,false),'sportNext'));
+      for(const phone of [false,true]){
+        const view=sportsView(timed,false,phone);
+        assert.match(view,/data-time role="timer"/);
+        noControls(view,['sportNext','pause','resume']);
+      }
+      assert.match(intermissionText({left:10,paused:false}),/10 秒后自动进入下一场/);
+      assert.match(intermissionText({left:4,paused:true}),/已暂停.*4 秒/);
       play('host','next');
     } else {
       assert.equal(s.phase,'ended');
       assert.ok(enabled(host,'reset'));
       noControls(host,['sportNext','sportAuto']);
+    }
+  }
+});
+
+test('二代赛道的预览和实时界面都标明中场线，揭牌后各端可查看事件和下一场',()=>{
+  const {play,state,desk}=table(3);
+  play('host','start',{rounds:2,circuit:'wind',layout:'classic'});
+  const pre=sportPreview(state(1));
+  assert.match(pre,/中场奇遇/);
+  assert.match(pre,/第 14 格的人抽牌/);
+  while(state(null).sport.stage==='draft')play('host','auto');
+  assert.match(desk(),/data-course="twist"/);
+  for(let i=0;i<3;i++)play('host','auto');
+  const {sportsView}=require('../public/sports.js');
+  for(const me of [null,'host',1]){
+    const s=state(me);
+    s.sport.twist={key:'tailwind',id:s.sport.runners[0].id};
+    const view=()=>sportsView(s,me==='host',me===1);
+    assert.match(view(),/垫底喷气包/);
+    assert.match(view(),/本场持续/);
+    assert.match(sportTile(s,14),/主移动多走 2 格/);
+    s.sport.stage='podium';
+    s.sport.results=[{medals:[],twist:s.sport.twist}];
+    assert.match(view(),/下一场 · 双向传送/);
+    assert.match(sportLog(s),/垫底喷气包/);
+    s.sport.stage='pick';
+    s.sport.track='whirl';
+    s.sport.cells=tracks.whirl;
+    s.sport.runners=[];
+    s.sport.twist=null;
+    const map=sportPreview(s);
+    assert.match(map,/双向传送/);
+    assert.doesNotMatch(map,/NaN|undefined|喷气包/);
+    for(const [pos,gate] of Object.entries(tracks.whirl)){
+      const to=gate.slice(7);
+      assert.ok(map.includes('第 '+pos+' 格，停在这里，传到第 '+to+' 格'));
+      assert.ok(sportTile(s,+pos).includes('传到第 '+to+' 格'));
     }
   }
 });
