@@ -31,13 +31,14 @@ function next(room, inventoryBlocker) {
   const timed = (key=deadline,type='advance') => ready(key,remainingAt(room),type);
   if (phase==='forest') {
     const job=timed(g.forest.match+'/'+g.forest.step+'/'+deadline,'forest');
-    const action=forest.botAction(room);
+    const automatic=forest.automatic(room), action=forest.botAction(room);
+    if(!automatic&&!action)return null;
     if(action){
-      // Keep the deadline as a hard upper bound, even on a restored turn.
-      // A bid changes the deadline. A private note must not restart a bot.
+      // Leave room for the decision even on a one-second clock. Manual
+      // timers are reminders, so a bot can still act after they expire.
       job.key+='/'+action.id+'/'+action.move.op;
       const delay=action.move.op==='done'?350:action.move.op==='bid'?1750:1450;
-      job.delay=Math.min(job.delay,delay);
+      job.delay=automatic?Math.min(Math.floor(job.delay*.8),delay):delay;
     }
     return job;
   }

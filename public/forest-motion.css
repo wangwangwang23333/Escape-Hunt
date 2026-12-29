@@ -203,3 +203,8 @@
 @keyframes fd-guard{from{opacity:0;transform:translate(-18%,33%) scale(.66)}}
 @keyframes fd-sting{30%{transform:translateX(.38em) rotate(5deg)}60%{transform:translateX(-.24em) rotate(-2deg)}}
 @keyframes fd-sever{30%{transform:rotate(15deg)}60%{transform:rotate(-16deg)}}
+
+/* Keep even the shortest custom reveal readable for its entire interval. */
+.fd-stage[data-quick] :is(.fd-fighter,.fd-portrait,.fd-number,.fd-crown,.avatar,bdi,.fd-crest,.fd-trace,.fd-emblem,.fd-steel,.fd-spark,.fd-conclusion,.fd-public){
+  animation:none!important
+}

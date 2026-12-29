@@ -1,3 +1,5 @@
+import {defaultForestRules} from './forest-rules.js';
+import {durationLabel} from './match-clock.js';
 import {forestScreen} from './forest-screen.js';
 import {forestPhone} from './forest-phone.js';
 import {defaultStarRules} from './star-rules.js';
@@ -116,14 +118,16 @@ function lobbyControls(game,s,host,prefs,waiting,cap,cfg){
     (game.independentBots&&(available||game.id===SPORTS)?addBots:'')+
     btn('settings','房间设置','secondary','settings')+'</div>':'';
   if(game.id===FOREST){
+    const rules=s.forestRules??defaultForestRules;
     const need=game.minPlayers-n,auto=n>0&&s.players.every(p=>p.bot);
     const message=!available?'请重启主持台以启用对局':
       need>0?'再有 '+need+' 人就能开局':waiting?'等待 '+waiting+' 人准备':host?'':'等待房主开始';
     return {
       tools:roomTools,
-      settings:'',
+      settings:'<div class="settings-line"><span>'+icon('clock')+'交流 '+durationLabel(rules.seconds.free,'分')+
+        ' · 捕食 '+durationLabel(rules.seconds.hunt,'分')+'</span><span>'+(!rules.autoAdvance?'房主推进':rules.autoHunt||auto?'自动推进':'捕食由房主确认')+'</span></div>',
       action:(message?'<p>'+message+'</p>':btn('forestStart',auto?'开始人机演示'+icon('play'):'随机分座并开局'+icon('next'),'primary jumbo'))+
-        (n<cap?playerLink:'')+(host&&!n&&available?'<small>补满人机后可观看自动演示</small>':'')
+        (n<cap?playerLink:'')+(host&&!n&&available?'<small>补满人机后可观看'+(rules.autoAdvance?'自动':'')+'演示</small>':'')
     };
   }
   if(game.id===SPORTS){

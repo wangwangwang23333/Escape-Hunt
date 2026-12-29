@@ -20,6 +20,7 @@ const starNotes = require('./star-notes.cjs');
 const forestNotes = require('./forest-notes.cjs');
 const starBots = require('./star-bots.cjs');
 const forest = require('./forest.cjs');
+const {defaultForestRules, validForestPrefs} = require('../public/forest-rules.js');
 const sports = require('./sports.cjs');
 const { defaultSportRules, sportIntermissionSeconds } = require('../public/sport-rules.js');
 const { playbackMs } = require('../public/sport-timing.js');
@@ -119,7 +120,9 @@ function project(room, me) {
       .map(({id, seat, expires}) => ({id, seat, expires})) } : {})
   };
   if (room.gameId === ESCAPE_HUNT) return projectEscapeHunt(room, me, base);
-  if (room.gameId === FOREST && room.phase !== 'lobby') {
+  if (room.gameId === FOREST) {
+    base.forestRules = room.prefs?.forest ?? defaultForestRules;
+    if (room.phase === 'lobby') return base;
     const view = forest.project(room.game.forest, me);
     if (view.self) view.self.notebook = room.personal.get(me)?.notebook ?? forestNotes.blank(view.match);
     return {...base, round:room.round, rounds:4, deadline:room.deadline, remaining:room.remaining, forest:view};
@@ -509,6 +512,12 @@ function readJobs(values, count, guided = false) {
 }
 
 function readSettings(room, prefs) {
+  if (room.gameId === FOREST) {
+    check(validForestPrefs(prefs), '请核对森林之战的设置，时限为 1～3600 秒，动画为 0.5～10 秒');
+    // Older lobbies only edit shared settings. Preserve this room's timers.
+    const rules = prefs.forest ?? room.prefs?.forest;
+    return rules ? {plaza:prefs.plaza,forest:rules} : {plaza:prefs.plaza};
+  }
   if (room.gameId === SPORTS) {
     check(sports.validPrefs(prefs), '请检查场数、赛道组合、布局和卡池');
     const sport = prefs.sport ?? room.prefs?.sport;
@@ -887,6 +896,13 @@ function applyAction(room, me, data, receivedAt) {
       return forest.start(room);
     }
     requirePhase(room, 'forest');
+    if (data.op === 'advance') {
+      check(host, '仅房主可以推进', 403);
+      const f = room.game.forest;
+      check(data.expectedVersion === room.version && data.match === f.match && data.step === f.step,
+        '对局已更新，请确认当前进度', 409);
+      return forest.advance(room, data, receivedAt);
+    }
     return forest.act(room, me, data, receivedAt);
   }
   if (type === 'forestNote' || type === 'starNote') {
@@ -1551,7 +1567,7 @@ function createRooms({storage,plaza} = {}) {
     if (rooms.get(room.code)!==room) return;
     if (type === 'forest') {
       const now = Date.now();
-      if (now >= room.deadline) return change(room, forest.timeout);
+      if (now >= room.deadline && forest.automatic(room)) return change(room, forest.timeout);
       const action = forest.botAction(room);
       if (!action) return automatic.sync(room);
       return change(room, draft => forest.act(draft, action.id, {

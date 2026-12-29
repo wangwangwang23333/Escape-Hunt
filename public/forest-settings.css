@@ -1,0 +1,81 @@
+dialog[data-kind=settings]:has(.fs-times){
+  width:min(94vw,640px);max-width:94vw;scroll-padding-block:70px 95px
+}
+.lobby-settings .match-general:has(.fs-times){
+  display:grid;grid-template-columns:minmax(105px,.8fr) minmax(0,1.45fr);gap:13px 20px;
+  padding:16px 22px 10px
+}
+.match-general:has(.fs-times) .gate-input input{min-height:44px;padding-block:8px}
+.match-general:has(.fs-times) .plaza-setting,.fs-times{grid-column:1/-1}
+#settings .fs-auto-hunt[hidden]{display:none}
+.fs-auto-hunt{padding-left:14px;margin-top:10px;border-left:2px solid #40696e}
+.fs-times{min-width:0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.fs-head,.fs-head h3,.fs-head button,.fs-step,.fs-times summary{display:flex;align-items:center;gap:7px}
+.fs-head{justify-content:space-between;min-height:54px}
+.fs-head h3{font-size:17px}
+.fs-head h3 .ico{color:var(--cyan)}
+.fs-head button{font-size:14px;color:#abd0f5;min-height:44px}
+.fs-head button .ico,.fs-times summary .ico{width:16px;height:16px}
+.fs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 20px}
+.fs-field{display:grid;grid-template-columns:1fr 182px;gap:6px;align-items:center;min-width:0}
+.fs-field label{font-size:15px;line-height:1.35}
+.fs-step{
+  min-width:0;gap:0;background:#0d1b30;border-radius:10px;
+  border:1px solid #415a79;overflow:hidden
+}
+.fs-step:focus-within{border-color:var(--cyan)}
+.fs-step button{
+  background:#203a58;color:#afd5ff;flex:none;min-width:44px;min-height:44px;
+  display:grid;place-items:center
+}
+.fs-step button:disabled{opacity:.4}
+.fs-step .ico{width:18px;height:18px}
+#settings .fs-step input[type=number]{
+  min-width:0;flex:1;appearance:textfield;margin:0;padding:4px 2px;
+  border:0;background:none;text-align:center;font-size:17px;font-weight:650
+}
+.fs-step input::-webkit-inner-spin-button,.fs-step input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.fs-step :focus-visible{outline-offset:-3px}
+.fs-step span{font-size:13px;color:#adc5db;margin-right:7px}
+.fs-times small{display:block;line-height:1.5;color:#aabfdd;font-size:13px}
+.fs-times>small,.fs-times details>small{margin-block:8px 12px}
+.fs-times details{padding:0;border-bottom:0;border-top:1px solid var(--line)}
+.fs-times summary{list-style:none;min-height:48px;font-size:15px;font-weight:650;color:#e3edff}
+.fs-times summary::-webkit-details-marker{display:none}
+.fs-times summary small{margin-left:auto;font-weight:450}
+.fs-times summary .ico{color:var(--cyan)}
+.fs-times details[open] summary .ico{transform:rotate(180deg)}
+.fs-times details .fs-grid{margin-bottom:12px}
+@media(hover:hover){
+  .fs-times button:enabled:hover,.fs-times summary:hover{filter:brightness(1.2)}
+}
+@media(max-width:625px){
+  .lobby-settings .match-general:has(.fs-times){gap:12px;padding:14px 16px 8px}
+  .fs-grid{gap:10px 12px}
+  .fs-field{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:480px){
+  .lobby-settings .match-general:has(.fs-times){gap:10px;padding:12px 14px 6px}
+  .match-general:has(.fs-times) .gate-input input::placeholder{font-size:13px}
+  .fs-times summary{display:grid;grid-template-columns:1fr auto;gap:2px;padding-block:10px}
+  .fs-times summary small{grid-column:1;margin-left:0}
+  .fs-times summary .ico{grid-column:2;grid-row:1/3}
+  .fs-field{grid-template-columns:minmax(0,1fr) minmax(166px,55%)}
+  .fs-grid{grid-template-columns:minmax(0,1fr);gap:8px}
+}
+@media(min-width:370px) and (max-width:480px){
+  .lobby-settings .match-general:has(.fs-times){gap:7px 10px;padding-block:8px 4px}
+  .fs-auto-hunt{margin-top:6px}
+  .fs-head{min-height:44px}
+  .fs-grid{gap:6px}
+  .fs-times>small{margin-block:6px 8px}
+  .fs-times summary{display:flex;align-items:center;gap:6px;min-height:46px;padding-block:6px}
+  .fs-times summary small{margin-left:auto;text-align:right;font-size:12px}
+}
+@media(max-width:369px){
+  .lobby-settings .match-general:has(.fs-times){grid-template-columns:1fr}
+}
+@media(max-height:500px){
+  dialog:has(.fs-times) .dialog-head{min-height:48px;padding-block:3px}
+  .lobby-settings:has(.fs-times) .match-save{padding-block:7px}
+}

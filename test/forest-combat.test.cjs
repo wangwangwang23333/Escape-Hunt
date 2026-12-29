@@ -4,7 +4,7 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {attack, respond, eliminate, compare, freeCards, canTarget} = require('../server/forest-combat.cjs');
 const game = require('../server/forest.cjs');
-const {identities} = require('../public/forest-rules.js');
+const {identities,defaultForestRules} = require('../public/forest-rules.js');
 
 function table(count = 13, round = 4, n = 6) {
   const cards = Array.from({length:count}, (_, i) => i + 1);
@@ -581,7 +581,7 @@ test('小狼的独立改向可击杀尚未迎战的原目标，轮到该位置�
     [a.id,c.id,'skip',1,false]);
 });
 
-test('只剩两人时，断尾响应读档后可恢复。超时触毒同归于尽，免疫则立即胜出', () => {
+test('开启捕食自动推进后，只剩两人时断尾响应读档可恢复。超时触毒同归于尽，免疫则立即胜出', () => {
   for (const immune of [false,true]) {
     const {f, players:[a,b,...others]} = table(13,4,7);
     for (const p of others) p.hp = 0;
@@ -592,7 +592,8 @@ test('只剩两人时，断尾响应读档后可恢复。超时触毒同归于�
     Object.assign(f, {order:[a.id,b.id], index:0, step:30, requests:[], skipped:[], offers:[], match:'match'});
     for (const p of f.people) Object.assign(p, {received:0, rank:null});
     const players = new Map(f.people.map(({id, name, seat}) => [id, {id,name,seat}]));
-    const room = {players, requests:new Map(), game:{forest:f}, deadline:Date.now()+30000};
+    const room = {players, requests:new Map(), game:{forest:f}, deadline:Date.now()+30000,
+      prefs:{forest:{...defaultForestRules,autoHunt:true}}};
     game.act(room, a.id, {match:f.match, step:f.step, nonce:'hit', op:'attack', targets:[b.id]});
     assert.equal(f.stage, 'tail');
     assert.ok(game.valid(f, players, room.phase, f.round));

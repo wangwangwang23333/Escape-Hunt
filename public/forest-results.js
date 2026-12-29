@@ -80,33 +80,11 @@ export function resultRow(s,e,index){
     duelLine(s,h)+effects(h,s.forest.self?.id)+'</article>';
 }
 
-function summary(s,e){
-  const h=e.hunt;
-  const who=p=>num(p.seat)+' 号'+(p.id===s.me?'（我）':'');
-  const line=h.target?.id===s.me&&h.defender.id!==s.me?
-    num(h.attacker.seat)+' → '+num(h.defender.seat)+' · 原目标是我':
-    who(h.attacker)+' → '+who(h.defender);
-  return '<span class="fh-brief"><span>'+line+'</span><b>'+verdict(h,s.me)+'</b></span>';
-}
-
 export function latestHunt(s){
   const f=s.forest,hits=huntResults(f),latest=hits.at(-1);
-  if(!latest||latest.round!==s.round)return {};
+  if(!latest||latest.round!==s.round)return '';
   const h=latest.hunt;
   const head='<span class="fh-head"><span>'+icon('swords')+'上一击 · '+context(latest)+'</span><b>查看战报 '+icon('next')+'</b></span>';
   const card=head+duelLine(s,h,true)+effects(h,s.me,true);
-  let html='<section class="fh-latest">'+btn('forestLog',card,'fh-open','','data-id="hunt"')+'</section>';
-  if(f.actor===s.me){
-    const short='上一击 '+num(h.attacker.seat)+' → '+num(h.defender.seat)+' · '+verdict(h,s.me);
-    return {html,compact:btn('forestLog',short,'fh-short','','data-id="hunt"')};
-  }
-  if(f.stage==='ended'||f.stage==='auction'||f.stage==='move')return {html};
-  const previous=hits.slice(-3,-1).filter(e=>e.round===s.round).reverse();
-  const recent=previous.map(e=>summary(s,e)).join('');
-  const mine=hits.findLast(e=>e.round===s.round&&involves(e.hunt,s.me));
-  if(recent)html+=btn('forestLog',recent,'fh-previous','','data-id="hunt"');
-  if(mine&&mine!==latest&&!previous.includes(mine)){
-    html+=btn('forestLog','与我相关'+summary(s,mine)+icon('next'),'fh-mine','','data-id="mine"');
-  }
-  return {html};
+  return '<section class="fh-latest">'+btn('forestLog',card,'fh-open','','data-id="hunt"')+'</section>';
 }

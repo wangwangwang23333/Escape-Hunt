@@ -10,6 +10,7 @@ const { DEMO_SEATS } = require('../public/seats.js');
 const { createHash, randomUUID } = require('node:crypto');
 
 const forest = require('./forest.cjs');
+const {validForestPrefs} = require('../public/forest-rules.js');
 const {validClock, restoreClock} = require('./clock.cjs');
 const {inRange, escapeTimeRange} = require('../public/match-clock.js');
 const access = require('./access.cjs');
@@ -113,11 +114,12 @@ function validateGameState(state, game, players) {
   requireValid(state.capacity >= roster.size);
   requireValid(state.prefs == null || (game.id === STARWAR ? starSettings.validPrefs(state.prefs) :
     game.id === SPORTS ? sports.validPrefs(state.prefs) :
+    game.id === FOREST ? validForestPrefs(state.prefs) :
     typeof state.prefs.plaza === 'boolean' && Object.keys(state.prefs).length === 1));
   if (game.id === FOREST && state.phase !== 'lobby') {
     requireValid(Object.keys(state.game).every(key => ['forest','avatarRevision'].includes(key)));
-    requireValid(state.rounds === 4 && validClock(state, state.phase === 'forest') &&
-      forest.valid(state.game.forest, roster, state.phase, state.round));
+    requireValid(state.rounds === 4 && validClock(state, state.phase === 'forest' && state.game.forest?.stage !== 'waiting') &&
+      forest.valid(state.game.forest, roster, state.phase, state.round, state.prefs?.forest));
     return;
   }
   if (game.lobbyOnly || game.id === FOREST) {

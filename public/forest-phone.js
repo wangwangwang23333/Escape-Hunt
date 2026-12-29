@@ -4,7 +4,8 @@ import {parseMark} from './forest-mark.js';
 import {avatar} from './avatars.js';
 import {clockState} from './match-clock.js';
 import {skillTips} from './forest-guide.js';
-import {skillNames,stageNames,suits,suitNames} from './forest-rules.js';
+import {skillNames,stageNames,suits,suitNames,forestNext,forestAutoStage} from './forest-rules.js';
+import {skillEmblem} from './forest-emblems.js';
 import {latestHunt} from './forest-results.js';
 
 const person=(f,id)=>f.people.find(p=>p.id===id);
@@ -34,7 +35,7 @@ function choices(s){
   if(draft?.owner!==owner||draft.step!==f.step||draft.seat!==p.seat){
     draft={owner,step:f.step,seat:p.seat,targets:[],skillTargets:[]};
   }
-  if(!p.alive&&(draft.quote||draft.skill||draft.ask))resetMenu(draft);
+  if(!p.alive&&(draft.trade||draft.quote||draft.skill||draft.ask))resetMenu(draft);
   if(draft.skill&&!usable(p,draft.skill))draft.skill=0;
   if(draft.skill&&draft.skillTargets.some(id=>!person(f,id)?.alive)){
     draft.skillTargets=[];
@@ -54,20 +55,22 @@ function identityTip(x,n){
     (ring.length===4?'，与 '+suitMark(ring[(i+2)%4])+' 平局':'');
   return '<b>'+rank+' 胜 '+beats[rank]+'，负于 '+beats[beats[rank]]+'</b> · '+suit;
 }
-function status(s,d,p){
+function status(s,d,p,manual){
   const f=s.forest,h=f.self, clock=clockState(s);
   const stage=(hunt(f.stage)||f.stage==='first'||f.strike?f.n+' 点 · ':'')+stageNames[f.stage];
-  const timer='<b id="time" data-time role="timer" aria-label="剩余时间">'+time(clock?.left??0)+'</b>';
+  const timer=clock?'<b id="time" data-time role="timer" aria-label="剩余时间">'+time(clock.left)+'</b>':'';
   if(d.quote&&p.alive)return '<div class="fp-line fp-mini"><strong>自由阶段</strong><span>'+h.hp+' 血</span>'+timer+'</div>';
-  const eye=usable(p,1)&&!d.skill?key('Skill',1,'鹰眼','fp-eye','aria-label="鹰眼，查验身份"'):'';
+  const eye=usable(p,1)&&!d.skill&&!f.waiting?key('Skill',1,'鹰眼','fp-eye','aria-label="鹰眼，查验身份"'):'';
   const tools=key('Reveal','',d.revealed?face(h.identity)+icon('up'):icon('lock')+'看身份','fp-info',on(d.revealed)+' aria-label="'+(d.revealed?'收起身份 '+esc(h.identity):'看身份')+'"')+
     '<strong class="fp-health"><span aria-hidden="true">♥</span> '+h.hp+' 血</strong>'+
     key('Cards','','手牌 '+h.cards.length+icon(d.cards?'up':'down'),'fp-info',on(d.cards));
   const hand=d.cards?'<div class="fp-cards">'+f.people.map(({seat})=>numberCard(seat,count(h.cards,seat))).join('')+'</div>':'';
   const insight=h.insight&&d.insight?'<div class="fp-insight">鹰眼 · '+named(person(f,h.insight.id))+' '+face(h.insight.identity)+'</div>':'';
   const viewEye=h.insight?key('Insight','',d.insight?'收起':'鹰眼','fp-eye',on(d.insight)+' aria-label="查看鹰眼结果"'):'';
-  return '<section class="fp-box fp-top"><div class="fp-banner"><div><small>第 '+s.round+' / 4 轮'+
-    (p.alive?'':' · 观战')+'</small><h2>'+stage+'</h2></div>'+eye+viewEye+timer+'</div><div class="fp-stats">'+tools+'</div>'+
+  const context=f.waiting?'等待房主开启':('第 '+s.round+' / '+(s.rounds||4)+' 轮'+
+    (!p.alive?' · 观战':manual?' · 到时仅提醒':''));
+  return '<section class="fp-box fp-top"><div class="fp-banner"><div><small>'+context+
+    '</small><h2>'+(f.waiting?forestNext(f.waiting):stage)+'</h2></div>'+eye+viewEye+timer+'</div><div class="fp-stats">'+tools+'</div>'+
     (d.revealed?hint(identityTip(h.identity,f.people.length)):'')+hand+insight+'</section>';
 }
 function grid(f,allowed,selected,{reason,paid=false,ordered=false}={}){
@@ -114,17 +117,22 @@ function traits(f,p){
   if(hunt(f.stage)&&p.dodged)list.push('已闪避');
   return list.join(' · ');
 }
-function roster(s,d){
-  const f=s.forest;
-  return section(key('Roster','','存活 '+f.people.filter(p=>p.alive).length+' / '+f.people.length+
-    '<span>座位和技能 '+icon(d.roster?'up':'down')+'</span>','fp-line',on(d.roster))+
-    (d.roster?f.people.map(p=>{
+function roster(s,d,me){
+  const f=s.forest,skills=me.alive&&me.skills.length;
+  const seats=key('Roster','',icon('people')+(f.order.length?'顺序与座位':skills?'座位':'座位和技能')+
+    ' · '+f.people.filter(p=>p.alive).length+' 人存活'+icon(d.roster?'up':'down'),'fp-toggle','aria-expanded="'+!!d.roster+'"');
+  const mine=skills?key('Mine','',icon('skill')+'我的技能 '+skills+icon(d.mine?'up':'down'),
+    'fp-toggle','aria-expanded="'+!!d.mine+'"'):'';
+  const list=d.roster?order(f)+f.people.map(p=>{
       const a=s.players.find(q=>q.id===p.id);
       return '<article class="fp-player">'+avatar(p.seat,false,a?.avatar)+'<div><b>'+named(p)+(p.id===s.me?'（我）':'')+(p.alive&&hunt(f.stage)&&p.defended?'<span class="fp-fought" role="img" aria-label="已迎战">'+shield+'</span>':'')+'</b>'+
         '<small>'+traits(f,p)+'</small>'+(p.alive&&p.skills.length?skillList(p):'')+'</div>'+
         (p.id===s.me?'':btn('forestNotes',noteTag(f.self.notebook?.cells[p.id])||icon('edit'),'fp-mark','',
           'aria-label="给 '+label(p)+' 记笔记" data-id="'+esc(p.id)+'"'))+'</article>';
-    }).join(''):''));
+    }).join(''):'';
+  const traitsShown=traits(f,me);
+  return '<section class="fp-more"><div class="fp-tools">'+seats+mine+'</div>'+
+    (mine&&d.mine?(traitsShown?hint(traitsShown):'')+skillList(me):'')+list+'</section>';
 }
 function skillList(p){
   return '<div class="fp-tags">'+p.skills.map(n=>{
@@ -135,7 +143,7 @@ function skillList(p){
 }
 const skillTargets=(f,p)=>f.people.filter(q=>q.alive&&q!==p&&!has(q,3)).map(q=>q.id);
 const skillActions={7:'绑定宿主',10:'物种消亡',14:'指定小狼'};
-const quick=n=>key('Skill',n,icon('skill')+skillActions[n],'fp-quick');
+const quick=n=>key('Skill',n,skillEmblem(n)+skillActions[n],'fp-quick');
 const availableSuits=f=>suits.slice(0,Math.floor(f.people.length/3));
 function chooseSkill(f,d,p){
   const n=d.skill,ids=skillTargets(f,p);
@@ -170,8 +178,15 @@ function quoteError(f,q,empty='选择要交换的生命或号码卡。'){
   return '';
 }
 const quoteSummary=q=>'<div class="fp-terms"><span>我付出</span><b>'+terms(q.give)+'</b><span>我收到</span><b>'+terms(q.want)+'</b></div>';
-function offerList(f){
-  return [...f.self.offers].reverse().map(o=>{
+function offerList(f,d){
+  const offers=[...f.self.offers].reverse();
+  if(!offers.length)return '';
+  // Keep the first actionable proposal in view, even if a newer one is waiting on the other seat.
+  const pending=o=>o.confirmed.includes(f.self.id)?2:o.confirmed.length?0:1;
+  offers.sort((a,b)=>pending(a)-pending(b));
+  const rest=offers.length>1?key('Offers','',d.offers?'收起其他报价':'另有 '+(offers.length-1)+' 笔报价',
+    'fp-toggle','aria-expanded="'+!!d.offers+'"'):'';
+  return (d.offers?offers:offers.slice(0,1)).map(o=>{
     const q=ownQuote(f,o), mine=o.confirmed.includes(f.self.id), other=o.confirmed.includes(q.to);
     const props=current(f)+' data-version="'+o.version+'"';
     const error=quoteError(f,q);
@@ -180,7 +195,7 @@ function offerList(f){
       quoteSummary(q)+(error?hint(error,true):'')+'<div class="fp-deal-actions">'+
       key('Cancel',o.id,'撤销','fp-key',props)+key('Edit',o.id,'改价','fp-key',props)+
       primary('Confirm',mine?'已确认':other?'确认成交':'确认报价',!mine&&!error,o.id,props)+'</div>');
-  }).join('');
+  }).join('')+rest;
 }
 function tradeEditor(f,d){
   const q=d.quote,peer=person(f,q.to),self=f.self;
@@ -209,20 +224,24 @@ function tradeEditor(f,d){
 function free(f,d,p){
   if(d.quote)return tradeEditor(f,d);
   const alive=f.people.filter(a=>a.alive),skills=readySkills(p);
-  const left=alive.filter(a=>!a.done).length;
+  if(d.trade){
+    const traders=alive.filter(q=>q!==p).map(q=>q.id);
+    return section('<div class="fp-line"><h2>选择交易对象</h2>'+key('Back','','取消','fp-link')+'</div>'+
+      grid(f,traders,[])+hint('本轮还可收 '+(10-f.self.received)+' 血'));
+  }
+  const finished=alive.filter(a=>a.done).length;
   const warn=skills.filter(n=>n===7||n===14).map(n=>skillNames[n]);
-  const caution=[warn.length?warn.join('、')+'尚未绑定':'',f.self.offers.length?'时间到或全员完成后，未成交的报价会取消':''].filter(Boolean).join('。');
-  const done=d.ask==='done'&&caution?hint(caution+'。仍要结束吗？',true)+pair(key('Back','','先等等'),
-    primary('Finish','仍要结束',true,'',current(f))):
-    primary('Done',p.done?icon('check')+' 撤回完成':'我已完成',true,p.done?'no':'yes',current(f));
-  const traders=alive.filter(q=>q!==p).map(q=>q.id);
-  return section('<div class="fp-line"><strong>已完成 '+(alive.length-left)+' / '+alive.length+'</strong>'+
-    '<small>本轮还可收 '+(10-f.self.received)+' 血</small></div>'+
-    '<progress max="'+alive.length+'" value="'+(alive.length-left)+'" aria-label="自由阶段已完成"></progress>'+
-    (skills.length?'<div class="fp-tags">'+skills.map(quick).join('')+'</div>':'')+done)+offerList(f)+
-    section('<div class="fp-offer"><strong>'+icon('sort')+' 和谁交易？</strong></div>'+grid(f,traders,[]));
+  const caution=[warn.length?warn.join('、')+'尚未绑定':'',f.self.offers.length?'自由阶段结束后，未成交的报价会取消':''].filter(Boolean).join('。');
+  const trade=key('Trade','',icon('sort')+'发起交易','fp-key',current(f));
+  const done=p.done?key('Done','no','撤回完成','fp-key',current(f)):primary('Done','我已完成',true,'yes',current(f));
+  const actions=d.ask==='done'&&caution?hint(caution+'。仍要结束吗？',true)+pair(key('Back','','先等等'),
+    primary('Finish','仍要结束',true,'',current(f))):pair(trade,done);
+  return section('<div class="fp-line"><h2>'+finished+' / '+alive.length+' 人已完成</h2>'+
+    (p.done?'<small class="fp-next">已确认</small>':'')+'</div>'+
+    '<progress max="'+alive.length+'" value="'+finished+'" aria-label="自由阶段已完成"></progress>'+
+    (skills.length?'<div class="fp-tags">'+skills.map(quick).join('')+'</div>':'')+actions)+offerList(f,d);
 }
-function choosePlayer(f,d,p,compact){
+function choosePlayer(f,d,p,manual){
   const battle=hunt(f.stage),multi=battle&&has(p,13),paid=battle&&!f.self.freeCards;
   const first=f.stage==='first',retry=f.stage==='retry';
   const allowed=f.self.legal.filter(id=>f.stage!=='move'||id!==p.id);
@@ -231,19 +250,19 @@ function choosePlayer(f,d,p,compact){
     has(q,2)&&!has(p,3)?'尖刺':''});
   const skip=f.stage==='hunt'?'先跳过':retry||f.stage==='extra'?'放弃':'留在原位';
   const picked=d.targets.length>0,target=picked?person(f,d.targets[0]):null;
-  const name=first?'指定先手':battle?multi?'按攻击顺序选 1～3 人':'选择捕食目标':'和谁换座？';
+  const name=first?'谁先行动？':battle?multi?'按顺序选 1～3 人':'选择捕食目标':'和谁换座？';
   const cost=d.targets.map(id=>numberCard(person(f,id).seat)).join('<span>→</span>');
-  const action=paid?'使用'+cost:battle?'直接捕食'+(picked?' '+codes(f,d.targets):''):
+  const action=paid?(picked?'使用'+cost:'确认捕食'):battle?'直接捕食'+(picked?' '+codes(f,d.targets):''):
     first?(picked?'指定 '+label(target):'指定先手'):(picked?'换到 '+label(target):'换座');
   const confirm=primary('Select',action,picked,'',current(f));
   const warning=d.ask==='skip'?hint('放弃会失去 '+f.n+' 血'+(f.self.hp<=f.n?'，你将出局。':'。'),true)+
     pair(key('Back','','返回'),primary('Pass','确认放弃',true,'',current(f))):
     d.ask==='risk'?hint(risk(f,p,d.targets)+(paid?' 已出的牌不退。':''),true)+
       pair(key('Back','','返回'),primary('Risk','仍要捕食',true,'',current(f))):'';
-  const note=retry?(p.defended?'你已迎战，放弃不扣血。':'放弃或超时扣 '+f.n+' 血'):
-    first?'超时随机指定':f.stage==='move'&&target?named(p)+' ⇄ '+named(target):'';
-  const heading=battle&&compact&&!multi?'<div class="fh-pick-title">'+title(name)+compact+'</div>':title(name);
-  return section(heading+(note&&!warning?hint(note,retry&&!p.defended):'')+
+  const note=retry?(p.defended?'已迎战，放弃不扣血':(manual?'放弃扣 ':'放弃或超时扣 ')+f.n+' 血'):
+    first&&!manual?'超时随机指定':'轮到你';
+  const heading='<div class="fp-line"><h2>'+name+'</h2><small class="'+(retry&&!p.defended?'fp-risk':'fp-next')+'">'+note+'</small></div>';
+  return section(heading+(f.stage==='move'&&target?hint(named(p)+' ⇄ '+named(target)):'')+
     board+(!allowed.length?hint('没有人可以'+(battle?'捕食':'换座')+'。'):'')+
     (warning||(first?confirm:pair(key('Skip','',skip,'fp-key',current(f)),confirm))));
 }
@@ -263,35 +282,38 @@ function auction(f,d,p){
   const {lots,index,price,leader}=f.auction;
   const id=lots[index],hp=f.self.hp,max=hp-1,min=price+1;
   const cost=n=>has(p,4)?Math.max(1,n-3):n;
-  const queue='<div class="fp-lots">'+lots.map((n,i)=>skillLink(n,skillNames[n],
-    'fp-lot'+(i===index?' fp-now':i<index?' fp-past':''))).join('')+'</div>';
+  const queue='<div class="fp-line">'+skillLink(id,skillEmblem(id)+skillNames[id]+icon('next'),'fp-lot')+
+    key('Lots','', '第 '+(index+1)+' / '+lots.length+' 项'+icon(d.lots?'up':'down'),'fp-link','aria-label="本轮拍品" aria-expanded="'+!!d.lots+'"')+'</div>'+
+    (d.lots?'<div class="fp-lots">'+lots.map((n,i)=>skillLink(n,skillNames[n],
+      'fp-chip'+(i===index?' fp-now':i<index?' fp-past':''))).join('')+'</div>':'');
   const line=leader?'<div class="fp-line"><strong>'+(leader===p.id?'你领先':named(person(f,leader))+' 领先')+'</strong><em>'+price+' 血</em></div>':
     '<div class="fp-line"><strong>起拍</strong><em>1 血</em></div>';
   const leading=leader===p.id;
   const locked=has(p,3)?'百毒不侵生效，不能再出价。':max<min?'生命不足，需保留 1 血。':'';
   // Keep a player's draft fixed when a higher bid lands, including before the first tap.
   const amount=d.bid??=min,chosen=leading?price:amount;
-  const preview='<div class="fp-pay"><progress aria-label="成交后剩余生命" max="'+hp+'" value="'+(hp-cost(chosen))+'"></progress>'+
-    (cost(chosen)!==chosen?'实付 '+cost(chosen)+' 血 · ':'')+'成交后剩 '+(hp-cost(chosen))+' 血</div>';
+  const preview='<div class="fp-pay">'+(cost(chosen)!==chosen?'实付 '+cost(chosen)+' 血 · ':'')+'成交后剩 '+(hp-cost(chosen))+' 血</div>';
   const controls='<div class="fp-step fp-bid">'+[-3,-1,0,1,3].map(delta=>
     delta?key('Price',delta,(delta>0?'+':'')+delta,'fp-key',disabled(delta<0?amount>min:amount<max)):
     '<output>'+amount+'</output>').join('')+'</div>';
   const keys=!p.alive?'':leading?preview:locked?hint(locked):amount<min?
       primary('Raise','调至 '+min+' 血',true,min,current(f)):
-      controls+preview+primary('Bid','出价 '+amount+' 血',true,amount,current(f));
+      controls+primary('Bid','出价 '+amount+' 血',true,amount,current(f))+preview;
   return section(queue+hint(skillTips[id])+line+keys);
 }
-function waiting(f,p){
+function waiting(s,p){
+  const f=s.forest;
   const a=person(f,f.actor);
+  const next=f.order.slice(f.index+1).map(id=>person(f,id)).find(q=>q.alive);
   const headline=f.strike?named(person(f,f.strike.attacker))+' → '+named(person(f,f.strike.defender)):
     a?named(a)+' 正在'+({first:'指定先手',move:'选择座位',retry:'回应补问',hunt:'捕食',extra:'额外捕食'})[f.stage]:'';
   const turn=f.strike?'等待 '+label(a)+' 回应':
     !p.alive?'':f.stage==='move'&&!f.order.includes(p.id)?'有人和你血量相同，本轮不能主动换座。':
-    f.order.slice(f.index+1).find(id=>person(f,id).alive)===p.id?'下一位是你':
-    '';
+    next?.id===p.id?'<strong class="fp-next">下一位是你</strong>':next?'下一位 '+named(next):'';
   const strike=f.strike;
   const queue=strike?.targets?.length>1?hint('原目标 '+codes(f,strike.targets)+' · 第 '+(strike.index+1)+' 位'+(strike.wolf?'，小狼跟随':'')):'';
-  return section(title(headline||'等待其他玩家',turn)+queue+order(f));
+  const portrait=a&&!strike?avatar(a.seat,false,s.players.find(q=>q.id===a.id)?.avatar):'';
+  return section('<div class="fp-actor">'+portrait+'<div>'+title(headline||'等待其他玩家',turn)+queue+'</div></div>');
 }
 function results(f){
   const alive=f.people.filter(p=>p.alive).sort((a,b)=>a.rank-b.rank);
@@ -310,29 +332,27 @@ export function forestPhone(s){
   const recent=receipt?.startsWith('第 '+s.round+' 轮')&&
     (f.stage==='free'&&receipt.includes('与 ')||f.stage==='auction'&&receipt.includes('拍得')||
       hunt(f.stage)&&(receipt.includes('断尾')||receipt.includes('击败')));
-  const state=p.alive&&traits(f,p);
-  const {html:result='',compact}=latestHunt(s);
   let body='';
   if(f.result){
     // During playback the server still holds the previous private snapshot.
     // Never present the old hand or totals as the outcome of this hit.
     const cue=f.result.event?.cue;
-    body=cue?section(title(label(cue.owner)+' · '+skillNames[cue.skill])):section(title('捕食结果 · 第 '+(f.result.index+1)+' / '+f.result.total+' 幕'))+result;
-  }else if(f.stage==='ended')body=result+results(f);
+    body=cue?section(title(label(cue.owner)+' · '+skillNames[cue.skill])):section(title('捕食结果 · 第 '+(f.result.index+1)+' / '+f.result.total+' 幕'));
+  }else if(f.stage==='ended')body=results(f);
   else{
-    const picking=d.skill||d.quote;
-    const action=d.skill?chooseSkill(f,d,p):
+    const picking=d.skill||d.quote||d.trade,manual=!forestAutoStage(s);
+    const action=f.waiting?'':d.skill?chooseSkill(f,d,p):
       f.stage==='auction'?auction(f,d,p):
       !p.alive&&f.stage==='free'?section(title('第 '+p.death.round+' 轮出局')):
       f.stage==='free'?free(f,d,p):
-      f.actor!==s.me?waiting(f,p):
-      h.reaction?react(f):choosePlayer(f,d,p,compact);
-    body=status(s,d,p)+action+
-      (!picking&&state?'<div class="fp-traits">'+state+'</div>':'')+
-      (picking?'':result)+
-      (!picking&&recent?'<p class="fp-event fp-private">'+icon('lock')+'<span>'+esc(receipt)+'</span></p>':'')+
-      (p.alive&&!picking&&p.skills.length?section('<h3>我的技能</h3>'+skillList(p)):'')+
-      (picking?'':roster(s,d));
+      f.actor!==s.me?waiting(s,p):
+      h.reaction?react(f):choosePlayer(f,d,p,manual);
+    body=status(s,d,p,manual)+action;
+    if(!picking){
+      if(f.waiting||hunt(f.stage)&&f.actor!==s.me)body+=latestHunt(s);
+      if(recent)body+='<p class="fp-event fp-private">'+icon('lock')+'<span>'+esc(receipt)+'</span></p>';
+      body+=roster(s,d,p);
+    }
   }
   return '<main class="phone has-dock fp" data-stage="'+f.stage+'">'+body+'</main>';
 }
@@ -352,7 +372,7 @@ function risk(f,p,targets){
   return '';
 }
 function resetMenu(d){
-  d.ask='';d.skill=0;d.suit='';d.skillTargets=[];d.quote=null;d.side='give';d.changed=false;
+  d.ask='';d.skill=0;d.suit='';d.skillTargets=[];d.quote=null;d.side='give';d.changed=d.trade=false;
 }
 function stepPrice(f,d,change){
   const min=f.auction.price+1,max=f.self.hp-1;
@@ -377,12 +397,14 @@ export async function forestPhoneAction(s,{act,id,version,step,match},send,notif
   };
   if(act==='fpPick'||act==='fpSuit')d.cards=d.revealed=d.insight=false;
   if(act==='fpBack'){resetMenu(d);return redraw(true)}
-  if(act==='fpReveal'||act==='fpCards'||act==='fpRoster'||act==='fpInsight'){
-    const k={fpReveal:'revealed',fpCards:'cards',fpRoster:'roster',fpInsight:'insight'}[act];
+  const k={fpReveal:'revealed',fpCards:'cards',fpRoster:'roster',fpInsight:'insight',fpMine:'mine',fpOffers:'offers',fpLots:'lots'}[act];
+  if(k){
     d[k]=!d[k];
+    if(k==='roster')d.mine=false;
+    if(k==='mine')d.roster=false;
     return redraw();
   }
-  if(!p.alive)return;
+  if(!p.alive||f.waiting)return;
   if(act==='fpSkill'&&usable(p,n)&&(n===1||f.stage==='free'&&[7,14,10].includes(n))){
     resetMenu(d);d.skill=n;return redraw(true);
   }
@@ -417,7 +439,8 @@ export async function forestPhoneAction(s,{act,id,version,step,match},send,notif
       if(act==='fpOffer'&&!quoteError(f,q))return submit('offer',q);
       return redraw();
     }
-    if(act==='fpPick'&&id!==p.id&&person(f,id)?.alive){resetMenu(d);d.quote=beginDeal(id);return redraw(true)}
+    if(act==='fpTrade'){resetMenu(d);d.trade=true;concealForest();return redraw(true)}
+    if(d.trade&&act==='fpPick'&&id!==p.id&&person(f,id)?.alive){resetMenu(d);d.quote=beginDeal(id);return redraw(true)}
     if(act==='fpDone'&&(id==='yes')!==p.done){
       if(id==='yes'&&(h.offers.length||readySkills(p).some(k=>k!==10))){d.ask='done';return redraw()}
       return submit('done',{done:id==='yes'});

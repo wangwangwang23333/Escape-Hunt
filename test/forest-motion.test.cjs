@@ -175,3 +175,26 @@ test('技能播放只按服务器时间解锁，同步下一个操作时有权�
   motion.sync(view(3),s);
   assert.equal(panel.open,false);
 });
+
+test('自定义动画按房间时长播放，最短时长直接显示完整结果，重看也按新时长关闭',t=>{
+  const {motion,panel,tick,css,audio}=setup(t);
+  const rules={cueMs:700,resultMs:500};
+  const stage={...view(2,{event:cue(15,b,c,'代替迎战'),index:0,total:1}),deadline:700,forestRules:rules};
+  motion.sync(stage,view(1));
+  assert.equal(css['--duration'],'700ms');
+  assert.match(panel.innerHTML,/data-quick/);
+  tick(700);
+  const next={...view(3,first),deadline:1200,forestRules:rules};
+  motion.sync(next,stage);
+  assert.equal(css['--duration'],'500ms');
+  tick(500);
+  assert.deepEqual(audio,[15,'loss']);
+  assert.ok(panel.open);
+  const last={...view(4),forestRules:rules};
+  motion.sync(last,next);
+  motion.replay(last,0);
+  tick(499);
+  assert.ok(panel.open);
+  tick(1);
+  assert.equal(panel.open,false);
+});

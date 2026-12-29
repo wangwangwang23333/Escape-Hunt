@@ -90,8 +90,8 @@ export function createForestAudio(role,notify){
       void mixer.effect('turn');
       return;
     }
-    if(personal)return;
-    const phase=!prev||next.stage==='ended'||s.round!==old.round||next.n!==prev.n||
+    if(personal||next.stage==='waiting')return;
+    const phase=!prev||prev.stage==='waiting'||next.stage==='ended'||s.round!==old.round||next.n!==prev.n||
       ['auction','move'].includes(next.stage)&&next.stage!==prev.stage||
       prev.stage==='free'&&next.stage!=='free';
     // When a hit finishes the phase, let the result be the only cue.

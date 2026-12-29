@@ -1,6 +1,6 @@
 import {forestPhoneAction,concealForest} from './forest-phone.js';
 import {forestGuide,forestStage,forestSkill,updatePair} from './forest-guide.js';
-import {skillNames} from './forest-rules.js';
+import {skillNames,forestAutoStage} from './forest-rules.js';
 import {createForestAudio,forestAudioPanel} from './forest-audio.js';
 import {createHuntMotion} from './forest-motion.js';
 import {forestLog,bindForestLog,updateForestLog} from './forest-log.js';
@@ -516,7 +516,14 @@ function paintNow(s){
     const seat=s.players.find(p=>p.id===s.me)?.seat;
     if(seat&&old.players.find(p=>p.id===s.me)?.seat!==seat)notify('你现在是 '+num(seat)+' 号');
   }
+  if(s.forestRules&&guide.open&&guide.dataset.kind==='forestGuide'&&
+    JSON.stringify(s.forestRules)!==JSON.stringify(old?.forestRules)){
+    guide.querySelector('.dialog-body').innerHTML=forestGuide(s);
+  }
   if(s.forest||old?.forest){
+    if(host&&modal.open&&modal.querySelector('[data-act=forestConfirm]')&&editVersion!==s.version){
+      modal.close();
+    }
     if(s.forest?.stage!==old?.forest?.stage||s.forest?.n!==old?.forest?.n||s.round!==old?.round){
       for(const panel of [modal,reference])if(panel.open&&panel.dataset.kind==='forestGuide'){
         if(!!s.forest!==!!old?.forest)panel.querySelector('.dialog-body').innerHTML=forestGuide(s);
@@ -676,12 +683,16 @@ function tick(){
       const active=g.stage==='bid'?g.eligible.includes(me()?.seat)&&!g.submitted.includes(me()?.seat):g.current===me()?.seat;
       if(!phone||active)starSound.cue('timeout');
     }
-  }else if(s.forest)face.classList.toggle('due',due);
+  }else if(s.forest){
+    face.classList.toggle('due',due);
+    const action=host&&$('[data-after-clock]');
+    if(action)action.disabled=!expired;
+  }
   else if(host||watching)sound.timeout(s,left);
   music?.timer(s,left);
   const hint=$('[data-hint]');
   const info=paused?'已暂停':!left?'时间到':'';
-  const reading=time(left);
+  const reading=expired&&s.forest&&!forestAutoStage(s)?'时间到':time(left);
   const compactText=paused?'已暂停':s.star&&expired?'时间到':reading;
   if(face.textContent!==reading)face.textContent=reading;
   const compact=phone&&$('[data-compact-clock]');
@@ -964,7 +975,7 @@ async function click(dataset){
   if(reference.open&&reference.dataset.kind==='personal'&&$('#notes')?.dataset.dirty){
     clearTimeout(noteTimer);await saveNotes($('#notes'));
   }
-  if(['advance','done','force','advanceOK','applyUndo','applyRedo','extend','begin','reorder'].includes(act)){
+  if(['forestAdvance','forestConfirm','advance','done','force','advanceOK','applyUndo','applyRedo','extend','begin','reorder'].includes(act)){
     const key=act==='advance'&&['rations','items'].includes(state.phase)?act+':'+state.phase:act;
     if(Date.now()-lastCommand<450&&key===click.previous)return;
     lastCommand=Date.now();click.previous=key;
@@ -1022,6 +1033,22 @@ async function click(dataset){
   if(act==='forestReplay'&&s?.forest)return huntMotion.replay(s,+id);
   if(act==='forestLog'&&s?.forest)return dialog('对局战报',forestLog(s,id),'forestLog');
   if(act==='forestStart')return perform('forest',{op:'start'});
+  if(host&&s?.forest&&['forestAdvance','forestConfirm'].includes(act)){
+    const {stage,step,match,auction,people,actor,n}=s.forest;
+    if(step!==Number(dataset.step??id))return;
+    const early=s.deadline!=null&&now()<s.deadline;
+    if(act==='forestAdvance'){
+      if(early&&stage==='auction')return confirm('提前结束本次竞拍？',
+        auction.leader?'按当前最高价 '+auction.price+' 血成交。':'目前无人出价，结束后本项技能将流拍。',
+        'forestConfirm',auction.leader?'确认成交':'确认流拍',step);
+      if(early&&stage==='free')return confirm('提前结束自由交流？','未完成的交易将取消，随后开始捕食。',
+        'forestConfirm','进入捕食',step);
+      const p=people.find(q=>q.id===actor);
+      if(stage==='retry'&&!p.defended)return confirm('确认放弃本次捕食？',
+        num(p.seat)+' 号本段没有迎战过，将因饥饿失去 '+n+' 点生命。','forestConfirm','确认放弃',step);
+    }
+    return perform('forest',{op:'advance',match,step});
+  }
   if(phone&&s?.forest&&act.startsWith('fp')){
     const {match,step}=s.forest;
     const send=(op,fields={})=>{

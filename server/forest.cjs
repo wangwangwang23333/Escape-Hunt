@@ -7,8 +7,11 @@ const {check,shuffle,log,label}=require('./forest-common.cjs');
 const combat=require('./forest-combat.cjs');
 const bots=require('./forest-bots.cjs');
 const {trade,prune}=require('./forest-trade.cjs');
-const {identities,segments,skillPool,seconds,resultMs,cueMs,skillNames,suitNames,suits}=require('../public/forest-rules.js');
+const {identities,segments,skillPool,defaultForestRules,forestAutomatic,skillNames,suitNames,suits}=require('../public/forest-rules.js');
 
+const rules=room=>room.prefs?.forest??defaultForestRules;
+const allBots=f=>f.people.every(p=>p.bot);
+const automatic=room=>forestAutomatic(rules(room),room.game.forest.stage,allBots(room.game.forest));
 const living=f=>f.people.filter(p=>p.hp>0).sort((a,b)=>a.seat-b.seat);
 const person=(f,id)=>f.people.find(p=>p.id===id);
 const owner=(f,skill)=>living(f).find(p=>p.skills.includes(skill));
@@ -60,12 +63,27 @@ function startAuction(f){
   windowFor(f,'auction');
   log(f,'进化竞拍 · '+f.auction.lots.map(n=>skillNames[n]).join(' → '),[],'stage');
 }
-function endHunt(f){
-  if(f.n<segments[f.round-1].at(-1)){f.n++;beginHunt(f)}
-  else if(f.round<4)startAuction(f);
+// Delay the next draw, first seat and round reset until the host continues.
+// The public waiting state contains only the upcoming phase and no clock.
+function startPhase(f,next){
+  if(next.stage==='free')beginRound(f);
+  else if(next.stage==='auction')startAuction(f);
+  else {f.n=next.n;beginHunt(f)}
+}
+function transition(f,manual,stage,n=f.n){
+  const round=f.round+Number(stage==='free');
+  const next={stage,round,n:stage==='free'?segments[round-1][0]:n};
+  if(!manual)return startPhase(f,next);
+  f.offers=[];
+  f.waiting=next;
+  windowFor(f,'waiting');
+}
+function endHunt(f,manual){
+  if(f.n<segments[f.round-1].at(-1))transition(f,manual,'hunt',f.n+1);
+  else if(f.round<4)transition(f,manual,'auction');
   else finish(f);
 }
-function advanceTurn(f){
+function advanceTurn(f,manual){
   if(living(f).length<=1)return finish(f);
   for(let i=f.index+1;i<f.order.length;i++){
     if(person(f,f.order[i]).hp)return windowFor(f,f.stage,f.order[i],f.order,i);
@@ -79,9 +97,9 @@ function advanceTurn(f){
   }
   const extra=owner(f,8);
   if(f.stage!=='extra' && extra)return windowFor(f,'extra',extra.id,[extra.id]);
-  endHunt(f);
+  endHunt(f,manual);
 }
-function pass(f,p){
+function pass(f,p,manual=false){
   const first=f.stage==='hunt';
   if(first)f.skipped.push(p.id);
   if(f.stage==='retry' && !p.defended){
@@ -89,7 +107,7 @@ function pass(f,p){
     p.hp-=f.n;
     combat.eliminate(f,'饥饿');
   }else log(f,label(p)+(first?' 暂时跳过':f.stage==='extra'?' 放弃额外捕食':' 放弃捕食，已迎战免于饥饿'),[p]);
-  advanceTurn(f);
+  advanceTurn(f,manual);
 }
 function beginMove(f){
   f.auction=null;
@@ -100,7 +118,7 @@ function beginMove(f){
   log(f,'迁徙顺序 · '+order.map(id=>label(person(f,id))).join(' → '),order.map(id=>person(f,id)),'stage');
   windowFor(f,'move',order[0],order);
 }
-function move(f,p,id){
+function move(f,p,id,manual=false){
   const q=choice(f,id);
   if(p===q)log(f,label(p)+' 留在原位',[p]);
   else{
@@ -108,7 +126,7 @@ function move(f,p,id){
     [p.seat,q.seat]=[q.seat,p.seat];
   }
   if(f.index+1<f.order.length)windowFor(f,'move',f.order[f.index+1],f.order,f.index+1);
-  else beginRound(f);
+  else transition(f,manual,'free');
 }
 function bid(f,p,price){
   const a=f.auction;
@@ -162,13 +180,13 @@ function skill(f,p,d){
   }
   p.used.push(n);
 }
-function nextReaction(f,completed){
-  if(completed)advanceTurn(f);
+function nextReaction(f,completed,manual=false){
+  if(completed)advanceTurn(f,manual);
   else f.step++;
 }
 // Each choice window has its own serial. Concurrent bids and free actions intentionally
 // share one serial, while a late confirmation cannot land on another hit or another lot.
-function apply(f,p,d){
+function apply(f,p,d,manual){
   if(d.op==='skill')skill(f,p,d);
   else if(f.stage==='free'){
     if(d.op==='done'){
@@ -184,17 +202,17 @@ function apply(f,p,d){
   }else{
     check(p.id===f.actor,'请等轮到你再操作',403);
     if(f.stage==='first'&&d.op==='first')chooseFirst(f,choice(f,d.target).id);
-    else if(f.stage==='move'&&d.op==='move')move(f,p,d.target);
-    else if(activeStages.includes(f.stage)&&d.op==='skip')pass(f,p);
+    else if(f.stage==='move'&&d.op==='move')move(f,p,d.target,manual);
+    else if(activeStages.includes(f.stage)&&d.op==='skip')pass(f,p,manual);
     else if(activeStages.includes(f.stage)&&d.op==='attack')
-      nextReaction(f,combat.attack(f,p.id,d.targets));
+      nextReaction(f,combat.attack(f,p.id,d.targets),manual);
     else if(responseStages.includes(f.stage)&&d.op==='react'&&typeof d.yes==='boolean')
-      nextReaction(f,combat.respond(f,p.id,d.yes));
+      nextReaction(f,combat.respond(f,p.id,d.yes),manual);
     else check(false,'当前步骤已变，请重新选择',409);
     return;
   }
   if(living(f).length<=1)finish(f);
-  else if(f.stage==='free'&&living(f).every(a=>a.done))beginHunt(f);
+  else if(f.stage==='free'&&living(f).every(a=>a.done))transition(f,manual,'hunt');
 }
 
 function sync(room,refresh){
@@ -205,7 +223,7 @@ function sync(room,refresh){
   const seats=new Map(f.people.map(p=>[p.id,p.seat]));
   for(const p of roster(room))p.seat=seats.get(p.id);
   for(const [ticket,r] of room.requests)if(room.players.get(r.owner)?.seat!==r.seat)room.requests.delete(ticket);
-  if(refresh)setClock(room,room.phase==='ended'?null:seconds[f.stage]*1000);
+  if(refresh)setClock(room,room.phase==='ended'||f.waiting?null:rules(room).seconds[f.stage]*1000);
 }
 function start(room){
   const list=shuffle(roster(room)),count=list.length;
@@ -225,19 +243,21 @@ function start(room){
 function act(room,me,d,now=Date.now()){
   const f=room.game.forest,p=person(f,me);
   check(f.stage!=='result','捕食结果展示中，请稍候',409);
+  check(!f.waiting,'等待房主开始下一阶段',409);
   check(p?.hp,'仅存活玩家可以操作',403);
-  check(d.match===f.match&&d.step===f.step&&now<room.deadline,'本次选择已结束，请按最新进度操作',409);
+  const manual=!automatic(room);
+  check(d.match===f.match&&d.step===f.step&&(manual||now<room.deadline),'本次选择已结束，请按最新进度操作',409);
   check(typeof d.nonce==='string' && d.nonce.length>0 && d.nonce.length<=80,'需要有效的操作编号');
   check(!f.requests.some(r=>r.id===me && r.nonce===d.nonce),'这次操作已处理',409);
   const step=f.step;
-  apply(f,p,d);
+  apply(f,p,d,manual);
   if(f.step!==step)f.requests=[];
   else f.requests.push({id:me,nonce:d.nonce});
   sync(room,step!==f.step||d.op==='bid');
 }
 
 const isReveal=e=>e.hunt||e.cue;
-const duration=e=>e.cue?cueMs:resultMs;
+const duration=(room,e)=>e.cue?rules(room).cueMs:rules(room).resultMs;
 
 // The room commits each action once, including any random outcomes.
 // Hold its continuation privately and reveal the log only through this scene.
@@ -256,7 +276,7 @@ function presentResults(room,before){
   };
   room.phase='forest';
   room.round=before.round;
-  setClock(room,duration(scenes[0]));
+  setClock(room,duration(room,scenes[0]));
 }
 function advanceResult(room,f){
   const {next}=f.result;
@@ -265,24 +285,42 @@ function advanceResult(room,f){
     f.events.push(...next.events.splice(0,i+1));
     f.result.index++;
     f.step++;
-    setClock(room,duration(f.events.at(-1)));
+    setClock(room,duration(room,f.events.at(-1)));
   }else{
     next.events=f.events.concat(next.events);
     room.game.forest=next;
     sync(room,true);
   }
 }
-function timeout(room){
+function endWindow(room,manual=false){
   const f=room.game.forest,p=person(f,f.actor);
-  if(f.stage==='result')return advanceResult(room,f);
-  if(f.stage==='free')beginHunt(f);
+  if(f.waiting){
+    const next=f.waiting;
+    delete f.waiting;
+    startPhase(f,next);
+  }else if(f.stage==='free')beginHunt(f);
   else if(f.stage==='auction')award(f);
   else if(f.stage==='first')chooseFirst(f);
   else if(f.stage==='move')move(f,p,p.id);
-  else if(responseStages.includes(f.stage))nextReaction(f,combat.respond(f,p.id,false));
-  else pass(f,p);
+  else if(responseStages.includes(f.stage))nextReaction(f,combat.respond(f,p.id,false),manual);
+  else pass(f,p,manual);
   f.requests=[];
   sync(room,true);
+}
+function timeout(room){
+  if(!automatic(room))return;
+  const f=room.game.forest;
+  if(f.stage==='result')return advanceResult(room,f);
+  endWindow(room);
+}
+// Resolving the final overdue combat choice must not also open the next
+// segment or reveal its auction lots. Starting that phase is a separate act.
+function advance(room,_data,now=Date.now()){
+  const f=room.game.forest;
+  check(f.stage!=='result','捕食结果展示中，请稍候',409);
+  check(!automatic(room),'已开启自动推进',409);
+  check(f.waiting||f.stage==='free'||f.stage==='auction'||now>=room.deadline,'请等待玩家行动或倒计时结束',409);
+  endWindow(room,true);
 }
 
 function project(f,me){
@@ -293,6 +331,7 @@ function project(f,me){
       ...(stage==='ended'?{identity:p.identity,hp:p.hp,rank:p.rank}:{})};
   }).sort((a,b)=>a.seat-b.seat);
   const out={stage,n,step,actor,order,index,match,events,people};
+  if(f.waiting)out.waiting=f.waiting;
   if(stage==='result'){
     const {index,total,next}=f.result;
     const event=events.at(-1);
@@ -331,7 +370,7 @@ function project(f,me){
 // concurrent decisions, but publish one action at a time to every screen.
 function botAction(room){
   const f=room.game.forest;
-  if(!room.examples?.length||room.phase!=='forest'||f.stage==='result')return null;
+  if(!room.examples?.length||room.phase!=='forest'||f.stage==='result'||f.waiting)return null;
   const ids=new Set(room.examples.map(p=>p.id));
   if(f.actor&&!ids.has(f.actor))return null;
   const seats=f.actor?[f.actor]:[...ids];
@@ -348,11 +387,11 @@ function botAction(room){
   return ready;
 }
 
-function valid(f,players,phase,round){
+function valid(f,players,phase,round,options=defaultForestRules){
   if(!f || f.count!==players.size || f.count<6 || f.count>14 || f.people.length!==f.count ||
     f.round!==round || !segments[round-1]?.includes(f.n) || !Number.isSafeInteger(f.step) || f.step<1 ||
     typeof f.match!=='string' || !Array.isArray(f.events) || !Array.isArray(f.requests) ||
-    (phase==='ended'?f.stage!=='ended':phase!=='forest'||(f.stage!=='result'&&!Object.hasOwn(seconds,f.stage))))return false;
+    (phase==='ended'?f.stage!=='ended':phase!=='forest'||(!['result','waiting'].includes(f.stage)&&!Object.hasOwn(defaultForestRules.seconds,f.stage))))return false;
   const unique=a=>Array.isArray(a)&&new Set(a).size===a.length;
   const known=id=>players.has(id);
   const ids=a=>unique(a)&&a.every(known);
@@ -375,7 +414,7 @@ function valid(f,players,phase,round){
       !Array.isArray(p.receipts))return false;
   }
   if(!ids(f.skipped)||!ids(f.order)||!Number.isInteger(f.index)||f.index<0)return false;
-  if(['free','auction','ended','result'].includes(f.stage)?f.actor!==null:!person(f,f.actor)?.hp)return false;
+  if(['free','auction','ended','result','waiting'].includes(f.stage)?f.actor!==null:!person(f,f.actor)?.hp)return false;
   if([...activeStages,'move'].includes(f.stage)&&f.order[f.index]!==f.actor)return false;
   if(!Array.isArray(f.offers)||f.offers.length&&f.stage!=='free'||f.offers.some(o=>
     !known(o.from)||!known(o.to)||o.from===o.to||!ids(o.confirmed)||!cards(o.give.cards)||!cards(o.want.cards)))return false;
@@ -384,13 +423,25 @@ function valid(f,players,phase,round){
     !a.lots.every(n=>skillPool(round,f.count).includes(n))||!a.lots[a.index]||
     !Number.isSafeInteger(a.price)||a.price<0||(a.price===0?a.leader!==null:!(person(f,a.leader)?.hp>a.price))))return false;
   const b=f.battle,r=f.reaction;
+  if(f.stage==='waiting'){
+    const w=f.waiting;
+    if(!w||Object.keys(w).length!==3||!Number.isInteger(w.n)||
+      b||r||f.order.length||f.requests.length||f.index!==0)return false;
+    const points=segments[round-1];
+    const previous=w.stage==='free'?'move':w.stage==='hunt'&&w.n===f.n?'free':'hunt';
+    if(forestAutomatic(options,previous,allBots(f)))return false;
+    if(w.stage==='free')return round<4&&w.round===round+1&&w.n===segments[round][0]&&f.n===points.at(-1);
+    if(w.stage==='auction')return round<4&&w.round===round&&w.n===f.n&&f.n===points.at(-1);
+    return w.stage==='hunt'&&w.round===round&&f.n===points[0]&&(w.n===f.n||w.n===points[1]);
+  }
+  if(f.waiting)return false;
   if(f.stage==='result'){
     const {index,total,next}=f.result??{};
     const event=f.events.at(-1);
     return !b&&!r&&!f.order.length&&!!event&&isReveal(event)?.n===f.n&&
       Number.isInteger(index)&&Number.isInteger(total)&&index>=0&&index<total&&
       next?.match===f.match&&next.stage!=='result'&&next.step===f.step+total-index&&
-      valid(next,players,next.stage==='ended'?'ended':'forest',round)&&
+      valid(next,players,next.stage==='ended'?'ended':'forest',round,options)&&
       next.events.filter(isReveal).length===total-index-1;
   }
   if(!responseStages.includes(f.stage))return !b&&!r;
@@ -402,4 +453,4 @@ function valid(f,players,phase,round){
     f.actor===(f.stage==='goat'?r.to:r.defender)&&
     (f.stage==='tail'?Number.isInteger(r.loss)&&person(f,f.actor).cards.length>=2:person(f,r.to)?.hp>0));
 }
-module.exports={start,act,timeout,project,valid,botAction,presentResults};
+module.exports={start,act,timeout,advance,automatic,project,valid,botAction,presentResults};

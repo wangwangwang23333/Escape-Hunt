@@ -2,11 +2,11 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {randomUUID}=require('node:crypto');
-const {identities,skillPool,seconds}=require('../public/forest-rules.js');
+const {identities,skillPool,seconds,defaultForestRules}=require('../public/forest-rules.js');
 const game=require('../server/forest.cjs');
 function deal(count=14){
   const players=new Map(Array.from({length:count},(_,i)=>['id'+i,{id:'id'+i,name:'玩家'+i,seat:i+1,ready:true}]));
-  const room={players,requests:new Map(),game:{}};
+  const room={prefs:{forest:{...defaultForestRules,autoHunt:true}},players,requests:new Map(),game:{}};
   game.start(room);
   const f=room.game.forest;
   const send=(p,op,params={})=>game.act(room,p.id,{match:f.match,step:f.step,nonce:randomUUID(),op,...params});

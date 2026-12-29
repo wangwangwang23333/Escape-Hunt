@@ -3,7 +3,7 @@ import {duelLine} from './forest-results.js';
 import {avatar} from './avatars.js';
 import {btn,esc,icon,num,time} from './shared.js';
 import {clockState} from './match-clock.js';
-import {skillNames,segments,stageNames,suits} from './forest-rules.js';
+import {skillNames,segments,stageNames,suits,forestNext,forestAutoStage} from './forest-rules.js';
 import {skillTips} from './forest-guide.js';
 import {identityCard,suitMark,shield,forestName} from './forest-cards.js';
 
@@ -17,7 +17,9 @@ const inHunt=f=>['hunt','retry','extra'].includes(f.stage)||!!f.strike;
 function progress(s){
   const f=s.forest,alive=f.people.filter(p=>p.alive).length;
   const path=['free',...segments[s.round-1],...(s.round===s.rounds?['ended']:['auction','move'])];
-  const current=f.stage==='ended'?path.length:path.indexOf(path.includes(f.stage)?f.stage:f.n);
+  const next=f.waiting;
+  const current=next?(next.round!==s.round?path.length:path.indexOf(next.stage==='hunt'?next.n:next.stage)):
+    path.indexOf(path.includes(f.stage)?f.stage:f.n);
   const steps=f.stage==='ended'?'<strong>终局结算</strong>':path.map((key,i)=>{
     const text=typeof key==='number'?key+' 点捕食':stageNames[key];
     return '<span'+(current===i?' aria-current="step"':i<current?' class="ft-complete"':'')+'><i>'+
@@ -117,7 +119,7 @@ function player(s,p){
 }
 
 function sequence(f){
-  if(f.stage==='ended')return '';
+  if(f.stage==='ended'||f.waiting)return '';
   if(f.stage==='auction'){
     const a=f.auction;
     return '<section class="ft-queue ft-lots"><h3>竞拍顺序 <b>'+(a.index+1)+' / '+a.lots.length+'</b></h3><div>'+
@@ -180,14 +182,33 @@ function focus(s){
   return who+(hint?'<div class="ft-bid">'+hint+'</div>':'');
 }
 
-function hero(s){
+function manualAction(s,host){
   const f=s.forest;
+  if(f.stage==='ended'||forestAutoStage(s))return '';
+  const label={
+    free:'结束交流',auction:f.auction?.leader?'确认成交':'确认流拍',first:'随机选先手',
+    hunt:'暂时跳过',retry:'放弃捕食',extra:'放弃额外捕食',move:'留在原位',
+    goat:'不替挡',tail:'不使用断尾',dodge:'不闪避',waiting:'开始下一阶段'
+  }[f.stage];
+  const timed=!f.waiting&&!['free','auction'].includes(f.stage);
+  const disabled=timed&&!clockState(s)?.expired;
+  const info=f.waiting?'等待房主开始':host?(timed?'到时仍可操作，房主可代选':'由房主确认结束'):'到时仅提醒，仍可操作';
+  return '<div class="ft-manual"><span>'+info+'</span>'+
+    (host?btn('forestAdvance',label+icon('next'),'ft-go','',
+      'data-step="'+f.step+'"'+(timed?' data-after-clock':'')+(disabled?' disabled':'')):'')+'</div>';
+}
+
+function hero(s,host){
+  const f=s.forest;
+  if(f.waiting)return '<section class="ft-hero"><div class="ft-scene" aria-live="polite">'+
+    '<div class="ft-bid">下一阶段</div><div class="ft-hero-line">'+forestNext(f.waiting)+'</div></div>'+
+    manualAction(s,host)+'</section>';
   const title={
     free:'剩余时间',hunt:'选择捕食目标',retry:'补问 · 最后一次机会',extra:'大胃王 · 额外捕食',
     first:'指定先手',goat:'替罪羊 · 是否替挡',dodge:'是否闪避',tail:'是否断尾',auction:'正在竞拍',move:'是否换座'
   }[f.stage];
   return '<section class="ft-hero">'+(title?'<div class="ft-title"><h2>'+title+'</h2>'+countdown(s)+'</div>':'')+
-    '<div class="ft-scene" aria-live="polite">'+focus(s)+'</div></section>';
+    '<div class="ft-scene" aria-live="polite">'+focus(s)+'</div>'+manualAction(s,host)+'</section>';
 }
 
 function matchups(count){
@@ -200,7 +221,7 @@ function matchups(count){
 function feed(s){
   const f=s.forest;
   const hits=huntResults(f),last=hits.at(-1);
-  if(inHunt(f)&&last?.round===s.round){
+  if((inHunt(f)||f.waiting)&&last?.round===s.round){
     const recent=hits.slice(-3,-1).filter(e=>e.round===last.round).reverse().map(({hunt:h})=>{
       const win=h.outcome==='win'?h.attacker:h.outcome==='loss'?h.defender:null;
       const result=win?num(win.seat)+' 号胜':({draw:'战平',void:'作废',skip:'跳过',spike:'尖刺出局'})[h.outcome];
@@ -230,7 +251,7 @@ function feed(s){
     btn('forestLog','全部记录'+icon('next'),'ft-more','','data-id="all"')+'</h3><ol>'+events.join('')+'</ol></section>':'';
 }
 
-export function forestScreen(s){
+export function forestScreen(s,host=false){
   const f=s.forest;
   if(f.result?.event.cue)return '<main class="ft-screen" data-phase="result"><h2>'+
     skillNames[f.result.event.cue.skill]+'</h2></main>';
@@ -242,5 +263,5 @@ export function forestScreen(s){
   const group=people=>'<section class="ft-bank">'+people.map(p=>player(s,p)).join('')+'</section>';
   return '<main class="ft-screen" data-phase="'+f.stage+'">'+progress(s)+
     '<div class="ft-columns">'+group(order.slice(0,split))+
-    '<div class="ft-center">'+hero(s)+sequence(f)+feed(s)+'</div>'+group(order.slice(split))+'</div></main>';
+    '<div class="ft-center">'+hero(s,host)+sequence(f)+feed(s)+'</div>'+group(order.slice(split))+'</div></main>';
 }

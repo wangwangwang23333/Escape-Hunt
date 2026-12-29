@@ -5,6 +5,7 @@ const {esc}=require('../public/shared.js');
 const {randomUUID}=require('node:crypto');
 const {forestPhone,forestPhoneAction,concealForest}=require('../public/forest-phone.js');
 const engine=require('../server/forest.cjs');
+const {defaultForestRules}=require('../public/forest-rules.js');
 
 // Follow the browser contract. Only tap enabled controls, and read every
 // private view through the server even when several seats share a test.
@@ -13,13 +14,13 @@ function table(count=14){
     const id='p'+i;
     return [id,{name:'<玩家'+i+'>',seat:i+1,id,ready:true}];
   }));
-  const room={players,requests:new Map(),game:{}};
+  const room={players,requests:new Map(),game:{},prefs:{forest:{...defaultForestRules,autoHunt:true}}};
   engine.start(room);
   const f=room.game.forest,people=f.people;
   const current=()=>people.find(p=>p.id===f.actor);
   const tick=()=>engine.timeout(room);
   const state=p=>({gameId:'forest',code:'8888',round:f.round,phase:room.phase,deadline:room.deadline,me:p.id,
-    players:[...room.players.values()],forest:engine.project(f,p.id)});
+    players:[...room.players.values()],forestRules:room.prefs.forest,forest:engine.project(f,p.id)});
   const draw=p=>forestPhone(state(p));
   const send=(p,op,fields={})=>engine.act(room,p.id,{op,...fields,match:f.match,step:f.step,nonce:randomUUID()});
   const controls=p=>[...draw(p).matchAll(/<button[^>]*data-act="fp\w+"[^>]*>/g)]
@@ -60,6 +61,7 @@ test('手机默认隐藏身份，点开身份、手牌和公开座位时保留�
 
 test('交易中因物种消亡出局，手机退出报价页并保留观战入口',async()=>{
   const {draw,tap,people:[a,b]}=table();
+  await tap(a,'Trade');
   await tap(a,'Pick',b.id);
   assert.match(draw(a),/发送报价/);
   a.death={index:1,reason:'物种消亡',round:1};a.hp=0;
@@ -76,6 +78,7 @@ test('人机用图标区分，选人、笔记、交易和座位名单保留昵�
     f.people[2].name='人机·真人';
     const draw=()=>forestPhone(s);
     const tap=(act,id='')=>forestPhoneAction(s,{act,id},()=>{},assert.fail);
+    await tap('fpTrade');
     assert.match(draw(),/class="fc-bot" role="img" aria-label="人机".*?<\/span>松子<\/bdi>/);
     assert.match(draw(),/<bdi>人机·真人<\/bdi>/);
     assert.match(noteRows(s,{cells:{}}),/class="fc-bot".*?<\/span>松子<\/bdi>/);
@@ -98,6 +101,7 @@ test('人机用图标区分，选人、笔记、交易和座位名单保留昵�
 test('双向报价可以修改，同号卡独立计数，改价后旧确认失效',async()=>{
   const {f,tap,controls,draw,state,people:[a,b,c]}=table();
   a.cards.push(2);a.received=9;
+  await tap(a,'Trade');
   await tap(a,'Pick',b.id);
   await tap(a,'Card',2);await tap(a,'Card',2);
   await tap(a,'HP',1);
@@ -286,8 +290,9 @@ test('免卡不出现出牌提示，已迎战者有标志，手机能查看自�
   assert.doesNotMatch(draw(a),/fc-number|未迎战|跟人走|可选/);
 });
 
-test('手机显示其他人的捕食胜负和最新三击，轮到自己时优先保留操作',()=>{
-  const {f,state,people:[me,attacker,defender,other]}=table(10);
+test('等待别人时只显示上一击，完整记录从战报进入。自己行动时直接选人',async()=>{
+  const {forestLog}=require('../public/forest-log.js');
+  const {f,state,tap,people:[me,attacker,defender,other]}=table(10);
   const snapshot=({id,seat,name})=>({id,seat,name});
   const add=(a,d,outcome='win')=>f.events.push({round:1,kind:'duel',text:'对决',people:[a,d].map(snapshot),
     hunt:{n:2,attacker:snapshot(a),defender:snapshot(d),target:snapshot(d),outcome,effects:[]}});
@@ -296,14 +301,16 @@ test('手机显示其他人的捕食胜负和最新三击，轮到自己时优�
   const view=()=>forestPhone(state(me));
   assert.match(view(),/上一击 · 第 1 轮 · 2 点/);
   assert.match(view(),/03 号胜/);
-  assert.match(view(),/战平/);
-  assert.match(view(),/data-id="mine"[^>]*>与我相关.*你赢了/);
+  assert.doesNotMatch(view(),/战平|你赢了|fp-order/);
+  assert.match(forestLog(state(me)),/战平/);
+  assert.match(forestLog(state(me),'mine'),/你赢了/);
   assert.doesNotMatch(view(),/<玩家/);
+  await tap(me,'Roster');
+  assert.match(view(),/行动顺序/);
   Object.assign(f,{actor:me.id,index:1,step:f.step+1});
   const html=view();
-  assert.match(html,/data-act="fpSelect".*class="fh-latest"/);
-  assert.match(html,/上一击 02 → 03 · 03 号胜/);
-  assert.doesNotMatch(html,/class="fh-previous"/);
+  assert.match(html,/轮到你.*data-act="fpSelect"/);
+  assert.doesNotMatch(html,/上一击|fh-latest|fh-previous|fp-order/);
   Object.assign(f,{actor:null,stage:'result',result:{index:1,total:3},step:f.step+1});
   assert.match(view(),/捕食结果 · 第 2 \/ 3 幕/);
   assert.doesNotMatch(view(),/fpSelect|看身份|手牌|20 血|undefined/);
@@ -355,4 +362,63 @@ test('战平与未交手分开统计，尖刺致死、作废和跳过均不能�
   assert.match(mine,/另有 3 击未交手/);
   assert.match(mine,/已跳过.*已作废.*尖刺出局.*战平/);
   assert.doesNotMatch(mine,/你赢了|你输了/);
+});
+
+test('自由行动页默认收起交易对象、技能说明和名单，报价达成前仍可查看其他报价',async()=>{
+  const {draw,tap,send,people:[a,b,c]}=table(10);
+  a.skills.push(2,5);
+  assert.match(draw(a),/发起交易.*我已完成.*座位.*我的技能/);
+  assert.doesNotMatch(draw(a),/fpPick|fp-player|嗜血/);
+  await tap(a,'Mine');
+  assert.match(draw(a),/嗜血/);
+  await tap(a,'Roster');
+  assert.match(draw(a),/fp-player/);
+  assert.equal(draw(a).match(/嗜血/g).length,1);
+  await tap(a,'Roster');
+  await tap(a,'Trade');
+  assert.match(draw(a),/选择交易对象.*fpPick/);
+  assert.doesNotMatch(draw(a),/我已完成/);
+  await tap(a,'Back');
+  const offer={to:a.id,give:{hp:1,cards:[]},want:{hp:0,cards:[2]}};
+  send(b,'offer',offer);
+  send(c,'offer',offer);
+  assert.match(draw(a),/收到报价.*确认报价.*另有 1 笔报价/);
+  assert.equal(draw(a).match(/data-act="fpConfirm"/g).length,1);
+  await tap(a,'Offers');
+  assert.equal(draw(a).match(/data-act="fpConfirm"/g).length,2);
+});
+
+test('只显示当前拍品，展开后能查看本轮全部技能，调价不影响展开状态',async()=>{
+  const {tick,f,draw,tap,people:[a]}=table(10);
+  while(f.stage!=='auction')tick();
+  assert.doesNotMatch(draw(a),/fp-lots/);
+  assert.match(draw(a),/第 1 \/ 5 项/);
+  await tap(a,'Lots');await tap(a,'Price',1);
+  assert.match(draw(a),/fp-lots.*出价 2 血/);
+  await tap(a,'Lots');
+  assert.doesNotMatch(draw(a),/fp-lots/);
+});
+
+test('默认捕食计时归零也能操作，手动推进不显示自动超时处罚，等待阶段保留本人资料和公开座位',async()=>{
+  const {tick,room,f,people:[a],draw,tap}=table(10);
+  a.skills.push(19,1);
+  room.prefs.forest=defaultForestRules;
+  tick();
+  assert.equal(f.stage,'first');
+  assert.match(draw(a),/到时仅提醒/);
+  assert.doesNotMatch(draw(a),/超时随机/);
+  await tap(a,'Pick',a.id);await tap(a,'Select');
+  room.deadline=Date.now()-100;
+  assert.match(draw(a),/到时仅提醒.*轮到你/);
+  await tap(a,'Skip');
+  assert.notEqual(f.actor,a.id);
+  Object.assign(f,{stage:'retry',actor:a.id,step:f.step+1});
+  assert.match(draw(a),/放弃扣 2 血/);
+  assert.doesNotMatch(draw(a),/超时/);
+  Object.assign(f,{stage:'waiting',actor:null,order:[],step:f.step+1,waiting:{stage:'hunt',round:3,n:5}});
+  room.deadline=null;
+  assert.match(draw(a),/等待房主开启.*第 3 轮 · 5 点捕食.*看身份.*手牌/);
+  assert.doesNotMatch(draw(a),/fpPick|fpSelect|fpSkill|data-time|00:00/);
+  await tap(a,'Roster');
+  assert.match(draw(a),/fp-player/);
 });

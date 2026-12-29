@@ -2,7 +2,7 @@ import {avatar} from './avatars.js';
 import {esc,icon,num} from './shared.js';
 import {forestName} from './forest-cards.js';
 import {huntReplay} from './forest-duels.js';
-import {cueMs,resultMs,skillNames} from './forest-rules.js';
+import {defaultForestRules,skillNames} from './forest-rules.js';
 import {skillEmblem} from './forest-emblems.js';
 
 const blade='<path d="M-6 23V-39L0-58 6-39V23Z" fill="#e7fff7"/><path d="M0-58 6-39V23H0Z" fill="#80c3bc"/>'+
@@ -97,7 +97,9 @@ export function huntScene(s,{event,index,total},replay=false){
   const {cue,hunt,round}=event;
   const h=cue||hunt;
   const context='第 '+round+' 轮 · '+(h.n?h.n+' 点':'')+'捕食';
-  return '<div class="fd-stage" '+(cue?'data-skill="'+cue.skill+'"':'data-kind="'+hunt.outcome+'"')+'>'+
+  const rules=s.forestRules??defaultForestRules;
+  const instant=(cue?rules.cueMs:rules.resultMs)<1250;
+  return '<div class="fd-stage" '+(instant?'data-quick ':'')+(cue?'data-skill="'+cue.skill+'"':'data-kind="'+hunt.outcome+'"')+'>'+
     '<div class="fd-forest"></div><div class="fd-motes" aria-hidden="true">'+
     Array.from({length:18},(_,i)=>'<i style="--left:'+(i*17%97)+'%;--top:'+(i*29%83+12)+'%;--lag:'+(i%7)*-350+'ms"></i>').join('')+'</div>'+
     '<div class="fd-banner"><strong>'+context+'</strong>'+
@@ -129,7 +131,8 @@ export function createHuntMotion(panel,sound,now){
   function show(s,result,key,sequence,quiet){
     const replay=!!sequence;
     const {hunt,cue}=result.event;
-    const duration=cue?cueMs:resultMs;
+    const rules=s.forestRules??defaultForestRules;
+    const duration=cue?rules.cueMs:rules.resultMs;
     const elapsed=replay?0:Math.max(0,Math.min(duration,duration-(s.deadline-now())));
     const remaining=duration-elapsed;
     const run=active={key,replay,step:s.forest.step,abort:new AbortController()};
@@ -137,11 +140,12 @@ export function createHuntMotion(panel,sound,now){
     panel.style.setProperty('--elapsed',-elapsed+'ms');
     panel.innerHTML=huntScene(s,result,replay);
     panel.showModal();
-    if(!quiet&&remaining>500){
+    if(!quiet&&remaining>250){
       if(cue)sound.skill(cue.skill,run.abort.signal);
       else{
-        if(elapsed<180&&!noFight.includes(hunt.outcome))sound.strike(run.abort.signal);
-        run.impact=setTimeout(()=>sound.result(hunt.outcome,run.abort.signal),Math.max(0,480-elapsed));
+        const impact=duration<1250?0:480;
+        if(impact&&elapsed<180&&!noFight.includes(hunt.outcome))sound.strike(run.abort.signal);
+        run.impact=setTimeout(()=>sound.result(hunt.outcome,run.abort.signal),Math.max(0,impact-elapsed));
       }
     }
     run.end=setTimeout(()=>{

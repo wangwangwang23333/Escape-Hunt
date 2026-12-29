@@ -1,13 +1,3 @@
-/* Preserve the action grid's height, even on a short phone. */
-.fp .fh-short{display:none}
-@media(max-height:760px){
-  .fh-pick-title{display:flex;align-items:center;justify-content:space-between}
-  .fp .fh-short{display:flex;min-height:44px;margin-block:-9px -4px;color:#a5efca;font-size:13px}
-}
-@media(max-width:355px){
-  .fh-pick-title h2{font-size:16px}
-  .fp .fh-short{font-size:12px}
-}
 .fh-latest{min-width:0;border-radius:16px;container-type:inline-size}
 .fp .fh-open,.fh-row,.fh-duel{
   --fh-gold:#ffdb8c;--fh-green:#a5efca;--fh-dim:#b1cece;
@@ -47,18 +37,6 @@
 .fh-duel:has(.fh-won) .fh-verdict strong{color:var(--fh-gold)}
 .fh-effects{display:block;color:var(--fh-green);font-size:13px;line-height:1.5;font-weight:500;overflow-wrap:anywhere}
 .fh-open .fh-effects{text-align:center}
-.fp .fh-previous,.fp .fh-mine{
-  display:grid;gap:0;background:#112935;border:1px solid #33515a;border-radius:14px;
-  padding:0 12px;min-height:44px;color:#c7dbdd;font-size:14px;font-weight:600;
-  grid-template-columns:minmax(0,1fr)
-}
-.fh-brief{display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:34px;white-space:nowrap}
-.fh-brief+.fh-brief{border-top:1px solid #ffffff14}
-.fh-brief b{color:#ffdb8c}
-.fp .fh-mine{grid-template-columns:auto 1fr auto;color:#a5efca;gap:9px}
-.fh-mine .fh-brief{color:#f1faf9;font-size:13px}
-.fh-mine .ico{width:16px}
-
 dialog[data-kind=forestLog] .fr-history{min-width:0}
 .fh-tabs,.fh-filters,.fh-count{display:flex;align-items:center;gap:6px}
 .fh-tabs{background:#0c1d2b;padding:4px;border-radius:12px;border:1px solid #35545d}
@@ -108,5 +86,4 @@ dialog[data-kind=forestLog] .fr-history{min-width:0}
   .fh-filters button,.fh-filters select{padding:6px}
   .fh-filters button{font-size:14px}
   .fh-row{padding-inline:10px}
-  .fp .fh-mine{gap:5px;padding-inline:8px;font-size:13px}
 }

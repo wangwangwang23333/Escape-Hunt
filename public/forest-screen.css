@@ -353,3 +353,22 @@ dialog[data-kind=forestGuide]{width:min(94vw,700px)}
   .fg-pair>div{grid-template-columns:1fr;gap:5px}
   .fg-pair>div b{display:none}
 }
+
+.ft-manual,.ft-go{display:flex;align-items:center;gap:.45em}
+.ft-manual{justify-content:space-between;border-top:1px solid var(--border);background:#123731;padding:.48em 1em;color:var(--sub)}
+.ft-manual span{font-size:.88em;line-height:1.4}
+.ft-go{flex:none;justify-content:center;font-weight:700;min-height:max(40px,2.35em);padding:.4em .8em;font-size:.93em;background:var(--green);color:#0a332b;border-radius:.56em}
+.ft-go .ico{width:1em}
+.ft-go:disabled{background:#234940;opacity:1;color:#97bcb4}
+.ft-go:hover:enabled{background:#c3ffde}
+.ft-screen[data-phase=waiting] .ft-hero-line{max-width:100%;font-size:1.62em}
+.ft-screen[data-phase=waiting] .ft-scene{min-height:11em}
+.ft-screen:has(.ft-manual) .ft-time.expired b{font-family:inherit;font-size:1.45em}
+@media(min-width:761px){
+  .ft-hero:has(.ft-manual) .ft-scene{min-height:8.25em}
+  .ft-screen[data-phase=waiting] .ft-scene{min-height:12em}
+}
+@media(max-width:380px){
+  .ft-manual{padding:.46em .66em}
+  .ft-go{padding:.45em .65em}
+}

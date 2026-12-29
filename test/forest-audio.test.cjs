@@ -165,3 +165,20 @@ test('替挡、反伤和其他技能使用不同的节奏，手机只提醒本�
   assert.deepEqual(played(),['phase','strike','phase'].map(clip));
   assert.deepEqual(sources.map(s=>s.playbackRate.value),[1.34,.79,.90]);
 });
+
+test('等待房主时不播放开场音，确认开始后只播放一次',async t=>{
+  const {audio,played}=setup(t);
+  const host=audio('host');
+  host.interact('forestStart',false);
+  host.live(start,lobby);
+  const waiting=step(3,'waiting',null);
+  host.live(waiting,start);
+  await tick();
+  const chimes=()=>played().filter(url=>url===clip('phase')).length;
+  assert.equal(chimes(),1);
+  const hunt=step(4,'hunt','a');
+  host.live(hunt,waiting);
+  host.live(hunt,waiting);
+  await tick();
+  assert.equal(chimes(),2);
+});

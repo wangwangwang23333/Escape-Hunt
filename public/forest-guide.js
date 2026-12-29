@@ -1,6 +1,7 @@
 import {suitMark} from './forest-cards.js';
 import {pairNotes} from './forest-pairs.js';
-import {skillNames,skillPool,segments,seconds,resultMs,cueMs,stageNames,suits} from './forest-rules.js';
+import {skillNames,skillPool,segments,defaultForestRules,forestNext,forestAutoStage,stageNames,suits} from './forest-rules.js';
+import {durationLabel} from './match-clock.js';
 import {icon,num,esc} from './shared.js';
 
 // The private phone, public auction and rulebook use the same skill IDs.
@@ -42,7 +43,7 @@ const skills=[null,
   ['主动捕食获胜 · 自动','主动打赢后，本轮别人不能再选你。',
     '本轮第二段也受保护。你仍能主动攻击和跟随，但不能替挡。防守赢或作为小狼跟随赢不会触发。冬眠本身不免饥饿。'],
   ['每段开始','指定一名存活玩家先手，可以选自己。',
-    '每段单独指定，之后按当前号码递增行动。超时由系统随机抽取。权杖不影响闪避方向或小狼跟随顺序。'],
+    '每段单独指定，之后按当前号码递增行动。按超时规则处理时随机抽取。权杖不影响闪避方向或小狼跟随顺序。'],
   ['主动捕食时 · 自动','攻击不需要持有或支付目标号码卡。',
     '常规、补问、三头犬和大胃王都适用。仍不能选受保护或冬眠的目标，也不能免除尖刺伤害或断尾的弃牌。']
 ];
@@ -80,15 +81,16 @@ export function forestSkill(id){
 }
 
 const group=(title,body,open=false)=>'<details'+(open?' open':'')+'><summary>'+title+icon('down')+'</summary>'+body+'</details>';
-const duration=id=>id==='free'?seconds.free/60+' 分钟':seconds[id]+' 秒';
 export function forestStage(s){
   const f=s?.forest;
   if(!f||f.stage==='ended')return '<strong>'+(f?'终局':'6～14 人 · 每人 20 血')+'</strong><span>四轮后，活着且血量最高的人获胜</span>';
   if(f.result)return '<strong>捕食结果</strong><span>每一击展示完毕后，再开始下一次选择。</span>';
+  if(f.waiting)return '<strong>'+forestNext(f.waiting)+'</strong><span>等待房主开始，暂不计时。</span>';
+  const {seconds}=s.forestRules??defaultForestRules,autoAdvance=forestAutoStage(s);
   const stage=f.stage,points=['hunt','retry','extra','goat','dodge','tail','first'].includes(stage)?f.n+' 点 · ':'';
   const action={
     free:'可交易生命和号码卡，全员确认可提前结束。',
-    first:'森林权杖决定谁先行动，超时随机抽取。',
+    first:autoAdvance?'森林权杖决定谁先行动，超时随机抽取。':'森林权杖决定谁先行动。',
     hunt:'选人捕食，或先跳过，等一圈后再选。',
     retry:'本段还没迎战过的话，放弃就扣 '+f.n+' 血。',
     extra:'大胃王可再捕食一次，放弃不扣血。',
@@ -96,9 +98,9 @@ export function forestStage(s){
     dodge:'可把攻击转给下一位能被攻击的玩家。',
     tail:'可随机弃两张卡，免除本次损失。',
     auction:'只有出价最高的人付费。有人加价就重新计时。',
-    move:'可与其他存活玩家换座，超时留在原位。'
+    move:autoAdvance?'可与其他存活玩家换座，超时留在原位。':'可与其他存活玩家换座。'
   };
-  return '<strong>第 '+s.round+' 轮 · '+points+stageNames[stage]+'</strong><b>'+icon('clock')+'限时 '+duration(stage)+'</b><span>'+action[stage]+'</span>';
+  return '<strong>第 '+s.round+' 轮 · '+points+stageNames[stage]+'</strong><b>'+icon('clock')+(autoAdvance?'限时 ':'计时 ')+durationLabel(seconds[stage])+'</b><span>'+action[stage]+(autoAdvance?'':'到时仅提醒，仍可操作。')+'</span>';
 }
 function catalog(){
   return [1,2,3].map(round=>'<section class="fg-pool"><h3>第 '+round+' 轮竞拍</h3>'+
@@ -120,11 +122,17 @@ function schedule(){
     (i===3?'终局':'竞拍'+icon('next')+'迁徙')+'</div>').join('')+'</div>';
 }
 
-function timing(){
-  const step=(id,title)=>'<div>'+title+'<b>'+duration(id)+'</b></div>';
+function timing({seconds,autoAdvance,autoHunt}){
+  const step=(id,title)=>'<div>'+title+'<b>'+durationLabel(seconds[id])+'</b></div>';
+  const group=(ids,title)=>ids.every(id=>seconds[id]===seconds[ids[0]])?
+    step(ids[0],title):ids.map(id=>step(id,stageNames[id])).join('');
   return '<div class="fg-times">'+step('free','自由交流')+step('hunt','常规捕食')+step('first','权杖选先手')+
-    step('retry','补问或额外捕食')+step('move','竞拍或迁徙')+step('goat','每次技能回应')+'</div>'+
-    '<p>加价后重新计时。超时按跳过、不用技能或留在原位处理。掉线不暂停，凭回座码继续。</p>';
+    group(['retry','extra'],'补问或额外捕食')+group(['auction','move'],'竞拍或迁徙')+
+    group(['goat','dodge','tail'],'每次技能回应')+'</div>'+
+    '<p>'+(!autoAdvance?'到时仅提醒，玩家仍可操作。房主可以结束交流或结拍，其他选择到时后可由房主代选。阶段之间等房主继续。':
+      autoHunt?'到时自动推进。捕食超时视为跳过或放弃，技能超时不发动，迁徙超时留在原位。':
+      '捕食时，选先手、出牌、补问和技能回应到时仅提醒，仍可操作，房主也可代选。每段捕食结束后等房主继续。自由交流、竞拍和迁徙到时自动推进。全人机演示自动进行。')+
+      '加价后重新计时。掉线不暂停，凭回座码继续。</p>';
 }
 
 function matchups(count){
@@ -143,16 +151,17 @@ function matchups(count){
     '<p>没有技能影响时，2 点捕食的赢家拿走输家 2 血，其他点数同理。平局不转移血量，防守者仍算迎战。</p></section>';
 }
 
-function rules(count){
+function rules(count,config){
+  const {resultMs,cueMs}=config;
   return visibility()+matchups(count)+
-    group('四轮流程与时限',schedule()+timing())+
+    group('四轮流程与时限',schedule()+timing(config))+
     group('开局与发牌',
       '<p>默认 10 席，可调为 6～14 席。想单人练习，自己先入座，再由房主补满人机。人机会自动准备。</p>'+
       '<p>至少 6 人且全员准备后，随机分座。每人 20 血、一张秘密身份牌，以及从 1 到总人数各一张号码卡。</p>'+
       '<p>每种花色各有 K、Q、J 一张，剩余名额由 Joker 补齐。14 人扩展使用四花色和两张 Joker。花色按开局人数决定，中途不变。</p>'+
       '<p>号码卡可重复持有，用过不补。自己的号码卡能卖，空位卡可交易或用来断尾。6～8 人局前两轮捕食免卡，整局移除鹰眼和物种消亡。</p>')+
     group('自由阶段怎么交易？',
-      '<p>双方可交换或赠送生命和号码卡。每轮最多收 10 血，付出不会恢复额度。付完至少留 1 血，不能用对方同时转来的生命垫付。</p>'+
+      '<p>点「发起交易」选人，可交换或赠送生命和号码卡。每轮最多收 10 血，付出不会恢复额度。付完至少留 1 血，不能用对方同时转来的生命垫付。</p>'+
       '<p>双方确认同一份报价才成交。改价需重新确认。自由阶段结束时，未成交报价自动取消。寄生、狼王号召和物种消亡也在这里使用。</p>')+
     group('怎么看捕食结果？',
       '<p>左边进攻，右边迎战。金色皇冠标出赢家。每一击全屏展示 '+resultMs/1000+' 秒，触发技能时，每幕展示 '+cueMs/1000+' 秒。全部播完才开始下一次操作计时。</p>'+
@@ -179,6 +188,6 @@ export function forestGuide(s){
   return '<article class="fg-book"><div class="fg-switch">'+
     '<label><input type="radio" name="fg-tab" value="rules" checked><span>对局规则</span></label>'+
     '<label><input type="radio" name="fg-tab" value="skills"><span>技能与组合</span></label></div>'+
-    '<div class="fg-rules"><div class="fg-stage" data-fg-stage>'+forestStage(s)+'</div>'+rules(s?.forest?.people?.length)+'</div>'+
+    '<div class="fg-rules"><div class="fg-stage" data-fg-stage>'+forestStage(s)+'</div>'+rules(s?.forest?.people?.length,s?.forestRules??defaultForestRules)+'</div>'+
     '<div class="fg-skills">'+pairLookup()+catalog()+'</div></article>';
 }

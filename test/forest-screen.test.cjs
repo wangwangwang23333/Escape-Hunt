@@ -3,7 +3,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const {forestScreen}=require('../public/forest-screen.js');
 const {forestGuide,forestStage,forestSkill,skillTips}=require('../public/forest-guide.js');
-const {stageNames,skillNames,seconds}=require('../public/forest-rules.js');
+const {stageNames,skillNames,seconds,defaultForestRules}=require('../public/forest-rules.js');
 
 function table(stage){
   const people=Array.from({length:14},(_,i)=>({
@@ -21,7 +21,7 @@ function table(stage){
 }
 
 test('森林公共屏按现号显示 14 席，覆盖所有计时阶段，战报保留当时号码',()=>{
-  for(const stage of Object.keys(stageNames).filter(name=>name!=='ended')){
+  for(const stage of Object.keys(seconds)){
     const state=table(stage);
     const html=forestScreen(state);
     assert.equal(html.match(/class="ft-seat"/g).length,14);
@@ -113,6 +113,8 @@ test('森林技能速查包含各轮技能、简介、时机和人数限制',()=
   }
   assert.match(guide,/14 人扩展使用四花色和两张 Joker/);
   assert.match(guide,/补问或额外捕食<b>15 秒/);
+  assert.match(guide,/迁徙<b>30 秒/);
+  assert.match(guide,/每段捕食结束后等房主继续/);
   assert.equal(forestSkill(21),'');
 });
 
@@ -162,4 +164,57 @@ test('附录 190 组交互可双向查询，首项预填当前技能',()=>{
       assert.equal(output.innerHTML,pairNotes[a+'-'+b]);
     }
   }
+});
+
+test('房主手动推进，投屏、自动模式及终局没有推进按钮',()=>{
+  for(const stage of Object.keys(seconds)){
+    const s=table(stage);
+    s.forest.step=17;
+    const manualHunt=!['free','auction','move'].includes(stage);
+    assert.equal(forestScreen(s,true).includes('forestAdvance'),manualHunt);
+    assert.equal(forestStage(s).includes('到时仅提醒'),manualHunt);
+    s.forest.people.forEach(p=>p.bot=true);
+    assert.doesNotMatch(forestScreen(s,true),/forestAdvance/);
+    assert.doesNotMatch(forestStage(s),/到时仅提醒/);
+    s.forest.people.forEach(p=>delete p.bot);
+    s.forestRules={...defaultForestRules,autoHunt:true};
+    assert.doesNotMatch(forestScreen(s,true),/forestAdvance/);
+    s.forestRules={...defaultForestRules,autoAdvance:false};
+    assert.doesNotMatch(forestScreen(s),/forestAdvance/);
+    const control=forestScreen(s,true).match(/<button[^>]*data-act="forestAdvance"[^>]*>/)?.[0];
+    assert.match(control,/data-step="17"/);
+    assert.equal(control.includes('disabled'),!['auction','free'].includes(stage));
+    s.deadline=Date.now()-500;
+    assert.doesNotMatch(forestScreen(s,true),/data-act="forestAdvance"[^>]*disabled/);
+  }
+  const s=table('ended');
+  s.forest.people.forEach((p,i)=>Object.assign(p,{identity:'♠Q',hp:20-i,rank:i+1}));
+  s.forestRules={...defaultForestRules,autoAdvance:false};
+  assert.doesNotMatch(forestScreen(s,true),/forestAdvance/);
+});
+
+test('等待开始时三端显示下一阶段，不提前显示计时或行动对象',()=>{
+  const s=table('waiting');
+  s.forestRules={...defaultForestRules,autoAdvance:false};
+  s.deadline=null;
+  Object.assign(s.forest,{actor:null,order:[],step:9,waiting:{round:4,n:7,stage:'hunt'}});
+  assert.match(forestScreen(s,true),/第 4 轮 · 7 点捕食.*forestAdvance.*开始下一阶段/);
+  for(const html of [forestScreen(s),forestStage(s)]){
+    assert.match(html,/等待房主/);
+    assert.match(html,/第 4 轮 · 7 点捕食/);
+    assert.doesNotMatch(html,/data-time|行动顺序|forestAdvance|undefined/);
+  }
+});
+
+test('规则按本房间的时长区分技能、捕食和动画',()=>{
+  const s=table('tail');
+  s.forestRules={autoAdvance:false,autoHunt:false,resultMs:1500,cueMs:700,
+    seconds:{...seconds,free:90,goat:12,dodge:13,tail:14,retry:17,move:11}};
+  const html=forestGuide(s);
+  assert.match(html,/到时仅提醒/);
+  assert.match(html,/自由交流<b>90 秒/);
+  assert.match(html,/替罪羊<b>12 秒.*闪避<b>13 秒.*断尾<b>14 秒/);
+  assert.match(html,/补问<b>17 秒.*额外捕食<b>15 秒/);
+  assert.match(html,/进化竞拍<b>10 秒.*迁徙<b>11 秒/);
+  assert.match(html,/展示 1.5 秒.*展示 0.7 秒/);
 });

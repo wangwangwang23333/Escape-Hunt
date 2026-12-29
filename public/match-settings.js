@@ -1,7 +1,8 @@
 import {escapeTimes,openingSeconds,escapeTimeRange,durationLabel,inRange} from './match-clock.js';
 import {bindChoices} from './choice-menu.js';
 import {passwordField} from './access.js';
-import {getGame,ESCAPE_HUNT,STARWAR,SPORTS} from './games.js';
+import {getGame,ESCAPE_HUNT,STARWAR,SPORTS,FOREST} from './games.js';
+import {forestSettings,bindForestSettings,readForestSettings} from './forest-settings.js';
 import {sportRoomSettings,readSportSettings} from './sport-settings.js';
 import {starSettings,bindStarSettings,readStarSettings} from './star-settings.js';
 import {btn,esc,icon,num,time} from './shared.js';
@@ -83,7 +84,8 @@ export function settings(p,s){
     '<input type="checkbox" role="switch" name="plaza"'+(p.plaza===true?' checked':'')+'></label></div>';
   if(game.id!==ESCAPE_HUNT)return '<form id="settings" data-seated="'+min+'" class="lobby-settings">'+
     (game.id===SPORTS?sportRoomSettings(capacity+access,s.sportRules??p.sport):
-    '<div class="match-general">'+capacity+access+(game.id===STARWAR?starSettings(s.starRules??p.star):'')+'</div>')+
+    '<div class="match-general">'+capacity+access+(game.id===STARWAR?starSettings(s.starRules??p.star):
+      game.id===FOREST?forestSettings(s.forestRules??p.forest):'')+'</div>')+
     '<div class="match-save"><button class="primary">保存设置</button></div></form>';
   const preset=!p.guided||isProgram(p.jobs);
   const pool=preset?jobsFor(defaults,min):p.jobs.length&&p.jobs.every(job=>jobs.includes(job))?p.jobs:jobs;
@@ -120,6 +122,7 @@ export function bindSettings(form){
   }
   if(!el.guided){
     if(el.initialGold)bindStarSettings(form);
+    if(el.huntSeconds)bindForestSettings(form);
     return refreshSeats;
   }
   let visibilityBeforeManual;
@@ -185,6 +188,7 @@ export function readSettings(form,players){
   const changed=el.removePassword?.checked?{password:''}:el.password?.value?{password:el.password.value}:{};
   const room={capacity:+el.capacity.value,...changed};
   if(el.circuit)return {...room,prefs:{plaza,sport:readSportSettings(el)}};
+  if(el.huntSeconds)return {...room,prefs:{plaza,forest:readForestSettings(el)}};
   if(!el.guided)return {...room,prefs:el.initialGold?{plaza,star:readStarSettings(el)}:{plaza}};
   const guided=el.guided.value==='1',pool=jobList(form);
   if(!guided&&players.some(p=>p.bot))throw Error('请先移除人机，再切换手动模式。');
