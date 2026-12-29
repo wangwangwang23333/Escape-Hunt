@@ -13,6 +13,7 @@ import zipfile
 
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE.parent
+APP_NAME = '客厅主持台'
 VERSION = '24.24.0'
 # Pinned to the official Node.js distribution SHASUMS256.txt for this version.
 HASH = {
@@ -63,9 +64,8 @@ def game(dest):
 
 
 def package(folder, dest, version, **fields):
-    readme = (HERE / '先读我.txt').read_text(encoding='utf8').format(**fields)
-    if version:
-        readme = readme.replace('职业版', '职业版  v' + version, 1)
+    readme = (HERE / '先读我.txt').read_text(encoding='utf8').format(
+        app_name=APP_NAME, version=f'  v{version}' if version else '', **fields)
     (folder / '先读我.txt').write_text(readme.replace('\n','\r\n'), encoding='utf-8-sig')
     path = folder.parent / (folder.name + '.zip')
     with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED, compresslevel=8) as archive:
@@ -95,26 +95,26 @@ def copy_go_license(directory):
 
 
 def windows(work, cache, dest, version):
-    root = work / '禁闭逃杀-Windows'
+    root = work / f'{APP_NAME}-Windows'
     game(root / 'game')
     runtime(cache, 'win-x64.zip', root / 'runtime')
     src = work / 'build-win'
     shutil.copytree(HERE / 'windows', src, ignore=shutil.ignore_patterns('*.exe', '*.syso'))
     shutil.copyfile(work / 'icon_amd64.syso', src / 'icon_amd64.syso')
-    run('go','build','-trimpath','-ldflags=-s -w -H=windowsgui','-o',root / '禁闭逃杀.exe','.',
+    run('go','build','-trimpath','-ldflags=-s -w -H=windowsgui','-o',root / f'{APP_NAME}.exe','.',
         cwd=src, env=dict(os.environ, GOOS='windows', GOARCH='amd64', CGO_ENABLED='0', GOWORK='off'))
     lan_cert(root / 'game' / 'desktop' / 'lan-cert.exe', 'windows', 'amd64')
     copy_go_license(root / 'runtime')
     package(root, dest, version,
-        launch='适用 Windows 10 / 11（x64）。右键压缩包，选「全部解压缩」，双击「禁闭逃杀.exe」。\n请保留同目录的 game 和 runtime 两个文件夹。无需安装 Node.js。',
+        launch=f'适用 Windows 10 / 11（x64）。右键压缩包，选「全部解压缩」，双击「{APP_NAME}.exe」。\n请保留同目录的 game 和 runtime 两个文件夹。无需安装 Node.js。',
         network='若 Windows 防火墙询问是否允许 Node.js 接入，请只允许家里的专用网络。',
         notice='启动器没有商业代码签名。遇到发布者提示，请先核对来源。无需管理员权限。',
         saves=r'%LOCALAPPDATA%\EscapeHunt\saves')
 
 
 def mac(work, cache, dest, version):
-    root = work / '禁闭逃杀-Mac'
-    app = root / '禁闭逃杀.app'
+    root = work / f'{APP_NAME}-Mac'
+    app = root / f'{APP_NAME}.app'
     res = app / 'Contents' / 'Resources'
     bin_dir = app / 'Contents' / 'MacOS'
     bin_dir.mkdir(parents=True)
@@ -139,7 +139,7 @@ def mac(work, cache, dest, version):
     run('codesign','--force','--sign','-','--timestamp=none',app)
     run('codesign','--verify','--all-architectures','--deep','--strict',app)
     package(root, dest, version,
-        launch='适用 macOS 13.5 及以上，支持 Apple 芯片和 Intel。解压，双击「禁闭逃杀」应用。无需另装运行环境。',
+        launch=f'适用 macOS 13.5 及以上，支持 Apple 芯片和 Intel。解压，双击「{APP_NAME}」应用。无需另装运行环境。',
         network='如果 macOS 询问是否允许访问本地网络或接受传入连接，请允许家庭网络联机。',
         notice='此版本未经过 Apple 公证。如提示无法验证开发者，请先核实来源，再参考 Apple 的单个应用打开说明。\nhttps://support.apple.com/zh-cn/102445',
         saves='~/Library/Application Support/EscapeHunt/saves')

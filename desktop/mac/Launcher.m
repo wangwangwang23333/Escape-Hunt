@@ -35,12 +35,13 @@ static NSColor *color(unsigned rgb) {
 }
 
 - (void)buildWindow {
+    NSString *appName = NSBundle.mainBundle.infoDictionary[@"CFBundleDisplayName"];
     NSMenu *main = [NSMenu new];
     NSMenu *menu = [NSMenu new];
     [menu addItemWithTitle:@"打开主持台" action:@selector(openDesk:) keyEquivalent:@"o"].target = self;
     [menu addItemWithTitle:@"最小化" action:@selector(performMiniaturize:) keyEquivalent:@"m"];
     [menu addItem:[NSMenuItem separatorItem]];
-    [menu addItemWithTitle:@"退出禁闭逃杀" action:@selector(terminate:) keyEquivalent:@"q"];
+    [menu addItemWithTitle:[@"退出" stringByAppendingString:appName] action:@selector(terminate:) keyEquivalent:@"q"];
     [main addItemWithTitle:@"" action:nil keyEquivalent:@""].submenu = menu;
     NSApp.mainMenu = main;
 
@@ -48,7 +49,7 @@ static NSColor *color(unsigned rgb) {
        styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskMiniaturizable|NSWindowStyleMaskFullSizeContentView
        backing:NSBackingStoreBuffered defer:NO];
     self.window.delegate = self;
-    self.window.title = @"禁闭逃杀 · 主持台";
+    self.window.title = appName;
     self.window.titleVisibility = NSWindowTitleHidden;
     self.window.titlebarAppearsTransparent = YES;
     self.window.backgroundColor = color(0x0e1b2e);
@@ -58,9 +59,9 @@ static NSColor *color(unsigned rgb) {
     NSImageView *logo = [NSImageView imageViewWithImage:NSApp.applicationIconImage];
     logo.frame = NSMakeRect(21,195,60,60);
     [self.window.contentView addSubview:logo];
-    [self label:@"禁闭逃杀" rect:NSMakeRect(90,222,211,30) size:22 tint:0xfff8ed].font =
+    [self label:appName rect:NSMakeRect(90,222,211,30) size:22 tint:0xfff8ed].font =
         [NSFont systemFontOfSize:22 weight:NSFontWeightBold];
-    [self label:@"职业版  ·  局域网主持台" rect:NSMakeRect(91,199,214,21) size:13 tint:0xafc3da];
+    [self label:@"电脑选游戏 · 手机扫码加入" rect:NSMakeRect(91,199,214,21) size:13 tint:0xafc3da];
     self.status = [self label:@"启动中…" rect:NSMakeRect(309,211,131,28) size:14 tint:0xffad70];
     self.status.alignment = NSTextAlignmentRight;
     [self label:@"电脑主持" rect:NSMakeRect(30,149,80,24) size:14 tint:0xacc2dd];

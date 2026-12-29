@@ -64,7 +64,7 @@ def release(cache, output, version):
         files = []
         for target in ('Mac', 'Windows'):
             verify.verify(staged, target, sources)
-            files.append(staged / f'禁闭逃杀-{target}.zip')
+            files.append(staged / f'{build.APP_NAME}-{target}.zip')
         sums = staged / 'SHA256SUMS.txt'
         sums.write_text(''.join(hashlib.sha256(f.read_bytes()).hexdigest() + '  ' + f.name + '\n'
                                 for f in files), encoding='utf-8')

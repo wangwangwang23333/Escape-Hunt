@@ -8,7 +8,9 @@ import {createNotePanel} from './star-notes.js';
 import {phoneAction,starBag} from './star-phone.js';
 import {starGuide,starLog,skipWarning} from './star-desk.js';
 import {itemGuide} from './star-item-guide.js';
-import {getGame,ESCAPE_HUNT,STARWAR} from './games.js';
+import {getGame,ESCAPE_HUNT,STARWAR,SPORTS} from './games.js';
+import {sportSetup,sportGuide,sportLog,sportDetails,sportTile,botTask} from './sports.js';
+import {showRun} from './sport-art.js';
 import {homePath,canCreate} from './game-entry.js';
 import {restorePrefs,settings,bindSettings,readSettings,startOptions,startSummary} from './match-settings.js';
 import {skills,skillReceipt} from './skill-card.js';
@@ -61,6 +63,7 @@ const notes=phone&&createNotePanel({
 });
 const topPanel=()=>reference.open?reference:modal;
 const starUI={paused:false,speed:1};
+const sportUI={paused:false,speed:1,chosen:[]};
 let robotTimer,likeAfter=0,showFinalMap=location.hash==='#journey';
 // Older builds only saved pre-game preferences in this host tab.
 let tabPrefs;
@@ -83,9 +86,9 @@ const playback=createReview({
 let plaza;
 function dialog(title,body,kind='',hub=''){
   if(phone&&state?.star?.review&&kind!=='starAudio')playback.pause();
-  const tools=phone&&state?.me&&['plaza','map','floor','public','personal','guide','book','history','starLog','starGuide','starNotes'].includes(kind);
+  const tools=phone&&state?.me&&['plaza','map','floor','public','personal','guide','book','history','starLog','starGuide','starNotes','sportLog','sportGuide'].includes(kind);
   const el=tools?reference:modal;
-  const hubs={starNotes:'starNotes',starLog:'starLog',starGuide:'starGuide',plaza:'plaza',map:'map',floor:'map',personal:'private',public:'public',guide:'guide',book:'guide'};
+  const hubs={sportLog:'sportLog',sportGuide:'sportGuide',starNotes:'starNotes',starLog:'starLog',starGuide:'starGuide',plaza:'plaza',map:'map',floor:'map',personal:'private',public:'public',guide:'guide',book:'guide'};
   const backToForm=tools&&modal.open&&!modal.dataset.hub;
   const active=phone&&state?.me&&!backToForm&&(hub||tools&&hubs[kind])||'';
   el.dataset.hub=active||'';
@@ -202,7 +205,7 @@ function accept(room,result){
   localStorage.floorName=result.state.players.find(p=>p.id===result.state.me).name;
   location.replace('/join/'+room);
 }
-const expectedTypes=['starBot','star','initiative','settings','addBot','fillBots','botAct','roll','start','demo','remove','order','advance','pause','resume','extend','publish','undo','redo','reset'];
+const expectedTypes=['sport','starBot','star','initiative','settings','addBot','fillBots','botAct','roll','start','demo','remove','order','advance','pause','resume','extend','publish','undo','redo','reset'];
 async function perform(type,data={}){
   const used=token;
   if(host&&type==='advance'&&state.guided&&!state.demo){
@@ -264,7 +267,9 @@ function render(html){
   const scroll=pending?.querySelector?.('.am-scroll');
   const offset=scroll&&[scroll.scrollLeft,scroll.scrollTop];
   const expanded=phone&&state?.star&&state.phase==='ended'&&root.querySelectorAll('.sr-standings details[open]');
+  const rosters=phone&&state?.sport?[...root.querySelectorAll('[data-roster][open]')].map(d=>d.dataset.roster):[];
   root.innerHTML=view.header(state,host,phone,chosen)+html;
+  for(const id of rosters)root.querySelector('[data-roster="'+id+'"]')?.setAttribute('open','');
   if(expanded?.length){
     const seats=new Set([...expanded].map(el=>el.dataset.seat));
     for(const el of root.querySelectorAll('.sr-standings details'))el.open=seats.has(el.dataset.seat);
@@ -346,6 +351,12 @@ function paint(s){
   if(state&&s.version<state.version)return;
   if(phone&&!s.me){erase();modal.close();entry();return}
   const old=state;
+  // HTTP and the live feed can deliver the same action. Keep the existing
+  // animation and any open roster, but still repaint local control changes.
+  if(s.sport&&old!==s&&old?.sport&&old.version===s.version&&JSON.stringify(old)===JSON.stringify(s)){
+    if(host)scheduleBot(old);
+    return;
+  }
   if(phone&&(s.star||old?.star))s=notes.sync(s);
   // Profile updates don't invalidate a game action. An older HTTP response
   // can arrive after a newer portrait has already arrived on the event stream.
@@ -403,6 +414,24 @@ function paint(s){
     (!s.checks?.openingPending||s.sheet?.ready||s.sheet?.job!==old?.sheet?.job))modal.close();
   if(host&&s.swapPending&&s.checks?.warning!==old?.checks?.warning&&modal.open&&modal.dataset.kind==='confirm')modal.close();
   if(phone)updateReference(s,old);
+  if(s.gameId===SPORTS){
+    if(!s.sport)sportUI.paused=false;
+    if(s.sport?.stage!=='pick'||s.sport?.self?.picked.length||s.round!==old?.round||s.me!==old?.me)sportUI.chosen=[];
+    for(const panel of [reference,modal]){
+      if(panel.open&&panel.dataset.kind==='sportLog'){
+        if(s.sport)panel.querySelector('.dialog-body').innerHTML=sportLog(s);
+        else panel.close();
+      }
+    }
+    if(modal.open&&editVersion!==s.version){
+      if(modal.dataset.kind==='sportTile'){
+        if(s.sport?.stage==='race')modal.querySelector('.dialog-body').innerHTML=sportTile(s,+modal.dataset.pos);
+        else modal.close();
+      }
+      if(modal.dataset.kind==='sportSetup'||modal.dataset.kind==='sportInfo'&&
+        (s.sport?.stage!=='race'||old?.sport?.stage!=='race'))modal.close();
+    }
+  }
   const guide=topPanel();
   if(guide.open&&guide.dataset.kind==='starGuide'&&JSON.stringify(s.starRules)!==JSON.stringify(old?.starRules)){
     guide.querySelector('.dialog-body').innerHTML=starGuide(s);
@@ -422,13 +451,17 @@ function paint(s){
   if(phone&&alertTurn(s,navigator,!document.hidden)){
     itemRule.close();jobInfo.close();
     if(modal.open && !['personal','waiting','pin'].includes(modal.dataset.kind))modal.close();
-    if(s.star){
+    if(s.sport){
+      if(reference.open)reference.close();
+    }else if(s.star){
       if(reference.open&&reference.dataset.hub&&reference.dataset.hub!=='starNotes')reference.close();
     }else if(reference.open?!reference.dataset.hub:modal.open)notify('轮到你行动');
   }
   if(s.gameId===STARWAR&&s.phase==='lobby')starUI.paused=false;
   starUI.review=playback.sync(s);
-  render(phone?view.phoneView(s,starUI):view.board(s,host,cfg,invite(),prefs,starUI));
+  const options=s.sport?sportUI:starUI;
+  render(phone?view.phoneView(s,options):view.board(s,host,cfg,invite(),prefs,options));
+  if(s.sport)showRun(root,old,s);
   if(phone){
     if(s.plaza){
       plaza??=createPlazaUI({notify,reference});
@@ -453,7 +486,10 @@ function paint(s){
   if(s.gameId===STARWAR)flashBoard(root,starSound.live(s,old),s.star?.event);
   if(host)scheduleBot(s);
   music?.update(s,old);
-  if(changed&&phone)window.scrollTo(0,0);
+  const sportTurn=s.sport&&(s.sport.stage!==old?.sport?.stage||
+    s.sport.self?.prompt&&s.version!==old?.version||
+    s.sport.stage==='draft'&&s.sport.current===me()?.seat&&s.sport.current!==old?.sport?.current);
+  if(phone&&(changed||sportTurn))window.scrollTo(0,0);
   if(review&&modal.open&&modal.dataset.kind==='review')rec.review();
   document.title=roomTitle(s);
   tick();
@@ -470,6 +506,25 @@ async function starStep(s){
 }
 function scheduleBot(s){
   clearTimeout(robotTimer);
+  if(s.sport){
+    const task=botTask(s);
+    if(!task||sportUI.paused)return;
+    robotTimer=setTimeout(()=>{
+      if(state!==s||sportUI.paused||document.body.classList.contains('offline'))return;
+      if(busy||modal.open){scheduleBot(s);return}
+      lock(async()=>{
+        try{await perform('sport',task)}
+        catch(e){
+          if(e.status===409){await connectSnapshot();return}
+          // A failed transport already requested a fresh snapshot. The next
+          // automatic action must use that version, never replay a lost roll.
+          if(!e.status)return;
+          sportUI.paused=true;paint(state);throw e;
+        }
+      });
+    },(task.op==='next'?4000:s.sport.stage==='race'?1150:650)/sportUI.speed);
+    return;
+  }
   if(s.star){
     if(starUI.paused||!starTask(s))return;
     robotTimer=setTimeout(()=>{
@@ -985,10 +1040,11 @@ async function click(dataset){
       const label=act==='undo'?'撤销':'重做';
       const target=act==='undo'?s.undoLabel:s.redoLabel;
       if(!target)return;
-      return confirm(label+'上一步',label+'「'+target+'」？全员进度都会改变'+(s.gameId===STARWAR?'。':'，计时将暂停。'),act==='undo'?'applyUndo':'applyRedo','确认'+label);
+      return confirm(label+'上一步',label+'「'+target+'」？全员进度都会改变'+(s.gameId!==ESCAPE_HUNT?'。':'，计时将暂停。'),act==='undo'?'applyUndo':'applyRedo','确认'+label);
     }
     case 'applyUndo':case 'applyRedo':{
       if(s.gameId===STARWAR)starUI.paused=true;
+      if(s.gameId===SPORTS)sportUI.paused=true;
       await perform(act==='applyUndo'?'undo':'redo');
       return notify('已'+(act==='applyUndo'?'撤销':'重做')+'，请核对进度');
     }
@@ -1103,6 +1159,35 @@ async function click(dataset){
       showRulePanel('道具图解',content,phone&&!!s?.star);
       return tick();
     }
+    case 'sportGuide':return dialog('胡闹运动会 · 玩法与运动员',sportGuide(),'sportGuide');
+    case 'sportLog':return dialog('赛况与记录',sportLog(s),'sportLog');
+    case 'sportSetup':return dialog('比赛设置',sportSetup(s),'sportSetup');
+    case 'sportInfo':return dialog('运动员',sportDetails(s,+id),'sportInfo');
+    case 'sportTile':{
+      dialog('第 '+id+' 格',sportTile(s,+id),'sportTile');
+      modal.dataset.pos=id;
+      return;
+    }
+    case 'sportDraft':return perform('sport',{op:'draft',id:+id,expectedVersion:editVersion});
+    case 'sportSelect':{
+      const list=sportUI.chosen,max=s.players.length===2?2:1;
+      if(list.includes(+id))list.splice(list.indexOf(+id),1);
+      else if(list.length===max&&max===2)return notify('先点选一位取消，再换人');
+      else {if(max===1)list.length=0;list.push(+id)}
+      return paint(s);
+    }
+    case 'sportPick':return perform('sport',{op:'pick',ids:sportUI.chosen,expectedVersion:s.version});
+    case 'sportChoose':return perform('sport',{op:'choose',value:id,expectedVersion:s.version});
+    case 'sportAuto':{
+      const task=botTask(s);
+      if(!task)return confirm('代行一步','主持台将替当前玩家做一次选择。','sportAutoOK','确认代行');
+      sportUI.paused=true;
+      return perform('sport',task);
+    }
+    case 'sportAutoOK':return perform('sport',{op:'auto'});
+    case 'sportNext':return perform('sport',{op:'next'});
+    case 'sportPause':sportUI.paused=!sportUI.paused;return paint(s);
+    case 'sportSpeed':sportUI.speed=nextSpeed(sportUI.speed);return paint(s);
     case 'starGuide':return dialog('星际之战 · 规则与道具',starGuide(s),'starGuide');
     case 'starLog':return dialog(phone?'战况':'对局记录',starLog(s),'starLog');
     case 'starBag':return phone&&s.star?.self&&dialog('我的背包',starBag(s),'starBag');
@@ -1210,6 +1295,13 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');
   if(b&&!b.disabled)lock(()=>click(b.dataset));
 });
+document.addEventListener('input',e=>{
+  if(!e.target.matches('[data-sport-search]'))return;
+  const text=e.target.value.trim();
+  const list=e.target.parentElement;
+  for(const card of list.querySelectorAll('.sp-bio'))card.hidden=!card.textContent.includes(text);
+  list.querySelector('[data-sport-empty]').hidden=!!list.querySelector('.sp-bio:not([hidden])');
+});
 document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target,fd=new FormData(f),d=Object.fromEntries(fd);
   lock(async()=>{
@@ -1233,6 +1325,7 @@ document.addEventListener('submit',e=>{
     }
     if(f.dataset.sheet!==undefined)return sheet(play.sheetData(f,fd));
     if(f.id==='claim'||f.classList.contains('approve-seat'))return rec.submit(f,d);
+    if(f.id==='sport-start')return perform('sport',{op:'start',rounds:+d.rounds,pool:d.pool});
     if(f.id==='new-room'){
       if(d.gameId!==chosen.id||!canCreate(chosen,cfg))throw Error('请刷新后重新选择游戏。');
       const room=await request('/api/rooms',{gameId:d.gameId,password:d.password});

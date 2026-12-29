@@ -4,8 +4,8 @@
   <key>CFBundleIdentifier</key><string>local.escapehunt.desk</string>
   <key>CFBundleExecutable</key><string>EscapeHunt</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
-  <key>CFBundleName</key><string>禁闭逃杀</string>
-  <key>CFBundleDisplayName</key><string>禁闭逃杀</string>
+  <key>CFBundleName</key><string>客厅主持台</string>
+  <key>CFBundleDisplayName</key><string>客厅主持台</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleShortVersionString</key><string>2.0.0</string>

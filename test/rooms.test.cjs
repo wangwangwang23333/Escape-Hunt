@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const { createServer } = require('../server.cjs');
 
-async function setup(t) {
+async function setup(t, options = {}) {
   const server = createServer({HOST:'127.0.0.1'});
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -30,7 +30,7 @@ async function setup(t) {
     if (status !== 200) assert.deepEqual(Object.keys(body), ['error']);
     return body;
   }
-  const {code, token:host} = await request('', {});
+  const {code, token:host} = await request('', options);
   assert.match(code, /^\d{4}$/);
   base += '/' + code;
   async function stream(token) {
@@ -66,7 +66,8 @@ test('配置与邀请二维码仅使用本机加入链接，拒绝跨站写入�
   const {origin, code} = await setup(t);
   const config = await (await fetch(origin + '/api/config')).json();
   assert.equal(config.base, origin);
-  assert.deepEqual(config.gameIds, ['escape-hunt','starwar']);
+  assert.deepEqual(config.gameIds, ['escape-hunt','starwar','sports']);
+  assert.deepEqual(config.playableGames, config.gameIds);
   assert.equal(config.lan, false);
   assert.equal(typeof config.serverTime, 'number');
   const homepage = await (await fetch(origin + '/')).text();
@@ -88,6 +89,33 @@ test('配置与邀请二维码仅使用本机加入链接，拒绝跨站写入�
     const res = await fetch(origin + '/api/rooms', {method:'POST', headers, body:'{}'});
     assert.equal(res.status, 403);
   }
+});
+
+test('胡闹运动会开赛断开大厅语音，撤销回大厅后可重连，重做再次断开', {timeout:10000}, async t => {
+  const {WebSocket} = require('../vendor/ws');
+  const {origin, code, host, join, state, action} = await setup(t, {gameId:'sports'});
+  const {token} = await join('甲', 1);
+  await join('乙', 6);
+  const run = async (type, fields) => action(host, {type, expectedVersion:(await state(host)).version, ...fields});
+  const connect = async () => {
+    const ws = new WebSocket(origin.replace('http:', 'ws:') + '/api/rooms/' + code + '/plaza', {origin});
+    t.after(() => ws.terminate());
+    await once(ws, 'open');
+    const welcome = once(ws, 'message');
+    ws.send(JSON.stringify({token}));
+    assert.equal(JSON.parse((await welcome)[0]).seat, 1);
+    return ws;
+  };
+  await run('settings', {capacity:2, prefs:{plaza:true}});
+  const closed = once(await connect(), 'close');
+  await run('sport', {op:'start'});
+  await closed;
+  await assert.rejects(connect());
+  assert.equal((await run('undo')).plaza, true);
+  const closedAgain = once(await connect(), 'close');
+  await run('redo');
+  await closedAgain;
+  await assert.rejects(connect());
 });
 
 test('入座、换座及退出校验权限，凭码回座轮换令牌并关闭旧手机连接', {timeout:5000}, async t => {

@@ -4,7 +4,7 @@
 // the match snapshots. Authorization always comes from the committed game.
 const {WebSocketServer,WebSocket}=require('../vendor/ws');
 const {isStarDiscussion}=require('../public/star-rules.js');
-const {STARWAR}=require('../public/games.js');
+const {STARWAR, SPORTS}=require('../public/games.js');
 const RADIUS=116, SPEED=185, FRAME=1280;
 const DOORS={a:80,b:240,c:400};
 const spawn=[[182,278],[270,278],[360,362],[153,375],[57,267],
@@ -36,6 +36,7 @@ const near=(a,b)=>a!==b && a.zone!=='solo' && a.zone===b.zone && distance(a,b)<=
 // A socket opened during discussion must not survive into private actions.
 function plazaEnabled(room) {
   if (room?.prefs?.plaza!==true) return false;
+  if (room.gameId===SPORTS) return ['lobby','ended'].includes(room.phase);
   return room.gameId!==STARWAR || ['lobby','ended'].includes(room.phase) ||
     (room.phase==='starwar' && isStarDiscussion(room.game.star.stage));
 }

@@ -17,13 +17,15 @@ const starwar = require('./starwar.cjs');
 const starSettings = require('./star-settings.cjs');
 const starNotes = require('./star-notes.cjs');
 const starBots = require('./star-bots.cjs');
+const sports = require('./sports.cjs');
 const { plazaEnabled } = require('./plaza.cjs');
 const { over, restoreDraws } = require('./stock.cjs');
-const { DEFAULT_GAME, ESCAPE_HUNT, STARWAR, getGame } = require('../public/games.js');
+const { DEFAULT_GAME, ESCAPE_HUNT, STARWAR, SPORTS, getGame } = require('../public/games.js');
 const { DEMO_SEATS, recommendedJobs, jobsFor } = require('../public/seats.js');
 const LOBBY_ACTIONS = new Set(['avatar', 'seat', 'ready', 'leave', 'remove', 'recovery', 'settings', 'capacity', 'undo', 'redo']);
 const IDLE_LIMIT = 12 * 60 * 60 * 1000;
 const REQUEST_LIFETIME = 90_000;
+const SPORT_RECONNECT_MS = 180_000;
 const ATTEMPT_WINDOW = 60_000;
 const HISTORY_LIMIT = 160;
 const FLOORS = ['2F', '1F', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7'];
@@ -79,6 +81,11 @@ function roster(room) {
   return [...room.players.values(), ...room.examples].sort((a, b) => a.seat - b.seat);
 }
 
+// These games keep bots as independent seats, including in an empty lobby.
+function independentBots(room) {
+  return room.gameId === STARWAR || room.gameId === SPORTS;
+}
+
 // A host can skip an absent player's move or vote, but cannot commit a
 // partial draw or let excess equipment take part in a fight. Never include
 // card names, the type of draw or the player's location in the host message.
@@ -116,6 +123,10 @@ function project(room, me) {
       .map(({id, seat, expires}) => ({id, seat, expires})) } : {})
   };
   if (room.gameId === ESCAPE_HUNT) return projectEscapeHunt(room, me, base);
+  if (room.gameId === SPORTS && room.phase !== 'lobby') {
+    if (me === 'host') base.offlineSeats = offlineSportSeats(room);
+    return {...base, round:room.round, rounds:room.rounds, sport:sports.project(matchWithBots(room, base.players), me)};
+  }
   if (room.gameId === STARWAR) {
     base.starRules = starSettings.rules(room);
     if (room.phase === 'lobby') return base;
@@ -208,7 +219,7 @@ function join(room, data) {
 // Automated seats have public IDs, but no device key, PIN or private notes.
 function addBots(room, data) {
   requirePhase(room, 'lobby');
-  check(room.gameId === STARWAR || room.players.size, '请至少一位真人入座后再添加人机', 409);
+  check(independentBots(room) || room.players.size, '请至少一位真人入座后再添加人机', 409);
   check(roster(room).length < room.capacity, '房间已满', 409);
   const fill = data.type === 'fillBots';
   do {
@@ -218,7 +229,7 @@ function addBots(room, data) {
     for (let i = 2; roster(room).some(p => p.name === name); i++) name = base + i;
     room.examples.push({id:randomUUID(), name, seat, ready:true, score:0, bot:true});
   } while (fill && roster(room).length < room.capacity);
-  if (room.gameId !== STARWAR) clearSteps(room);
+  if (!independentBots(room)) clearSteps(room);
 }
 
 function revokeKeys(room, id) {
@@ -251,11 +262,11 @@ function remove(room, id) {
   const bot = room.examples.findIndex(p => p.bot && p.id === id);
   if (bot !== -1) {
     room.examples.splice(bot, 1);
-    if (room.gameId !== STARWAR) clearSteps(room);
+    if (!independentBots(room)) clearSteps(room);
     return;
   }
   check(room.players.delete(id), '该玩家已离开', 409);
-  if (room.gameId !== STARWAR && !room.players.size) room.examples = [];
+  if (!independentBots(room) && !room.players.size) room.examples = [];
   room.personal.delete(id);
   clearSteps(room);
   revokeKeys(room, id);
@@ -324,6 +335,7 @@ function reclaim(room, id, change) {
     return notifyHost ? [id, 'host'] : id;
   });
   room.attempts.delete('pin:' + room.players.get(id).seat);
+  if (syncSportPresence(room, id)) update(room, 'host');
   return { token, state: project(room, id) };
 }
 
@@ -618,6 +630,7 @@ function clearSteps(room) {
 function stepLabel(room, type, seatNumber) {
   if (type === 'settings' && room.gameId !== ESCAPE_HUNT) return '修改大厅设置';
   if (type === 'star') return '星际之战操作';
+  if (type === 'sport') return '比赛操作';
   if (type === 'advance' && room.game.openingPending) return '出生战斗';
   if(type==='initiative')return seatNumber ? seatNumber+' 号抽取顺位卡' : '房主代抽顺位';
   // Identify the turn without revealing what a player did in private.
@@ -692,6 +705,7 @@ function rewind(room, backwards) {
   // Snapshots written before optional ledgers existed remain usable.
   Object.assign(room, {guided:false, step:0, sheets:new Map(), report:[], hazards:[], game:{}}, step.flow);
   // In-flight answers from a previous timeline cannot overwrite a restored choice.
+  if (room.gameId === SPORTS && room.game.sport?.stage === 'pick') room.game.sport.openedAt = room.version + 1;
   if (room.phase === 'rations' || room.phase === 'items') room.game.settlement.openedAt = room.version + 1;
   if(room.game.initiative?.pending)room.game.initiative.openedAt=room.version+1;
   if(flow.discussion(room))room.game.discussionOpenedAt=room.version+1;
@@ -731,10 +745,9 @@ function savePrivate(room, id, data) {
 
 // Only the rule engine gets a combined roster. Recovery, private streams,
 // notebooks and voice access continue to use the human-only room.players.
-function starMatch(room) {
-  const players = new Map(roster(room).map(p => [p.id, p]));
-  return {players, game:room.game, phase:room.phase, round:room.round, rounds:room.rounds,
-    starRules:starSettings.rules(room)};
+function matchWithBots(room, seats = roster(room)) {
+  const players = new Map(seats.map(p => [p.id, p]));
+  return {players, game:room.game, phase:room.phase, round:room.round, rounds:room.rounds, version:room.version};
 }
 
 function playStarBot(match) {
@@ -776,7 +789,8 @@ function starAction(room, me, data) {
     reset(room);
     return remember(room, before);
   }
-  const match = starMatch(room);
+  const match = matchWithBots(room);
+  match.starRules = starSettings.rules(room);
   const previousTurn = starSettings.turnKey(room);
   if (entering) {
     starwar.start(match);
@@ -802,10 +816,44 @@ function starAction(room, me, data) {
   remember(room, before);
 }
 
+function sportAction(room, me, data) {
+  const leaving = data.type === 'reset';
+  const entering = !leaving && data.op === 'start';
+  if (entering || leaving) check(me === 'host', '仅房主可开始比赛或返回大厅', 403);
+  if (data.op === 'auto' && data.offline === true) {
+    check(me === 'host', '仅房主可以代行', 403);
+    check(offlineSportSeats(room).includes(data.seat), '玩家已回座，请刷新比赛进度', 409);
+  }
+  // A player may submit from the same selection window as another seat.
+  // The engine checks ownership and rejects duplicate picks in that window.
+  const sport = room.game.sport;
+  const picking = !leaving && data.op === 'pick' && sport?.stage === 'pick';
+  const earliest = picking ? sport.openedAt : room.version;
+  check(Number.isSafeInteger(data.expectedVersion) && data.expectedVersion >= earliest &&
+    data.expectedVersion <= room.version, '房间已更新，请核对最新状态后再操作', 409);
+  if (entering) requirePhase(room, 'lobby');
+  else if (leaving) requirePhase(room, 'sports', 'ended');
+  else requirePhase(room, 'sports');
+
+  const before = capture(room, data.type);
+  if (leaving) reset(room);
+  else {
+    const match = matchWithBots(room);
+    sports.act(match, me, data);
+    Object.assign(room, {phase:match.phase, round:match.round, rounds:match.rounds});
+    if (entering) clearSteps(room);
+  }
+  remember(room, before);
+}
+
 function applyAction(room, me, data) {
   const type = data.type;
   const host = me === 'host';
   const game = getGame(room.gameId);
+  if (type === 'sport' || (game.id === SPORTS && type === 'reset')) {
+    check(game.id === SPORTS, '当前游戏不支持比赛操作', 409);
+    return sportAction(room, me, data);
+  }
   if (type === 'starNote') {
     check(game.id === STARWAR, '当前游戏不支持星际之战笔记', 409);
     check(room.players.has(me), '只有玩家能修改本人的笔记', 403);
@@ -814,7 +862,7 @@ function applyAction(room, me, data) {
     room.personal.set(me, {job:'', notes:'', notebook:starNotes.update(previous, data)});
     return me;
   }
-  if (game.id === STARWAR && (type === 'addBot' || type === 'fillBots' ||
+  if (independentBots(room) && (type === 'addBot' || type === 'fillBots' ||
       (type === 'remove' && room.examples.some(p => p.id === data.id)))) {
     check(host, '仅房主可以管理人机', 403);
     requirePhase(room, 'lobby');
@@ -1091,9 +1139,9 @@ function hostAction(room, data) {
     case 'capacity': {
       requirePhase(room, 'lobby');
       check(data.expectedVersion === room.version, '请核对最新房间人数后重试', 409);
-      const {maxSeats} = getGame(room.gameId);
-      check(Number.isInteger(data.capacity) && data.capacity >= 1 && data.capacity <= maxSeats,
-        '房间人数须为 1 至 ' + maxSeats + ' 的整数');
+      const {minPlayers, maxSeats} = getGame(room.gameId);
+      check(Number.isInteger(data.capacity) && data.capacity >= minPlayers && data.capacity <= maxSeats,
+        '房间人数须为 ' + minPlayers + ' 至 ' + maxSeats + ' 的整数');
       check(data.capacity >= roster(room).length, '房间人数不能小于已入座人数', 409);
       if (data.type === 'settings') room.prefs = readSettings(room, data.prefs);
       room.capacity = data.capacity;
@@ -1183,6 +1231,44 @@ function push(room, stream) {
   if (removed) res.end();
 }
 
+// Live and draft rooms share the same stream set. Disconnects never enter a
+// saved game or its undo history. A null timeout means the grace period elapsed.
+const sportDisconnects = new WeakMap();
+function offlineSportSeats(room) {
+  const missing = sportDisconnects.get(room.streams);
+  if (!missing) return [];
+  return [...room.players.values()].filter(p => missing.get(p.id) === null).map(p => p.seat).sort((a,b) => a-b);
+}
+
+function syncSportPresence(room, recovered) {
+  if (room.gameId !== SPORTS) return false;
+  const online = new Set();
+  for (const {me,key,res} of room.streams) {
+    if (me && room.keys.get(key) === me && !res.destroyed && !res.writableEnded) online.add(me);
+  }
+  const active = room.phase === 'sports' && online.has('host');
+  const missing = sportDisconnects.get(room.streams) || new Map();
+  let changed = false;
+  for (const [id,timer] of missing) {
+    if (active && room.players.has(id) && !online.has(id) && id !== recovered) continue;
+    if (timer === null) changed = true;
+    else clearTimeout(timer);
+    missing.delete(id);
+  }
+  if (active) for (const id of room.players.keys()) {
+    if (online.has(id) || missing.has(id)) continue;
+    const timer = setTimeout(() => {
+      if (missing.get(id) !== timer) return;
+      missing.set(id, null);
+      update(room, 'host');
+    }, SPORT_RECONNECT_MS).unref();
+    missing.set(id, timer);
+  }
+  if (missing.size) sportDisconnects.set(room.streams, missing);
+  else sportDisconnects.delete(room.streams);
+  return changed;
+}
+
 function subscribe(room, me, res, key) {
   res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
@@ -1191,6 +1277,7 @@ function subscribe(room, me, res, key) {
   });
   const stream = { res, me, key };
   room.streams.add(stream);
+  if (syncSportPresence(room)) update(room, 'host');
   const timer = setInterval(() => {
     if (!me && !access.allowed(room, key, 'screen')) return res.end(':locked\n\n');
     if (!res.writableNeedDrain) res.write(': heartbeat\n\n');
@@ -1199,6 +1286,7 @@ function subscribe(room, me, res, key) {
   res.once('close', () => {
     clearInterval(timer);
     room.streams.delete(stream);
+    syncSportPresence(room);
     room.lastUsed = Date.now();
   });
   push(room, stream);
@@ -1313,6 +1401,7 @@ function createRooms({storage,plaza} = {}) {
       room.report ??= [];
       room.hazards ??= [];
       room.game ??= {};
+      if (room.gameId === SPORTS && room.game.sport?.stage === 'pick') room.game.sport.openedAt = room.version;
       restoreDraws(room);
       sheets.restoreVotes(room);
       room.requests = new Map();
@@ -1433,6 +1522,7 @@ function createRooms({storage,plaza} = {}) {
     if (room.access?.salt !== draft.access?.salt) access.clear(room);
     Object.assign(room, draft);
     if (room.phase !== 'ended') starViews.delete(room);
+    syncSportPresence(room);
     // Revoke old voice routes immediately, including on undo and recovery.
     plaza?.sync(room);
     syncReplies(room);
@@ -1463,6 +1553,8 @@ function createRooms({storage,plaza} = {}) {
     syncBotRoll(room);
     for (const r of room.requests.values()) dropRequest(room, r);
     for (const {res} of room.streams) res.end();
+    room.streams.clear();
+    syncSportPresence(room);
   }
   function collect() {
     if (storage) return;

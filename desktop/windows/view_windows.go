@@ -117,8 +117,8 @@ func window() uintptr {
 
 	logo := child("STATIC", "", 3, 0, 26, 28, 32, 32, 0, white) // SS_ICON
 	user("SendMessageW").Call(logo, 0x170, icon, 0)             // STM_SETICON
-	child("STATIC", "禁闭逃杀", 0, 0, 70, 14, 220, 30, heading, white)
-	child("STATIC", "职业版  ·  局域网主持台", 0, 0, 70, 45, 240, 25, small, muted)
+	child("STATIC", title, 0, 0, 70, 14, 220, 30, heading, white)
+	child("STATIC", "电脑选游戏 · 手机扫码加入", 0, 0, 70, 45, 240, 25, small, muted)
 	view.headline = child("STATIC", "启动中…", 2, 0, 328, 28, 164, 30, body, orange)
 	child("STATIC", "电脑主持", 0, 0, 28, 84, 80, 28, body, muted)
 	child("STATIC", "手机加入", 0, 0, 28, 117, 80, 28, body, muted)

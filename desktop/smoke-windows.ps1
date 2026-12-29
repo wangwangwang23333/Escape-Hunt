@@ -19,8 +19,8 @@ function Invoke-DeskApi([string]$Path, [string]$Token, [hashtable]$Data) {
 
 try {
     [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path -LiteralPath $Archive).Path, $root)
-    $app = Join-Path $root '禁闭逃杀-Windows'
-    $start = [Diagnostics.ProcessStartInfo]::new((Join-Path $app '禁闭逃杀.exe'))
+    $app = Join-Path $root '客厅主持台-Windows'
+    $start = [Diagnostics.ProcessStartInfo]::new((Join-Path $app '客厅主持台.exe'))
     $start.UseShellExecute = $false
     $start.Environment['FLOOR_NO_OPEN'] = '1'
     $start.Environment['FLOOR_DATA_DIR'] = $saves

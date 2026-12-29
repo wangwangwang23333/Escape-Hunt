@@ -1,16 +1,18 @@
 """离线核对两个桌面包的文件清单、游戏内容及启动器架构。"""
 import argparse
 from pathlib import Path
+import plistlib
 import stat
 from struct import unpack_from
 import zipfile
 import zlib
 
 ROOT = Path(__file__).resolve().parent.parent
-APP = '禁闭逃杀.app/Contents/'
+APP_NAME = '客厅主持台'
+APP = f'{APP_NAME}.app/Contents/'
 MAC = {'Info.plist', 'MacOS/EscapeHunt', 'MacOS/node', 'MacOS/lan-cert', '_CodeSignature/CodeResources',
        'Resources/AppIcon.icns', 'Resources/LICENSE-Node.txt', 'Resources/LICENSE-Go.txt'}
-WINDOWS = {'禁闭逃杀.exe', 'runtime/node.exe', 'runtime/LICENSE', 'runtime/LICENSE-Go.txt',
+WINDOWS = {f'{APP_NAME}.exe', 'runtime/node.exe', 'runtime/LICENSE', 'runtime/LICENSE-Go.txt',
            'game/desktop/lan-cert.exe'}
 TEXT = {'.cjs', '.js', '.mjs', '.html', '.css', '.svg', '.txt'}
 
@@ -65,7 +67,7 @@ def check_mac(archive, name):
 
 
 def verify(directory, platform, sources):
-    path = directory / f'禁闭逃杀-{platform}.zip'
+    path = directory / f'{APP_NAME}-{platform}.zip'
     prefix = path.stem + '/'
     mac = platform == 'Mac'
     game = prefix + (APP + 'Resources/' if mac else '') + 'game/'
@@ -92,11 +94,17 @@ def verify(directory, platform, sources):
                 before, after = before.replace(b'\r\n', b'\n'), after.replace(b'\r\n', b'\n')
             if before != after:
                 raise ValueError(f'与当前源码不一致 {game + name}')
+        readme = archive.read(prefix + '先读我.txt').decode('utf-8-sig')
+        if not readme.startswith(APP_NAME) or f'「{APP_NAME if mac else APP_NAME + ".exe"}」' not in readme:
+            raise ValueError('启动说明与应用名称不一致')
         if mac:
+            info = plistlib.loads(archive.read(prefix + APP + 'Info.plist'))
+            if any(info.get(key) != APP_NAME for key in ('CFBundleName', 'CFBundleDisplayName')):
+                raise ValueError('Mac 应用名称与文件名不一致')
             for exe in ('EscapeHunt', 'node', 'lan-cert'):
                 check_mac(archive, prefix + APP + 'MacOS/' + exe)
         else:
-            check_windows(archive, prefix + '禁闭逃杀.exe', 2)  # GUI
+            check_windows(archive, prefix + f'{APP_NAME}.exe', 2)  # GUI
             check_windows(archive, prefix + 'runtime/node.exe', 3)  # Console
             check_windows(archive, game + 'desktop/lan-cert.exe', 3)
     print(f'{path.name} 校验通过，共 {len(names)} 个文件')

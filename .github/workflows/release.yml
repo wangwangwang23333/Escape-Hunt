@@ -67,8 +67,8 @@ jobs:
           fi
           cd dist
           shasum -a 256 -c SHA256SUMS.txt
-          mv 禁闭逃杀-Mac.zip Escape-Hunt-Mac-universal.zip
-          mv 禁闭逃杀-Windows.zip Escape-Hunt-Windows-x64.zip
+          mv 客厅主持台-Mac.zip Escape-Hunt-Mac-universal.zip
+          mv 客厅主持台-Windows.zip Escape-Hunt-Windows-x64.zip
           shasum -a 256 Escape-Hunt-*.zip > SHA256SUMS.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -135,7 +135,7 @@ jobs:
             [[ "$actual" == "$COMMIT" ]] || { echo '标签已移动，停止发布'; exit 1; }
             options=(--verify-tag)
           fi
-          gh release create "$TAG" "${options[@]}" --title "禁闭逃杀 · 职业版 $TAG" \
-            --notes '下载对应系统的 ZIP，完整解压，打开「禁闭逃杀」。电脑开房，手机连同一 Wi-Fi 扫码。Windows 支持 x64，Mac 支持 macOS 13.5 以上的 Apple 芯片和 Intel。启动器未经商业签名，Mac 版未公证。请先阅读包内的「先读我」。' \
-            'Escape-Hunt-Mac-universal.zip#Mac 通用版' \
-            'Escape-Hunt-Windows-x64.zip#Windows x64 版' SHA256SUMS.txt
+          gh release create "$TAG" "${options[@]}" --title "客厅主持台 $TAG" \
+            --notes '完整解压后打开「客厅主持台」，在首页选择「禁闭逃杀」「星际之战」或「胡闹运动会」。电脑开房，手机连同一 Wi-Fi 扫码。Windows 支持 x64，Mac 支持 macOS 13.5 以上的 Apple 芯片和 Intel。启动器未经商业签名，Mac 版未公证。请先阅读包内的「先读我」。' \
+            'Escape-Hunt-Mac-universal.zip#客厅主持台 · Mac 通用版' \
+            'Escape-Hunt-Windows-x64.zip#客厅主持台 · Windows x64 版' SHA256SUMS.txt

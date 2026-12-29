@@ -28,6 +28,7 @@ function fixture(t, disk = false) {
     return new Promise((resolve,reject) => {
       const res = new EventEmitter(), frames = [];
       Object.defineProperty(frames, 'views', {value:[]});
+      Object.defineProperty(frames, 'close', {value:() => res.end()});
       res.writeHead = n => { res.status = n; };
       res.write = chunk => {
         if (chunk.startsWith('data: ')) frames.push(JSON.parse(chunk.slice(6)));
@@ -175,6 +176,237 @@ test('存档拒绝未知游戏、跨游戏撤销记录和其他游戏的对局�
   });
   assert.equal((await read()).gameId, 'starwar');
   assert.equal((await run('undo')).capacity, 9);
+});
+
+test('胡闹运动会只接收本桌指令，2 至 6 人入座，人机不占用真人凭据', async t => {
+  const {create, restart} = fixture(t, true);
+  const {state, host, read, call, run, act} = await create({gameId:'sports'});
+  assert.equal(state.capacity, 6);
+  for (const gameId of ['escape-hunt','starwar']) {
+    const other = await create({gameId});
+    await other.run('sport', {op:'start'}, 409);
+    await act(other.host, 'sport', {op:'start', expectedVersion:state.version}, 401);
+  }
+  for (const type of ['start','demo','star','starBot','starNote','advance','sheet','publish']) {
+    await run(type, {op:'start'}, 409);
+  }
+  for (const capacity of [1,2.5,7]) await run('capacity', {capacity}, 400);
+  await run('settings', {capacity:2, prefs:{plaza:false, star:{}}}, 400);
+  await call('/join', {name:'甲', seat:7}, null, 400);
+  await run('capacity', {capacity:2});
+  const bot = (await run('addBot', {seat:6})).players[0];
+  assert.equal(bot.bot, true);
+  await call('/recover', {seat:6, request:true}, null, 403);
+  await run('sport', {op:'start'}, 409);
+  assert.deepEqual((await run('remove', {id:bot.id})).players, []);
+  assert.deepEqual((await run('undo')).players, [bot]);
+  restart();
+  assert.deepEqual((await run('redo')).players, []);
+  const {token} = await call('/join', {name:'甲', seat:6});
+  await act(token, 'fillBots', {expectedVersion:(await read()).version}, 403);
+  const full = await run('fillBots');
+  assert.deepEqual(full.players.map(p => p.seat), [1,6]);
+  await call('/join', {name:'乙'}, null, 409);
+  await run('addBot', {}, 409);
+  await act(token, 'sport', {op:'start', expectedVersion:full.version}, 403);
+  await act(host, 'sport', {op:'start'}, 409);
+  const mixed = await run('sport', {op:'start'});
+  assert.equal(mixed.phase, 'sports');
+  await act(token, 'sport', {op:'auto', expectedVersion:mixed.version}, 403);
+  await act(token, 'reset', {expectedVersion:mixed.version}, 403);
+  await run('reset', {expectedVersion:full.version}, 409);
+  await run('sport', {op:'auto'});
+  assert.deepEqual((await run('reset')).players.map(p => p.seat), [6]);
+  assert.equal((await run('undo')).players.length, 2);
+  restart();
+  assert.equal((await run('redo')).phase, 'lobby');
+  assert.equal((await read(token)).me, full.players[1].id);
+});
+
+test('胡闹运动会支持空房补满 2 至 6 人，重启后仍可代行，存档隔离游戏与人机席位', async t => {
+  const {create, restart} = fixture(t, true);
+  for (let capacity = 2; capacity <= 6; capacity++) {
+    const {call, read, run, code} = await create({gameId:'sports'});
+    await run('capacity', {capacity});
+    const full = await run('fillBots');
+    assert.equal(full.players.length, capacity);
+    assert.ok(full.players.every(p => p.bot && p.ready));
+    const start = await run('sport', {op:'start'});
+    assert.equal(start.sport.stage, 'draft');
+    assert.equal(start.sport.market.length, capacity * 4);
+    await call('/recover', {seat:1, request:true}, null, 403);
+    restart(dir => {
+      const db = createStorage(dir);
+      try {
+        const room = db.load().find(r => r.code === code);
+        const [step] = room.undo;
+        for (const patch of [
+          {capacity:1}, {capacity:7}, {phase:'starwar'}, {gameId:'starwar'},
+          {game:{...room.game, star:{}}}, {game:{sport:{stage:'invalid'}}},
+          {examples:room.examples.slice(0,1)}, {keys:new Map([...room.keys, ['0'.repeat(64), room.examples[0].id]])},
+          {undo:[{...step, type:'star'}]}, {redo:[{...step, flow:{...step.flow, game:room.game}}]}
+        ]) assert.throws(() => db.save({...room,...patch}), {code:'FLOOR_STORAGE'});
+      } finally { db.close(); }
+    });
+    assert.deepEqual((await read()).sport.market, start.sport.market);
+    assert.equal((await run('sport', {op:'auto'})).version, start.version+1);
+  }
+});
+
+test('胡闹运动会两人轮抽和暗选各用自己的手牌，同场可并发，撤销、重做和重启拒绝旧提交', async t => {
+  const {create, restart} = fixture(t, true);
+  const {host, call, read, act, run} = await create({gameId:'sports'});
+  const a = await call('/join', {name:'甲', seat:2});
+  const b = await call('/join', {name:'乙', seat:6});
+  const screen = await call('/events');
+  const owner = await call('/events', null, host);
+  const phone = await call('/events', null, a.token);
+  const lobby = await run('settings', {capacity:2, prefs:{plaza:true}});
+  assert.equal(lobby.plaza, true);
+  let state = await run('sport', {op:'start', pool:'first'});
+  assert.deepEqual([state.rounds,state.phase,state.sport.pool], [4,'sports','first']);
+  assert.equal(state.plaza, undefined);
+  await run('extend', {}, 409);
+  await call('/join', {name:'丙'}, null, 409);
+  await act(a.token, 'leave', {}, 409);
+  for (let i = 0; i < 16; i++) {
+    assert.equal(state.sport.stage, 'draft');
+    const token = state.sport.current === 2 ? a.token : b.token;
+    const {version, sport:{market}} = state;
+    const pick = {op:'draft', id:market[0], expectedVersion:version};
+    await act(token, 'sport', pick);
+    await act(token, 'sport', pick, 409);
+    state = await read(host);
+  }
+  assert.equal(state.sport.stage, 'pick');
+  const teamA = phone.at(-1).sport.self.team;
+  const teamB = (await read(b.token)).sport.self.team;
+  assert.equal(teamA.length, 8);
+  assert.equal(teamB.length, 8);
+  assert.equal(new Set([...teamA, ...teamB]).size, 16);
+  const submit = (token, team, expectedVersion, status) =>
+    act(token, 'sport', {op:'pick', ids:team.slice(0,2), expectedVersion}, status);
+  await submit(host, teamA, state.version, 403);
+  await submit(a.token, teamB, state.version, 400);
+  await submit(a.token, teamA, state.version-1, 409);
+  const partial = await submit(a.token, teamA, state.version);
+  assert.deepEqual(screen.at(-1).sport.ready, [2]);
+  assert.deepEqual(phone.at(-1).sport.self.picked, teamA.slice(0,2));
+  assert.deepEqual((await read(b.token)).sport.self.picked, []);
+  assert.deepEqual(screen.at(-1).sport, owner.at(-1).sport);
+  for (const view of [...screen, ...owner]) {
+    assert.ok(!view.recoveryCode && !view.sport?.self && !view.sport?.teams && !view.sport?.picks);
+  }
+  await submit(a.token, teamA, state.version, 409);
+  await run('sport', {op:'auto', expectedVersion:state.version}, 409);
+  const revealed = await submit(b.token, teamB, state.version);
+  assert.equal(revealed.sport.stage, 'race');
+  const undo = await run('undo');
+  assert.deepEqual(undo.sport.ready, [2]);
+  await submit(b.token, teamB, partial.version, 409);
+  const before = await run('undo');
+  assert.deepEqual(before.sport.ready, []);
+  const restored = await run('redo');
+  assert.deepEqual(restored.sport.ready, [2]);
+  await submit(b.token, teamB, before.version, 409);
+  const reopened = await run('undo');
+  await submit(a.token, teamA, reopened.version);
+  restart();
+  await submit(b.token, teamB, reopened.version, 409);
+  const back = await call('/recover', {seat:6, code:b.state.recoveryCode});
+  await read(b.token, 401);
+  assert.deepEqual(back.state.sport.self.team, teamB);
+  const race = await submit(back.token, teamB, back.state.version);
+  assert.equal(race.sport.stage, 'race');
+  restart();
+  assert.deepEqual((await read()).sport, (await read(host)).sport);
+  assert.equal((await run('reset')).plaza, true);
+  assert.equal((await run('undo')).plaza, undefined);
+  assert.equal((await run('redo')).sport, undefined);
+});
+
+test('胡闹运动会真人最后一条连接断开 180 秒才通知房主，重连或回座使迟到的接管失效', async t => {
+  t.mock.timers.enable({apis:['Date','setTimeout'], now:1740000000000});
+  const tick = ms => t.mock.timers.tick(ms);
+  const {create} = fixture(t);
+  const {host, call, read, run, act} = await create({gameId:'sports'});
+  const a = await call('/join', {name:'甲', seat:1});
+  const b = await call('/join', {name:'乙', seat:6});
+  const events = token => call('/events', null, token);
+  const screen = await events();
+  const player = await events(b.token);
+  const start = await run('sport', {op:'start'});
+  const auto = {op:'auto', seat:1, offline:true, expectedVersion:start.version};
+  tick(180000);
+  assert.deepEqual((await read(host)).offlineSeats, []);
+  const owner = await events(host);
+  const tab1 = await events(a.token);
+  const tab2 = await events(a.token);
+  tab1.close();
+  tick(180000);
+  assert.deepEqual(owner.at(-1).offlineSeats, []);
+  tab2.close();
+  tick(179999);
+  await run('sport', auto, 409);
+  const counts = [screen.length, player.length];
+  tick(1);
+  assert.deepEqual(owner.at(-1).offlineSeats, [1]);
+  assert.equal(owner.at(-1).version, start.version);
+  assert.deepEqual([screen.length, player.length], counts);
+  assert.ok(!('offlineSeats' in screen.at(-1)) && !('offlineSeats' in player.at(-1)));
+  await act(b.token, 'sport', auto, 403);
+  const reconnected = await events(a.token);
+  assert.deepEqual(owner.at(-1).offlineSeats, []);
+  await run('sport', auto, 409);
+  reconnected.close();
+  tick(180000);
+  assert.deepEqual(owner.at(-1).offlineSeats, [1]);
+  const back = await call('/recover', {seat:1, code:a.state.recoveryCode});
+  assert.deepEqual(owner.at(-1).offlineSeats, []);
+  await run('sport', auto, 409);
+  const resumed = await events(back.token);
+  resumed.close();
+  tick(100000);
+  owner.close();
+  tick(180000);
+  const second = await events(host);
+  assert.deepEqual(second.at(-1).offlineSeats, []);
+  tick(180000);
+  assert.deepEqual(second.at(-1).offlineSeats, [1]);
+  const action = await run('sport', auto);
+  assert.equal(action.version, start.version + 1);
+  assert.equal(action.sport.current, 6);
+  await run('reset');
+  const length = second.length;
+  tick(180000);
+  assert.equal(second.length, length);
+  assert.equal((await run('undo')).offlineSeats.length, 0);
+});
+
+test('胡闹运动会全人机极速赛可从轮抽赛至终局，比赛进度和积分在大屏同步', async t => {
+  const {create} = fixture(t);
+  const {call, run} = await create({gameId:'sports'});
+  await run('capacity', {capacity:3});
+  await run('fillBots');
+  const screen = await call('/events');
+  let state = await run('sport', {op:'start', rounds:2, pool:'first'});
+  assert.deepEqual([state.round, state.rounds, state.sport.stage], [1,2,'draft']);
+  const stages = new Set();
+  while (state.phase !== 'ended') {
+    assert.ok(state.version < 1000, '人机未能完成两场比赛');
+    const stage = state.sport.stage;
+    stages.add(stage);
+    state = await run('sport', {op:stage === 'podium' ? 'next' : 'auto'});
+    assert.deepEqual(screen.at(-1).sport, state.sport);
+  }
+  assert.deepEqual([...stages], ['draft','pick','race','podium']);
+  assert.deepEqual([state.phase,state.sport.stage,state.round], ['ended','final',2]);
+  assert.equal(state.sport.rows.length, 3);
+  assert.ok(state.sport.rows.every(row => Number.isFinite(row.total)));
+  await run('sport', {op:'auto'}, 409);
+  assert.notEqual((await run('undo')).phase, 'ended');
+  assert.deepEqual((await run('redo')).sport, state.sport);
+  assert.equal((await run('reset')).phase, 'lobby');
 });
 
 test('星际之战按座位推送暗标和雷区，重启、撤销和回座保留隐私与公开进度', async t => {

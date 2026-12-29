@@ -1,5 +1,5 @@
 // Build using Go 1.21+ with GOOS=windows GOARCH=amd64 CGO_ENABLED=0
-// go build -trimpath -ldflags="-s -w -H=windowsgui" -o "禁闭逃杀.exe" .
+// go build -trimpath -ldflags="-s -w -H=windowsgui" -o "客厅主持台.exe" .
 package main
 
 import (
@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	title    = "禁闭逃杀 · 主持台"
+	title    = "客厅主持台"
 	class    = "EscapeHunt.LocalDesk.v1"
 	wmUpdate = 0x8001 // WM_APP + 1
 	wmReopen = 0x8002

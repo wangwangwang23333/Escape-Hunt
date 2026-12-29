@@ -5,7 +5,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { serialize, deserialize } = require('node:v8');
-const { DEFAULT_GAME, ESCAPE_HUNT, STARWAR, getGame } = require('../public/games.js');
+const { DEFAULT_GAME, ESCAPE_HUNT, STARWAR, SPORTS, getGame } = require('../public/games.js');
 const { DEMO_SEATS } = require('../public/seats.js');
 const { createHash, randomUUID } = require('node:crypto');
 
@@ -15,6 +15,7 @@ const access = require('./access.cjs');
 const starwar = require('./starwar.cjs');
 const starSettings = require('./star-settings.cjs');
 const starNotes = require('./star-notes.cjs');
+const sports = require('./sports.cjs');
 const MAIN = 'rooms.sqlite', BACKUP = 'rooms.backup.sqlite';
 const APP = 0x46444b31;
 const SCHEMA = 1;
@@ -90,17 +91,17 @@ function digest(bytes) {
 }
 
 function validateGameState(state, game, players) {
-  requireValid(Number.isInteger(state.capacity) && state.capacity >= 1 && state.capacity <= game.maxSeats);
+  requireValid(Number.isInteger(state.capacity) && state.capacity >= game.minPlayers && state.capacity <= game.maxSeats);
   if (game.id === ESCAPE_HUNT) {
     requireValid(['lobby','talk','turn','playback','rations','items','dice','review','ended'].includes(state.phase));
-    requireValid(!Object.hasOwn(state.game, 'star'));
+    requireValid(!Object.hasOwn(state.game, 'star') && !Object.hasOwn(state.game, 'sport'));
     return;
   }
   requireValid(!state.guided && !state.sheets.size && Array.isArray(state.examples));
   const roster = new Map(players);
   const seats = new Set([...players.values()].map(p => p.seat));
   for (const p of state.examples) {
-    requireValid(game.id === STARWAR && p.bot === true && p.ready === true && p.score === 0 &&
+    requireValid((game.id === STARWAR || game.id === SPORTS) && p.bot === true && p.ready === true && p.score === 0 &&
       typeof p.id === 'string' && p.id && p.id !== 'host' && !roster.has(p.id) && typeof p.name === 'string' &&
       Number.isInteger(p.seat) && p.seat >= 1 && p.seat <= game.maxSeats && !seats.has(p.seat));
     roster.set(p.id, p);
@@ -109,6 +110,17 @@ function validateGameState(state, game, players) {
   requireValid(state.capacity >= roster.size);
   requireValid(state.prefs == null || (game.id === STARWAR ? starSettings.validPrefs(state.prefs) :
     typeof state.prefs.plaza === 'boolean' && Object.keys(state.prefs).length === 1));
+  if (game.id === SPORTS) {
+    requireValid(validClock(state, false));
+    requireValid(Object.keys(state.game).every(key => ['avatarRevision','sport'].includes(key)));
+    if (state.phase === 'lobby') {
+      requireValid(state.round === 0 && state.rounds === 0 && !Object.hasOwn(state.game, 'sport'));
+    } else {
+      requireValid(roster.size >= game.minPlayers && ['sports','ended'].includes(state.phase) &&
+        sports.valid(state, roster));
+    }
+    return;
+  }
   // A saved checkpoint holds the time left, never a running timer handle.
   requireValid(validClock(state, starSettings.seconds(state, players) > 0));
   requireValid(Object.keys(state.game).every(key => ['avatarRevision','star','botIntel'].includes(key)));
@@ -174,9 +186,10 @@ function validate(room, code) {
     requireValid((step.gameId ?? DEFAULT_GAME) === room.gameId && !Object.hasOwn(step.flow, 'gameId'));
     if (game.id !== ESCAPE_HUNT) {
       const setting = ['settings','capacity'].includes(step.type) ||
-        (game.id === STARWAR && ['addBot','fillBots','remove'].includes(step.type));
+        ((game.id === STARWAR || game.id === SPORTS) && ['addBot','fillBots','remove'].includes(step.type));
       requireValid(setting ? step.flow.phase === 'lobby' :
-        game.id === STARWAR && ['star','starBot','reset'].includes(step.type));
+        (game.id === STARWAR && ['star','starBot','reset'].includes(step.type)) ||
+        (game.id === SPORTS && ['sport','reset'].includes(step.type)));
       validateGameState(step.flow, game, room.players);
       if (Object.hasOwn(step, 'personal')) {
         requireValid(step.type === 'reset' && Array.isArray(step.personal));
@@ -192,7 +205,7 @@ function validate(room, code) {
     seats.add(p.seat);
   }
   for (const [id,p] of room.players) {
-    requireValid(id === p.id && typeof p.name === 'string' && (game.id !== STARWAR || !p.bot));
+    requireValid(id === p.id && typeof p.name === 'string' && (game.id === ESCAPE_HUNT || !p.bot));
   }
   let hosts = 0;
   for (const [key,id] of room.keys) {
