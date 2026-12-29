@@ -143,6 +143,20 @@ test('亮牌从起点开始，手机和投屏在动画中暂不出现下一个�
   assert.match(sportsView(next,false,true),/data-act="sportChoose"/);
 });
 
+test('运动会动画中手机、房主和投屏仍可查看全员技能，不能提前出手',()=>{
+  for(const stage of ['pick','race']){
+    const frame=openingFrame(snapshot(1,stage),snapshot(2));
+    for(const [host,phone] of [[true,false],[false,false],[false,true]]){
+      const html=sportsView(frame,host,phone,{presenting:true});
+      const button=html.match(/<button[^>]*data-act="sportLineup"[^>]*>/)?.[0];
+      assert.ok(button);
+      assert.doesNotMatch(button,/disabled/);
+      assert.doesNotMatch(html,/data-act="sportChoose"/);
+      if(host)assert.match(html,/data-act="sportAuto"[^>]*disabled/);
+    }
+  }
+});
+
 test('真人和三名人机连续行动时，慢端依次播放所有回合，重复投递不抢进度',async()=>{
   const {controller,commits,shown,finish}=setup(snapshot(1));
   for(let i=2;i<=5;i++){

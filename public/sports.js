@@ -99,7 +99,7 @@ export function sportPreview(s){
 function runners(s,presenting,sign=''){
   const g=s.sport;
   return '<section class="sp-order"><h3>行动顺序'+sign+
-    btn('sportLineup','全员技能','sp-look','skill',presenting?'disabled':'')+'</h3>'+
+    btn('sportLineup','全员技能','sp-look','skill','aria-haspopup="dialog"')+'</h3>'+
     '<div class="sp-runners" data-count="'+g.runners.length+'">'+g.runners.map(r=>{
       const extra=g.self?.powers.find(p=>p.id===r.id)?.abilities.filter(id=>id!==r.id).map(id=>athletes[id].name);
       const title=athletes[r.id].name;
