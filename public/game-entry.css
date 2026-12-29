@@ -30,12 +30,47 @@
 .hero[data-game=starwar] .comic-tag{background:#6be2dc;color:#0e2242}
 .hero[data-game=starwar] .comic-tag i{background:repeating-linear-gradient(90deg,#153053 0 21%,transparent 21% 35%)}
 .hero[data-game=starwar] .ribbon{box-shadow:-5px 0 #70ede2}
+.hero[data-game=forest]{
+  background:#103935 url(/forest.svg) 61% 50% / cover no-repeat;border-color:#448574
+}
+.hero[data-game=forest] h1{
+  color:#fffae5;-webkit-text-stroke-color:currentColor;text-shadow:0 .4cqw #104234,.22cqw .62cqw #082d27;
+  filter:drop-shadow(0 .26cqw .4cqw #051d1b80)
+}
+.hero[data-game=forest] h1 span{color:#ffcf69;-webkit-text-stroke-color:currentColor}
+.hero[data-game=forest] .comic-tag{background:#c0f2c8;color:#0a3e33}
+.hero[data-game=forest] .comic-tag i{background:repeating-linear-gradient(90deg,#16644f 0 21%,transparent 21% 35%)}
+.hero[data-game=forest] .ribbon{background:#113932;color:#f4ffe5;box-shadow:-5px 0 #ffc25c}
 .game-caption{color:#a4e6f0;font-size:14px;font-weight:650;margin-bottom:10px}
 .launch [data-join-game] .hero{min-height:0;aspect-ratio:2.5;border-radius:12px}
 .launch [data-join-game] .hero h1{margin:0;font-size:13cqw;text-align:left}
 .launch [data-join-game] .hero .party{max-height:115%}
 .mobile .launch>h1{margin-top:0}
 .mobile .launch>h1+p{font-size:14px;margin-top:0}
+@media(min-width:716px) and (max-width:950px){
+  .df-lobby[data-game=forest] .hero{min-height:132px}
+  .df-lobby[data-game=forest] .bot-tools{width:auto;margin-left:auto}
+  .df-lobby[data-game=forest] .slots{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:715px){
+  .df-lobby[data-game=forest] .slots{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:950px){
+  .df-lobby[data-game=forest] .person.filled{
+    display:grid;grid-template-columns:34px auto 1fr;gap:1px 5px;padding:5px 7px
+  }
+  .df-lobby[data-game=forest] .person>.avatar{grid-row:1/3;width:34px}
+  .df-lobby[data-game=forest] .person .df-name{
+    grid-column:2/4;grid-row:1;display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden
+  }
+  .df-lobby[data-game=forest] .person em .ico{display:none}
+}
+@media(min-width:1201px){
+  .df-lobby[data-game=forest] .slots{grid-template-columns:repeat(7,minmax(0,1fr))}
+  .df-lobby[data-game=forest] .person.filled{padding-inline:.54vw;column-gap:.36vw}
+  .df-lobby[data-game=forest] .person>.avatar{width:clamp(30px,2.65vw,52px)}
+  .df-lobby[data-game=forest] .person em .ico{display:none}
+}
 @media(min-width:951px){
   .df-lobby[data-game=starwar] .slots{grid-template-columns:repeat(3,minmax(0,1fr))}
   .df-lobby[data-game=starwar] .person{min-height:clamp(58px,8svh,96px);padding-block:clamp(6px,.95svh,11px)}

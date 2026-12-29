@@ -111,6 +111,11 @@ function validateGameState(state, game, players) {
   requireValid(state.prefs == null || (game.id === STARWAR ? starSettings.validPrefs(state.prefs) :
     game.id === SPORTS ? sports.validPrefs(state.prefs) :
     typeof state.prefs.plaza === 'boolean' && Object.keys(state.prefs).length === 1));
+  if (game.lobbyOnly) {
+    requireValid(state.phase === 'lobby' && state.round === 0 && state.rounds === 0 && validClock(state, false));
+    requireValid(Object.keys(state.game).every(key => key === 'avatarRevision'));
+    return;
+  }
   if (game.id === SPORTS) {
     const sport = state.game.sport;
     requireValid(validClock(state, sport?.stage === 'podium' && sport.autoNext === true));

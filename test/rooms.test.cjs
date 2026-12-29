@@ -66,8 +66,8 @@ test('配置与邀请二维码仅使用本机加入链接，拒绝跨站写入�
   const {origin, code} = await setup(t);
   const config = await (await fetch(origin + '/api/config')).json();
   assert.equal(config.base, origin);
-  assert.deepEqual(config.gameIds, ['escape-hunt','starwar','sports']);
-  assert.deepEqual(config.playableGames, config.gameIds);
+  assert.deepEqual(config.gameIds, ['escape-hunt','starwar','sports','forest']);
+  assert.deepEqual(config.playableGames, ['escape-hunt','starwar','sports']);
   assert.equal(config.lan, false);
   assert.equal(typeof config.serverTime, 'number');
   const homepage = await (await fetch(origin + '/')).text();

@@ -44,3 +44,18 @@ test('手机左上角和大厅座位均按玩家的自选头像展示，座号�
     assert.match(view,/data-face="meme-3"/);
   }
 });
+
+test('14 个座位都有独立的默认头像和广场小人，玩家选图后优先使用自选头像',async()=>{
+  const {avatar}=await import('../public/avatars.js');
+  const {sprite,seatFace}=await import('../public/plaza-sprites.js');
+  const seats=Array.from({length:14},(_,i)=>i+1);
+  assert.equal(new Set(seats.map(n=>avatar(n))).size,14);
+  assert.equal(new Set(seats.map(n=>sprite(n))).size,14);
+  for(const n of seats.slice(10)){
+    assert.match(avatar(n),/<svg/);
+    assert.equal(avatar(n).replace('data-face="default"','data-face="'+seatFace(n)+'"'),avatar(1,false,seatFace(n)));
+    assert.equal(sprite(n),sprite(1,seatFace(n)));
+    assert.equal(avatar(n,false,'original-3'),avatar(3,false,'original-3'));
+    assert.equal(sprite(n,'meme-1'),sprite(1,'meme-1'));
+  }
+});

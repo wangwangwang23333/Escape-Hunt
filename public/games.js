@@ -4,11 +4,13 @@ import {MAX_SEATS} from './seats.js';
 export const ESCAPE_HUNT='escape-hunt';
 export const STARWAR='starwar';
 export const SPORTS='sports';
+export const FOREST='forest';
 export const DEFAULT_GAME=ESCAPE_HUNT;
 const catalog=[
   {id:ESCAPE_HUNT,name:'禁闭逃杀',label:'职业版',maxSeats:MAX_SEATS},
   {id:STARWAR,name:'星际之战',label:'StarWar',maxSeats:9},
-  {id:SPORTS,name:'胡闹运动会',label:'欢乐竞速',minPlayers:2,maxSeats:6}
+  {id:SPORTS,name:'胡闹运动会',label:'欢乐竞速',minPlayers:2,maxSeats:6},
+  {id:FOREST,name:'森林之战',label:'森林进化论',maxSeats:14}
 ];
 
 // A new entry gets the common lobby.

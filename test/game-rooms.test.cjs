@@ -96,6 +96,59 @@ test('同一服务按房号识别游戏，旧客户端默认禁闭逃杀，加�
   assert.equal((await star.read()).phase, 'lobby');
 });
 
+test('森林之战支持 14 号入座、换座和回座，满 14 人后拒绝新成员', async t => {
+  const {create} = fixture(t);
+  const {state, call, run, act, read} = await create({gameId:'forest'});
+  assert.equal(state.capacity, 14);
+  await run('capacity', {capacity:15}, 400);
+  await call('/join', {name:'甲', seat:15}, null, 400);
+  const {token} = await call('/join', {name:'甲', seat:14});
+  await act(token, 'seat', {seat:15}, 400);
+  await act(token, 'seat', {seat:13});
+  const moved = await act(token, 'seat', {seat:14});
+  assert.equal(moved.players[0].seat, 14);
+  for (let n=1; n<14; n++) await call('/join', {name:'玩家'+n});
+  assert.equal((await read()).players.length, 14);
+  await call('/join', {name:'满员'}, null, 409);
+  await call('/recover', {seat:15, request:true}, null, 400);
+  const back = await call('/recover', {seat:14, code:moved.recoveryCode});
+  assert.equal(back.state.me, moved.me);
+  await read(token, 401);
+});
+
+test('森林之战复用座位和语音设置，拒绝其他游戏的对局指令和存档', async t => {
+  const {create, restart} = fixture(t, true);
+  const {host, read, call, act, run} = await create({gameId:'forest'});
+  const screen = await call('/events');
+  const {token} = await call('/join', {name:'甲', seat:14});
+  await act(token, 'avatar', {avatar:'toon-3'});
+  await act(token, 'ready', {ready:true});
+  const saved = await run('settings', {capacity:3, prefs:{plaza:true}});
+  assert.equal(screen.at(-1).plaza, true);
+  assert.equal(screen.at(-1).players[0].ready, true);
+  assert.ok(screen.every(s => s.gameId === 'forest' && s.phase === 'lobby' && !s.recoveryCode));
+  for (const type of ['start','demo','addBot','fillBots','star','sport','reset']) {
+    await run(type, {op:'start'}, 409);
+  }
+  await run('settings', {capacity:3, prefs:{plaza:true, sport:{}}}, 400);
+  assert.deepEqual(await read(host), saved);
+  restart(dir => {
+    const storage = createStorage(dir);
+    try {
+      const [room] = storage.load();
+      for (const change of [
+        {phase:'ended'}, {round:1, rounds:1}, {rounds:2}, {deadline:Date.now()}, {remaining:1000},
+        {game:{star:{}}}, {game:{sport:{}}}, {game:{botIntel:new Map()}}
+      ]) assert.throws(() => storage.save({...room,...change}), {code:'FLOOR_STORAGE'});
+    } finally { storage.close(); }
+  });
+  const player = await read(token);
+  assert.deepEqual([player.gameId,player.capacity,player.plaza], ['forest',3,true]);
+  assert.deepEqual([player.players[0].seat,player.players[0].avatar], [14,'toon-3']);
+  assert.equal((await run('undo')).capacity, 14);
+  assert.equal((await run('redo')).plaza, true);
+});
+
 test('星际之战拒绝禁闭逃杀指令、旧版演示、职业设置和越界座号', async t => {
   const {create} = fixture(t);
   const {call, run, act, host, read} = await create({gameId:'starwar'});

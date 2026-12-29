@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800">
+  <defs>
+    <radialGradient id="sky" cx="66%" cy="45%" r="61%">
+      <stop stop-color="#fff1a4"/><stop offset=".32" stop-color="#e5bc6f"/>
+      <stop offset=".65" stop-color="#508d77"/><stop offset="1" stop-color="#0d4843"/>
+    </radialGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#fffce6"/><stop offset="1" stop-color="#ffdb72"/>
+    </linearGradient>
+    <linearGradient id="ridge" x2="0" y2="1">
+      <stop stop-color="#147164"/><stop offset="1" stop-color="#427f60"/>
+    </linearGradient>
+    <linearGradient id="shade">
+      <stop stop-color="#032724"/><stop offset=".7" stop-color="#053a33" stop-opacity="0"/>
+    </linearGradient>
+    <path id="fir" d="M-3 0l1-19-28 8 12-14-16 6 24-29-16 6 14-16-9 3 15-23-11 6 13-24-7 3 11-37 11 37-7-3 13 24-11-6 15 23-9-3 14 16-16-6 24 29-16-6 12 14-28-8 1 19Z"/>
+    <g id="grove">
+      <use href="#fir"/><use href="#fir" transform="translate(32 5) scale(.72)"/>
+      <use href="#fir" transform="translate(66 2) scale(1.36)"/>
+      <use href="#fir" transform="translate(100 0) scale(.9)"/>
+      <use href="#fir" transform="translate(138 4) scale(1.14)"/>
+      <use href="#fir" transform="translate(163 5) scale(.74)"/>
+    </g>
+    <path id="bird" d="M-20-8Q-5-6 0 1Q7-11 22-12Q7-5 1 7Z"/>
+    <path id="spark" d="M0-7 1-1 5 0 1 1 0 7-1 1-5 0-1-1Z"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1200v800H0z"/>
+  <circle cx="806" cy="378" r="186" fill="#ffe7a6" opacity=".24"/>
+  <circle cx="806" cy="378" r="162" fill="url(#sun)"/>
+  <g fill="#fff4b6" opacity=".78">
+    <path d="M412 328l52-3 37-11 55 3 32-5 35 9 81 7zm412-83 130-12 35 4 55 8zm-8 87 118-2 28-7 43 6 69 3z"/>
+    <path d="M578 371h192l-110-6-22 3zm149 44h266l-97-7-56 4z"/>
+  </g>
+  <g fill="#275449">
+    <use href="#bird" transform="translate(617 279) rotate(-18) scale(.86)"/>
+    <use href="#bird" transform="translate(683 305) rotate(12) scale(.54)"/>
+    <use href="#bird" transform="translate(571 305) rotate(4) scale(.48)"/>
+    <use href="#bird" transform="translate(704 270) rotate(-9) scale(.34)"/>
+  </g>
+  <path fill="#b6b671" d="M0 205 228 312 410 236 516 334 635 385 701 365 825 442 1038 330 1160 250 1200 246V800H0Z"/>
+  <path fill="#7ba379" d="M0 296 181 306 403 404 593 361 655 403 728 423 801 477 976 391 1061 324 1200 297V800H0Z"/>
+  <path fill="#458b70" d="M0 180 456 401 602 424 668 466 734 472 774 487 943 418 1067 385 1200 252V800H0Z"/>
+  <g fill="#367c66">
+    <use href="#grove" transform="translate(387 454) scale(.6)"/><use href="#grove" transform="translate(501 479) scale(.45)"/>
+    <use href="#grove" transform="translate(587 491) scale(.36)"/><use href="#grove" transform="translate(646 506) scale(.3)"/>
+    <use href="#grove" transform="translate(958 461) scale(.7)"/><use href="#grove" transform="translate(1058 424) scale(.88)"/>
+  </g>
+  <path fill="url(#ridge)" d="M0 271Q262 285 424 438L569 465 732 518 862 479 1027 422 1200 188V800H0Z"/>
+  <path fill="#c2c775" d="M514 508Q563 501 731 517L607 526 738 531 519 549 711 564 354 611Z"/>
+  <g fill="#125c50">
+    <use href="#grove" transform="translate(201 454) scale(1.44)"/><use href="#grove" transform="translate(399 490) scale(1.06)"/>
+    <use href="#grove" transform="translate(533 542) scale(.74)"/><use href="#grove" transform="translate(1007 448) scale(1.14)"/>
+    <use href="#fir" transform="translate(1130 411) scale(2.3)"/>
+    <path d="M0 396 391 468 740 590 1200 460V800H0Z"/>
+  </g>
+  <g fill="#0a443d">
+    <use href="#grove" transform="translate(45 390) scale(2.33)"/><use href="#grove" transform="translate(332 573) scale(1.4)"/>
+    <use href="#fir" transform="translate(1068 482) scale(2.21)"/><use href="#fir" transform="translate(993 497) scale(1.59)"/>
+    <path d="M0 345Q391 575 528 559L677 628 994 460 1200 415V800H0Z"/>
+  </g>
+  <path fill="url(#shade)" d="M0 0h1200v800H0z"/>
+  <!-- A stag at the edge of the clearing. -->
+  <g fill="#103b36">
+    <path d="M772 364L747 368 736 357 760 342 776 321 805 316 798 308 830 304Q822 322 807 326L819 353 845 373Q865 383 901 382 936 380 945 393L965 379Q965 396 949 407L942 427 962 462 952 513 958 523 937 522 944 513 947 468 914 436 897 471 899 513 904 522 885 522 890 514 883 465 893 424Q847 437 827 428L812 463 809 512 815 521 796 521 800 512 798 464 802 425 786 456 772 510 776 521 756 521 763 510 772 452 780 413 766 417 775 397 762 403 772 382 764 390Z"/>
+    <path d="M784 326Q761 320 759 299Q779 306 784 326"/>
+    <g fill="none" stroke="#103b36" stroke-linecap="round">
+      <path stroke-width="8" d="M799 324Q791 297 829 285T876 227M780 324Q792 294 756 284T699 240"/>
+      <path stroke-width="5" d="M823 287Q808 271 819 238M844 278Q871 272 898 244M860 259Q849 252 853 216M775 294Q790 265 773 243M744 280Q739 251 750 224M720 266Q712 267 682 249"/>
+      <path stroke-width="3.5" d="M814 263L799 245M746 243L732 230M876 264L897 262M762 287L738 296M830 284Q840 276 841 257"/>
+    </g>
+    <path fill="#49765a" d="M778 369 789 354 783 390 797 379 783 409 786 393 774 399ZM829 372Q840 386 893 386L907 392 860 391Z"/>
+    <path fill="#ffe095" d="M765 342l10-4-3 5z"/>
+  </g>
+  <path fill="#072e2d" d="M0 383Q202 494 310 556L559 653 695 603 675 574 718 564 677 540 715 517 835 509 928 519 1041 469 1200 459V800H0Z"/>
+  <path fill="#487b58" d="M677 540 715 515 837 508 933 518 888 525 796 519 714 528Z"/>
+  <path fill="#26594d" d="M685 542 750 530 737 541 789 537 731 560Z"/>
+  <g fill="#062825">
+    <use href="#fir" transform="translate(1158 580) scale(4.6)"/>
+    <use href="#fir" transform="translate(1041 717) scale(2.28)"/>
+    <use href="#grove" transform="translate(427 792) scale(1.14)"/>
+    <path d="M0 0H104Q146 357 60 495L401 722 835 724 1200 500V800H0Z"/>
+    <path d="M0 0H458L357 48 222 60 321 122 224 99 118 68 59 152 0 175ZM1200 0H989L904 76 1001 49 1126 72 1002 156 1159 100Z"/>
+  </g>
+  <g fill="#ebea92">
+    <use href="#spark" x="526" y="292"/><use href="#spark" x="658" y="478"/><use href="#spark" x="458" y="586"/>
+    <use href="#spark" x="1034" y="341"/><use href="#spark" x="997" y="547"/><use href="#spark" x="240" y="155"/>
+    <circle cx="567" cy="527" r="3"/><circle cx="581" cy="412" r="2"/><circle cx="705" cy="446" r="3"/>
+    <circle cx="1085" cy="363" r="3"/><circle cx="1033" cy="419" r="2"/><circle cx="1078" cy="472" r="4"/>
+    <circle cx="799" cy="594" r="3"/><circle cx="920" cy="552" r="2"/><circle cx="735" cy="628" r="2"/>
+  </g>
+</svg>

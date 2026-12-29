@@ -1,5 +1,5 @@
 import {btn,esc,icon,num} from './shared.js';
-import {sprite} from './plaza-sprites.js';
+import {sprite,seatFace} from './plaza-sprites.js';
 import {avatarArt,avatarNames,tenthPortrait} from './avatar-art.js';
 
 // A seat may be at zero HP while still able to heal. The server marks shadows
@@ -62,12 +62,13 @@ export function faceId(id) {
   return typeof id==='string'&&/^(?:original-(?:[1-9]|10)|(?:toon|meme)-(?:[1-9]|1[0-2]))$/.test(id)?id:'default';
 }
 export function avatar(n,shadow=false,choice) {
-  const id=faceId(choice),original=id.startsWith('original-');
-  const portrait=original?Number(id.slice(9)):n;
-  const index=portrait===10?1:portrait;
+  const id=faceId(choice);
+  const face=id==='default'?seatFace(n):id;
+  const portrait=face.startsWith('original-')?Number(face.slice(9)):0;
+  const index=portrait>=1&&portrait<=9?portrait:1;
   const x=(index-1)%3*50, y=Math.floor((index-1)/3)*50;
   const attrs=shadow?'role="img" aria-label="暗影" title="暗影" class="avatar avatar-shadow"':'aria-hidden="true" class="avatar"';
-  const art=id==='default'||original?(portrait===10?tenthPortrait:''):avatarArt(id);
+  const art=portrait?(portrait===10?tenthPortrait:''):avatarArt(face);
   return '<span '+attrs+' data-face="'+id+'" style="--x:'+x+'%;--y:'+y+'%">'+art+(shadow?ghost:'')+'</span>';
 }
 

@@ -6,6 +6,7 @@ const {homePath,canCreate}=require('../public/game-entry.js');
 const {home,header,entry,board,phoneView}=require('../public/views.js');
 const {phoneTabs}=require('../public/handset.js');
 const {createForm,screenForm}=require('../public/access.js');
+const {settings}=require('../public/match-settings.js');
 const star=getGame('starwar');
 
 test('只有建房时选择游戏，加入和投屏沿用房号，最近的房间单独显示游戏名',()=>{
@@ -25,7 +26,35 @@ test('只有建房时选择游戏，加入和投屏沿用房号，最近的房�
   assert.doesNotMatch(home(null,true,star),/tutorial.html|team.png|自动结算/);
   assert.match(home(null,true,star),/规则与道具/);
   assert.ok(!canCreate(star,{gameIds:['escape-hunt','starwar']}));
-  assert.doesNotMatch(entry('1234','')+screenForm('1234'),/gameId|chooseGame|禁闭逃杀|星际之战/);
+  assert.doesNotMatch(entry('1234','')+screenForm('1234'),/gameId|chooseGame|禁闭逃杀|星际之战|胡闹运动会|森林之战/);
+});
+
+test('森林之战可建房和投屏，14 席大厅仅提供座位和语音功能',()=>{
+  const game=getGame('forest'),config={gameIds:['forest'],playableGames:[]};
+  assert.deepEqual(['escape-hunt','starwar','sports','forest'].map(id=>getGame(id).maxSeats),[10,9,6,14]);
+  assert.equal(game.lobbyOnly,true);
+  assert.equal(homePath(game),'/?game=forest');
+  assert.ok(canCreate(game,config));
+  assert.ok(!canCreate(game,{gameIds:['escape-hunt','starwar','sports']}));
+  assert.match(createForm(game),/仅开放大厅/);
+  const s={code:'1234',gameId:'forest',phase:'lobby',capacity:14,players:[{id:'a',seat:14,name:'甲',ready:true}]};
+  const form=settings({},s);
+  assert.match(form,/<option value="14" selected>14 人/);
+  assert.doesNotMatch(form,/<option value="15"/);
+  for(const host of [true,false]){
+    const html=header(s,host,false)+board(s,host,config,'/join/1234');
+    assert.match(html,/森林之战/);
+    assert.match(html,/仅开放大厅/);
+    assert.equal(html.match(/class="person( filled)?"/g).length,14);
+    assert.equal(html.includes('data-act="settings"'),host);
+    assert.doesNotMatch(html,/data-act="(start|demo|starStart|sportSetup|addBot|fillBots)"/);
+  }
+  const phone={...s,me:'a',plaza:true};
+  const html=phoneView(phone);
+  assert.equal(html.match(/data-act="seat"/g).length,14);
+  assert.match(html,/14 号我的座位/);
+  assert.deepEqual(phoneTabs(phone).map(([tab])=>tab),['home','plaza']);
+  assert.deepEqual(phoneTabs({...phone,plaza:false}).map(([tab])=>tab),['home']);
 });
 
 test('新前端配合未重启的旧服务时，阻止将星际之战误建成禁闭逃杀',()=>{

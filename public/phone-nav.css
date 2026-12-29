@@ -102,3 +102,13 @@
 .drink-targets{display:grid;gap:6px}
 .drink-targets span{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;background:#0f1e33;padding:8px 10px;border-radius:10px;color:#c1d6ee;font-size:14px;font-variant-numeric:tabular-nums}
 .drink-targets b{color:#a8f7e8;font-weight:600}
+
+/* Keep the last seats and the ready button within reach in larger rooms. */
+.mobile .chairs:has(>:nth-child(11)) button{min-height:clamp(46px,6.8svh,68px);padding-block:5px}
+.return-grid:has(>:nth-child(11)){grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.return-grid:has(>:nth-child(11)) button{
+  display:grid;grid-template-columns:36px minmax(0,1fr);column-gap:6px;
+  min-height:50px;padding:5px 7px;text-align:left
+}
+.return-grid:has(>:nth-child(11)) .avatar{grid-row:1/3}
+.return-grid:has(>:nth-child(11)) b{text-align:left;font-size:18px;line-height:1}

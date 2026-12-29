@@ -304,6 +304,37 @@ test('10 人可进入同一间房，隔墙或超过半径都收不到，开门�
   await audio(a,peers,rest);
 });
 
+test('森林之战 14 人可同时加入广场和同一私聊间，11–14 号按听距传声',async t=>{
+  const {host,join}=await table(t,14,undefined,false,'forest');
+  await host('settings',{capacity:14,prefs:{plaza:true}});
+  const peers=await Promise.all(Array.from({length:14},(_,i)=>join(i+1)));
+  const last=peers.at(-1);
+  await Promise.all(peers.map(p=>voice(p)));
+  await Promise.all(peers.map(p=>until(p,w=>w.people.length===14&&w.people.every(q=>q.listen))));
+  const square=last.world.people;
+  assert.equal(new Set(square.map(q=>q.x+','+q.y)).size,14);
+  assert.ok(square.every(q=>q.zone==='square'&&q.x>=26&&q.x<=454&&q.y>=219&&q.y<=426));
+  for(const sender of peers.slice(10)){
+    const {x,y}=self(sender.world);
+    const heard=peers.filter(p=>{
+      const q=self(p.world);
+      return p!==sender&&Math.hypot(q.x-x,q.y-y)<=sender.world.radius;
+    });
+    assert.ok(heard.length>0&&heard.length<13);
+    await audio(sender,peers,heard);
+  }
+  for(const p of peers)send(p,'door',{door:'b'});
+  await Promise.all(peers.map(p=>zone(p,'b')));
+  await until(last,w=>w.booths.b.count===14);
+  const booth=last.world.people;
+  assert.equal(new Set(booth.map(q=>q.x+','+q.y)).size,14);
+  assert.ok(booth.every(q=>q.x>=180&&q.x<=300&&q.y>=96&&q.y<=145));
+  await walk(last,240,120);
+  await Promise.all(peers.map(p=>voice(p)));
+  await until(last,w=>w.listeners.length===13);
+  await audio(last,peers,peers.slice(0,13));
+});
+
 test('当事人单独行动，投票且完成行动才可互听。撤销、重做、代过及下一轮同步分区',async t=>{
   const {join,host,sheet,act}=await table(t,4);
   const a=await join(1),b=await join(2),c=await join(3),d=await join(4),all=[a,b,c,d];

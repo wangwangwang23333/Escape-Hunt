@@ -1,6 +1,5 @@
 import {getGame} from './games.js';
 import {cover} from './game-entry.js';
-import {MAX_SEATS} from './seats.js';
 import {avatar} from './avatars.js';
 // The personal code, approval ticket and credential are never placed in a URL.
 export function recoveryUI({query,esc,number,dialog,modal,request,notify,perform,room,clock,accept}){
@@ -30,7 +29,7 @@ export function recoveryUI({query,esc,number,dialog,modal,request,notify,perform
     }
     if(show){
       dialog('找回原座',seats(s));modal.dataset.kind='choose-seat';
-    }else if(s.phase!=='lobby'||s.players.length>=(s.capacity||MAX_SEATS)){
+    }else if(s.phase!=='lobby'||s.players.length>=(s.capacity||game.maxSeats)){
       launch.innerHTML='<i class="corners"></i><div class="eyebrow">'+esc(game.name)+' · 房间 '+code+' · '+(s.phase==='lobby'?'已满座':s.phase==='ended'?'已结束':'进行中')+'</div><h1>找回原座</h1>'+
         seats(s)+'<button type="button" class="text-link" data-act="changeRoom">换个房间</button>';
       return true;

@@ -1,7 +1,6 @@
 import {starStage} from './star-rules.js';
 import {getGame,STARWAR,SPORTS} from './games.js';
 import {sportStages} from './sport-rules.js';
-import {MAX_SEATS} from './seats.js';
 import {forecastsLeft} from './role-limits.js';
 import {btn,icon,num,esc,stages,done,seat,publicJobs,publicJobTag,seatJob,hpTone} from './shared.js';
 import {jobButton,jobTarget} from './skill-card.js';
@@ -108,7 +107,7 @@ export function publicNow(s) {
   const tags=[s.guided&&gas.length?'<span class="pi-gas">毒气 <b>'+esc(gas.join(' · '))+'</b></span>':'',
     s.flags.length?'<span>标记 <b>'+esc(s.flags.join(' · '))+'</b></span>':''].join('');
   const check=['items','rations'].includes(s.phase)&&c?.[s.phase];
-  const progress=l?s.players.length+' / '+(s.capacity||MAX_SEATS)+' 已入座':draw?s.initiative.revealed.length+' / '+s.players.length+' 已抽':
+  const progress=l?s.players.length+' / '+(s.capacity||getGame(s.gameId).maxSeats)+' 已入座':draw?s.initiative.revealed.length+' / '+s.players.length+' 已抽':
     s.swapPending?'':s.phase==='turn'?s.finished.length+' / '+s.players.length+' 完成':opening?c.ready.length+' / '+s.players.length+' 就绪':
     s.discussion?s.discussion.confirmed.length+' / '+s.discussion.total+' 已结束':
     check?check.confirmed.length+' / '+check.required.length+' 已确认':'';

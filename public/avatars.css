@@ -1,5 +1,5 @@
 /* Keep the portrait's box unchanged, including compact turn and ranking rows. */
-.avatar:is([data-face^="toon-"],[data-face^="meme-"],:has(>.seat-ten)){background-image:none}
+.avatar[data-face]:has(>svg:not(.sh-ghost)){background-image:none}
 .avatar[data-face]>svg:not(.sh-ghost){
   display:block;width:100%;height:100%;border-radius:inherit;pointer-events:none
 }

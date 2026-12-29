@@ -127,7 +127,7 @@ function lobbyControls(game,s,host,prefs,waiting,cap,cfg){
   if(game.lobbyOnly)return {
     tools:host?'<div class="bot-tools">'+btn('settings','房间设置','secondary','settings')+'</div>':'',
     settings:'',
-    action:'<p>仅开放大厅，暂不能开局。</p>'+playerLink
+    action:'<p>仅开放大厅，暂不能开局。</p>'+(n<cap?playerLink:'')
   };
   if(!host)return {tools:'',settings:'',action:'<p>'+(waiting?'等待玩家准备':n?'等待房主开局':'等待玩家入座')+'</p>'};
   const tools='<div class="bot-tools">'+btn('settings','对局设置','secondary','settings')+

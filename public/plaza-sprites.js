@@ -76,9 +76,14 @@ function render({pal,draw},shadow){
     group('arm-a',arm)+scarf+head)+spirit+'</svg>';
 }
 
+// The portrait sheet has nine faces plus one standalone illustration.
+const extraFaces=['toon-3','toon-5','toon-6','toon-7'];
+export function seatFace(seat){
+  if(!Number.isInteger(seat)||seat<1)return 'original-1';
+  return seat<=10?'original-'+seat:extraFaces[seat-11]??'original-1';
+}
 export function sprite(seat,face,shadow=false){
-  const n=Number.isInteger(seat)&&seat>=1&&seat<=10?seat:1;
-  const id=designs.has(face)?face:'original-'+n;
+  const id=designs.has(face)?face:seatFace(seat);
   const key=id+(shadow?'*':'');
   if(!cached.has(key)) cached.set(key,render(designs.get(id),shadow));
   return cached.get(key);
