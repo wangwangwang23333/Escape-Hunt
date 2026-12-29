@@ -199,10 +199,9 @@ function restore(key,version,data){
       return {index:saved.index,paused:saved.paused,elapsed:saved.elapsed};
     }
   }catch{}
-  return {index:data.start||0,paused:false,elapsed:0};
 }
 
-export function syncRecap(root,state,phone=false,controlClock=null){
+export function syncRecap(root,state,phone=false,controlClock=null,onFrame=null){
   const old=readers.get(root);
   const data=recapData(state,phone);
   const key='floor:recap:'+state?.code;
@@ -216,15 +215,21 @@ export function syncRecap(root,state,phone=false,controlClock=null){
     old.links?.forEach(link=>link.remove());
     old.list?.classList.remove('rc-hidden');
     readers.delete(root);
-    if(!same)try{sessionStorage.removeItem(old.key)}catch{}
+    if(!same){
+      old.frameController?.abort();
+      try{sessionStorage.removeItem(old.key)}catch{}
+    }
   }
   if(!data)return;
   const prior=data.kind==='prior';
   const list=root.querySelector(prior?'.live .bulletin, .personal > .st-live':data.kind==='ended'?
     '.end-left > .endrows, .personal > .endrows':'.building > .report, .personal > .report');
-  if(!list)return;
+  if(!list){
+    old?.frameController?.abort();
+    return;
+  }
   const shell=root.ownerDocument.createElement(prior?'details':'section');
-  const reader={key,signature,shell,list};
+  const reader={key,signature,shell,list,frameController:same?old.frameController:null};
   readers.set(root,reader);
   if(prior){
     shell.className='rc-prior';
@@ -237,16 +242,19 @@ export function syncRecap(root,state,phone=false,controlClock=null){
   list.before(shell);
   shell.className='rc-reader'+(data.kind==='playback'?' rc-segment':'');
   shell.setAttribute('aria-label',data.kind==='ended'?'名次揭晓':'本轮结算');
-  let at=same?old.position():restore(key,version,data);
+  const saved=same?old.position():restore(key,version,data);
+  let at=saved||{index:data.start||0,paused:false,elapsed:0};
+  let start,wasPaused=at.paused;
   const timed=state.autoAdvance&&['review','playback'].includes(state.phase);
   reader.held=timed&&state.remaining!=null;
   if(reader.held)at.paused=true;
   else if(timed&&same&&old.held)at.paused=false;
-  let start;
   const elapsed=()=>at.elapsed+(at.paused?0:Math.max(0,Date.now()-start));
   reader.position=()=>({...at,elapsed:elapsed()});
-  function paint(){
+  function paint(action){
     clearTimeout(reader.timer);
+    if(action||at.paused&&!wasPaused)reader.frameController?.abort();
+    wasPaused=at.paused;
     const frame=data.frames[at.index];
     if(!frame)at={index:data.frames.length,paused:true,elapsed:0};
     else at.elapsed=Math.min(at.elapsed,duration(frame));
@@ -266,6 +274,12 @@ export function syncRecap(root,state,phone=false,controlClock=null){
     }
     try{sessionStorage.setItem(key,JSON.stringify({kind:data.kind,round:data.round,version,...at}))}catch{}
     if(frame&&!at.paused)reader.timer=setTimeout(()=>go('auto'),duration(frame)-at.elapsed);
+    // One server update can contain several steps. Announce a step only
+    // when it actually enters view, never on a redraw or restored position.
+    if(action&&frame&&data.kind!=='ended'&&onFrame){
+      reader.frameController=new AbortController();
+      onFrame(at.index,frame,{...at,action,signal:reader.frameController.signal});
+    }
   }
   function go(action){
     if(readers.get(root)!==reader)return;
@@ -277,8 +291,9 @@ export function syncRecap(root,state,phone=false,controlClock=null){
     const step=/^step-([0-7])$/.exec(action);
     const next=step&&Number(step[1])<data.frames.length?{index:Number(step[1]),paused:true}:moveRecap(data.frames.length,at,action);
     if(action==='replay'&&data.skipRoom)next.index=1;
+    const changed=next.index!==at.index;
     at={...next,elapsed:action==='toggle'?elapsed():0};
-    paint();
+    paint(changed?action:null);
   }
   function zoom(index){
     const frame=data.frames[index];
@@ -325,5 +340,5 @@ export function syncRecap(root,state,phone=false,controlClock=null){
     const button=e.target.closest('button[data-recap]');
     if(button&&!button.disabled)go(button.dataset.recap);
   });
-  paint();
+  paint(saved?null:'enter');
 }

@@ -175,7 +175,7 @@ function screen(){
     parentElement:{querySelector:()=>({before:target=>{screen.personalMoved=target===list}})},
     before:child=>{screen.shell=child},
     append:child=>{screen.shell=child},
-    classList:{toggle:(_,value)=>screen.hidden=value,remove:()=>screen.hidden=false}
+    classList:{contains:()=>false,toggle:(_,value)=>screen.hidden=value,remove:()=>screen.hidden=false}
   };
   const ownerDocument={createElement:()=>({
     contains:()=>false,setAttribute(){},remove(){screen.shell=null},
@@ -225,6 +225,55 @@ test('重绘保留剩余时间，暂停刷新不跳步，查看全部还原原�
   assert.equal(afterReload.hidden,false);
   assert.equal(afterReload.shell,null);
   assert.equal(storage.size,0);
+});
+
+test('公示逐帧通知，跳步只通知落点，重绘、刷新、暂停继续和排行榜不重播',async t=>{
+  const {syncRecap}=await ui;
+  inMemory(t);
+  const wall=screen(),s=sample(),seen=[];
+  let signal;
+  s.phase='playback';
+  s.playback={from:0,to:5};
+  s.checks.report[3]='火箭筒袭击 · B204';
+  const show=view=>syncRecap(view.root,s,false,null,(index,frame,at)=>{
+    assert.equal(frame.text,s.checks.report[index]);
+    signal=at.signal;
+    seen.push([index,at.action,at.paused]);
+  });
+  show(wall);
+  show(wall);
+  assert(!signal.aborted);
+  wall.press('toggle');
+  assert(signal.aborted);
+  wall.press('toggle');
+  t.mock.timers.tick(8000);
+  assert.deepEqual(seen,[[1,'enter',false],[2,'auto',false]]);
+  const previous=signal;
+  wall.press('step-4');
+  assert(previous.aborted);
+  wall.press('step-4');
+  wall.press('prev');
+  show(wall);
+  const reload=screen();
+  show(reload);
+  syncRecap(wall.root,null);
+  reload.press('next');
+  reload.press('all');
+  assert(signal.aborted);
+  reload.press('replay');
+  assert(!signal.aborted);
+  s.autoAdvance=true;
+  s.remaining=3000;
+  show(reload);
+  assert(signal.aborted);
+  s.remaining=null;
+  show(reload);
+  s.phase='rations';
+  show(reload);
+  s.phase='ended';
+  show(reload);
+  t.mock.timers.tick(30000);
+  assert.deepEqual(seen.slice(2),[[4,'step-4',true],[3,'prev',true],[4,'next',true],[1,'replay',false]]);
 });
 
 test('终局自动揭晓并还原完整排行榜，阶段变化清理旧画面',async t=>{

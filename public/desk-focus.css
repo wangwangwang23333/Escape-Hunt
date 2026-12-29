@@ -244,6 +244,21 @@
   .desk-tools:has(.sound) .screen-music svg{display:none}
 }
 
+/* Escape Hunt keeps its voice, effects and music controls independent. */
+.mobile .pocket-bar nav .eh-audio{min-width:44px;min-height:44px}
+.eh-mixer .sd-orbit{background:linear-gradient(110deg,#332a31,#18283d);border:1px solid #75503f}
+.eh-mixer .sd-orbit :is(h3,.ico){color:#ffb27f}
+.eh-mixer .sd-orbit p,.eh-mixer small{color:#c0d1e6}
+.eh-mixer .sa-samples{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.eh-mixer .sa-samples button,.eh-mixer section button{min-height:44px}
+.eh-mixer .sa-samples button:disabled{opacity:.5}
+@media(max-width:370px){
+  .eh-mixer .sa-samples{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .eh-mixer .sd-orbit{padding:12px}
+  .eh-mixer .sd-orbit .ico{display:none}
+  .mobile .pocket-bar:has(.eh-audio) nav{gap:2px}
+}
+
 /* One pre-game form for the host. */
 .df-lobby .settings-line .visibility-hint{margin-left:auto;color:#99dfd9}
 dialog[data-kind="settings"]{width:min(94vw,914px)}

@@ -147,5 +147,5 @@ export function screenMusic(notify,build,room) {
     hide();
   }
   link();paint();
-  return {panel,update,timer,close,dispose};
+  return {panel,update,timer,soften,close,dispose};
 }

@@ -8,9 +8,13 @@ export function audioButton(compact=false,ns='st'){
     '<div class="'+cls+'">'+btn(ns+'Music',note+'<span>音乐</span>','nav','','aria-label="背景音乐" aria-pressed="false" title="播放或暂停背景音乐"')+
     btn(ns+'Audio',icon('down'),'nav','','title="音乐与音效" aria-label="音乐与音效"')+'</div>';
 }
-export function mixerPanel(ns,title,subtitle,names,hint='音量只影响当前设备。',options=''){
-  return '<div class="sa-mixer '+ns+'-mixer"><div class="sd-orbit">'+note+'<h3>'+title+'</h3><p>'+subtitle+'</p></div>'+
-    [['music','背景音乐'],['fx','游戏音效']].map(([name,label])=>
+export function effectButton(ns,compact){
+  return btn(ns+'Audio',compact?speaker:'音效','nav '+ns+'-audio'+(compact?' sa-audio':''),'','title="游戏音效" aria-label="游戏音效设置"');
+}
+export function mixerPanel(ns,title,subtitle,names,hint='音量只影响当前设备。',options='',fxOnly=false){
+  const channels=fxOnly?[['fx','游戏音效']]:[['music','背景音乐'],['fx','游戏音效']];
+  return '<div class="sa-mixer '+ns+'-mixer"><div class="sd-orbit">'+(fxOnly?speaker:note)+'<h3>'+title+'</h3><p>'+subtitle+'</p></div>'+
+    channels.map(([name,label])=>
       '<section><div><b>'+label+'</b>'+btn(ns+(name==='fx'?'Fx':'Music'),'','','','aria-label="'+label+'"')+'</div>'+
       '<div><input type="range" min="0" max="100" data-volume="'+name+'" aria-label="'+label+'音量"><output></output></div></section>'
     ).join('')+options+'<div class="sa-samples">'+Object.entries(names).map(([id,text])=>btn(ns+'Sample',text,'secondary','play','data-id="'+id+'"')).join('')+'</div>'+
@@ -49,7 +53,7 @@ export function createMixer({ns,prefs,notify,pathFor,names,theme,tap,duck=[],mus
         if(button.closest('.sa-mixer'))button.textContent=active?'已开启':'已关闭';
       }
     }
-    document.querySelector('.pocket-bar .'+ns+'-audio')?.classList.toggle('sa-lit',play||(rememberMusic&&enabled));
+    document.querySelector('.pocket-bar .'+ns+'-audio')?.classList.toggle('sa-lit',play||((rememberMusic||!theme)&&enabled&&level.fx>0));
     for(const b of document.querySelectorAll('[data-act='+ns+'Sample]'))b.disabled=!enabled||!level.fx;
   }
   function prime(){
@@ -74,24 +78,35 @@ export function createMixer({ns,prefs,notify,pathFor,names,theme,tap,duck=[],mus
     }
     return buffers.get(id);
   }
-  function source(buffer,out,rate,loop=false){
+  function source(buffer,out,rate,loop=false,offset=0){
     const node=ctx.createBufferSource();
     node.buffer=buffer;node.playbackRate.value=rate;node.loop=loop;node.connect(out);
     node.onended=()=>node.disconnect();
-    node.start();return node;
+    node.start(0,offset);return node;
   }
-  async function effect(id,rate=1,manual=false,signal){
+  async function effect(id,rate=1,manual=false,signal,{claim,sync=false,interrupt=false}={}){
     if(!ctx||!enabled||!level.fx||ctx.state==='suspended'&&!manual)return;
     const device=ctx,started=performance.now();
     try{
       const data=await load(id);
-      if(signal?.aborted||device!==ctx||!enabled||!manual&&performance.now()-started>750)return;
+      const current=()=>!signal?.aborted&&device===ctx&&enabled&&level.fx>0&&
+        (manual||performance.now()-started<750);
+      if(!current())return;
+      if(claim&&(!await claim(current)||!current()))return;
       if(duck.includes(id)&&track){
         bed.gain.cancelScheduledValues?.(ctx.currentTime);
         bed.gain.setTargetAtTime(.14*level.music/100,ctx.currentTime,.03);
         bed.gain.setTargetAtTime(level.music/100,ctx.currentTime+.78,.25);
       }
-      source(data,fx,rate);
+      // For a timed animation, compensate for decoding and projector arbitration.
+      const offset=sync?(performance.now()-started)*rate/1000:0;
+      if(sync&&offset>=data.duration)return;
+      const node=source(data,fx,rate,false,offset);
+      if(signal&&interrupt){
+        const stop=()=>node.stop();
+        signal.addEventListener('abort',stop,{once:true});
+        node.onended=()=>{signal.removeEventListener('abort',stop);node.disconnect()};
+      }
     }catch{if(manual)notify('音效加载失败，请检查连接。')}
   }
   async function setMusic(on){
@@ -108,7 +123,7 @@ export function createMixer({ns,prefs,notify,pathFor,names,theme,tap,duck=[],mus
   function settings(){
     try{localStorage.setItem(prefs,JSON.stringify({...level,enabled,musicOn:preferred}))}catch{}
   }
-  function action(act,id){
+  function action(act,id,signal){
     if(!prime()){notify('当前浏览器无法播放音频。');return}
     if(act===ns+'Music'){
       if(rememberMusic)preferred=!play;
@@ -118,9 +133,9 @@ export function createMixer({ns,prefs,notify,pathFor,names,theme,tap,duck=[],mus
       enabled=!enabled;
       if(enabled&&!level.fx)level.fx=fxVolume;
       update();
-      if(enabled)void effect(tap,1,true);
+      if(enabled)void effect(tap,1,true,signal,{interrupt:true});
     }
-    if(act===ns+'Sample'&&Object.hasOwn(names,id))void effect(id,1,true);
+    if(act===ns+'Sample'&&Object.hasOwn(names,id))void effect(id,1,true,signal,{interrupt:true});
     settings();
   }
   function input(field){
@@ -140,5 +155,7 @@ export function createMixer({ns,prefs,notify,pathFor,names,theme,tap,duck=[],mus
   function warm(ids){
     if(ctx&&enabled&&level.fx)for(const id of ids)load(id).catch(()=>{});
   }
-  return {action,effect,input,update:paintControls,dispose,prime,warm,start};
+  const effectsOn=()=>enabled&&level.fx>0;
+  const audible=()=>effectsOn()&&ctx?.state==='running';
+  return {action,effect,input,update:paintControls,dispose,prime,warm,start,effectsOn,audible};
 }

@@ -76,13 +76,9 @@ export function toggle(){
 
 // The projector has first choice of a shared cue. A muted, locked or closed
 // screen never claims it. Store only an event stamp, never a private payload.
-async function claim(code,stamp,serial){
-  // Timers poll on independent 250 ms ticks. Leave a complete tick plus
-  // jitter for the screen before the host claims a timeout announcement.
-  if(!display)await new Promise(resolve=>setTimeout(resolve,stamp.startsWith('t:')?480:160));
-  const current=()=>ready()&&room===code&&serial===generation;
+export async function claimCue(key,stamp,current,wait){
+  if(wait)await new Promise(resolve=>setTimeout(resolve,wait));
   if(!current())return false;
-  const key='floor:cue:'+code;
   const take=()=>{
     // A faster transition can replace this cue during either wait. Never
     // overwrite a newer stamp after the projector has already played it.
@@ -98,28 +94,30 @@ async function claim(code,stamp,serial){
   }
   return take();
 }
-async function play(track,stamp){
+async function play(track,stamp,withEffects=false){
   if(!ready()||!room)return;
   const code=room,serial=++generation;
-  const list=track==='bell'?['bell']:['bell',track];
+  const list=track==='bell'?['bell']:withEffects?[track]:['bell',track];
   const buffers=await Promise.all(list.map(loadTrack));
   if(serial!==generation||!ready())return;
   // A bell alone cannot claim a spoken announcement from a working host.
   if(!buffers.at(-1)){notify((track==='bell'?'提示音':'语音')+'加载失败，下次将自动重试');return}
-  if(stamp&&!await claim(code,stamp,serial))return;
+  // Timer ticks on the two tabs can be 250 ms apart.
+  const current=()=>ready()&&room===code&&serial===generation;
+  if(stamp&&!await claimCue('floor:cue:'+code,stamp,current,display?0:stamp.startsWith('t:')?480:160))return;
   if(serial!==generation||!ready())return;
   stop();
-  let at=context.currentTime;
+  let at=context.currentTime+(withEffects ? .38 : 0);
   for(const [i,buffer] of buffers.entries()){
     if(!buffer)continue;
     const source=context.createBufferSource();source.buffer=buffer;
-    const gain=context.createGain();gain.gain.value=i?0.95:0.55;
+    const gain=context.createGain();gain.gain.value=i||withEffects?0.95:0.55;
     source.connect(gain);gain.connect(context.destination);
     sources.add(source);source.onended=()=>sources.delete(source);
     source.start(at);at+=0.38;
   }
 }
-export function cue(s,old){
+export function cue(s,old,withEffects=false){
   if(!room){
     room=s.code;
     if(display&&!context)prime();
@@ -130,7 +128,7 @@ export function cue(s,old){
     stop();
   }
   const track=stageTrack(s,old);
-  if(track)void play(track,'s:'+s.version+':'+stage(s));
+  if(track&&!(withEffects&&track==='bell'))void play(track,'s:'+s.version+':'+stage(s),withEffects);
 }
 export function timeout(s,seconds){
   if(seconds>0){lastReminder='';return}

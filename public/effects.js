@@ -4,7 +4,7 @@ import {byFloor,ids,name,spawn} from './routes.mjs';
 // The report is the sole input. Validate every destination before rendering
 // any graphic, so a negative, unrelated or malformed line stays text-only.
 const rooms=new Set(ids), floors=new Set(Object.keys(byFloor));
-function targets(index,text){
+export function targets(index,text){
   if(typeof text!=='string'||(index!==3&&index!==4))return [];
   const prefix=index===3?'火箭筒袭击 · ':'新增毒气楼层 · ';
   if(!text.startsWith(prefix))return [];
