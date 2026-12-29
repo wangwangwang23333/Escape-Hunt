@@ -1,5 +1,5 @@
-import {seatColor,starBoard} from './star-board.js';
-import {starStage} from './star-rules.js';
+import {seatColor,starBoard,mineName} from './star-board.js';
+import {starStage,coord} from './star-rules.js';
 import {nextSpeed} from './star-auto.js';
 import {esc,btn,num,icon,seat} from './shared.js';
 
@@ -61,20 +61,92 @@ export function flashBoard(root,type,event){
   }
 }
 
-function frameMap(e){
-  const g={board:e.board,blast:e.blast||[],scan:e.type==='lens'?e:null,path:[],carPath:e.type==='car'?[e.cell]:[]};
-  return starBoard({star:g},{focus:e.cell});
+const mineText=({kind,cells,target},short=false)=>
+  (short?mineName(kind)[0]:mineName(kind).replace('地雷','雷'))+' '+cells.map(coord).join('、')+
+  (target!=null?' → '+coord(target):'');
+const mineLine=(e,short=false)=>e.placements?.length?e.placements.map(m=>mineText(m,short)).join(' · '):'未记录雷位';
+function roundMines(events,round){
+  const rows=[];
+  events.forEach((e,index)=>{
+    if(e.round===round&&e.type==='mine')rows.push({seat:e.seat,placements:e.placements,index});
+  });
+  return rows;
 }
-function headline(s,e){
+// Keep every surviving mine on the board. Highlight only this step's additions.
+function placementLayer(e){
+  const cells=[];
+  const added=new Set(e.placements?.flatMap(m=>m.cells));
+  for(const m of e.mines||[])for(const i of m.cells)(cells[i]??=[]).push(m);
+  return cells.map((stack,i)=>{
+    const first=stack[0],same=stack.every(m=>m.owner===first.owner);
+    const mark=stack.length===1?first.owner+mineName(first.kind)[0]:'叠'+stack.length;
+    const hint=stack.map(m=>m.owner+' 号 '+mineText(m)).join('，');
+    return {seat:same?first.owner:0,mark,hint,active:added.has(i)};
+  });
+}
+function frameMap(events,index){
+  const e=events[index],path=[];
+  for(let i=index;i>=0;i--){
+    const step=events[i];
+    if(step.seat!==e.seat||!['claim','lens'].includes(step.type))break;
+    if(step.type==='claim')path.push(step.cell);
+  }
+  const sweep=e.type==='robot'?e.board.flatMap((_,i)=>(e.axis==='row'?Math.floor(i/12):i%12)===e.line?[i]:[]):null;
+  const g={board:e.board,blast:e.blast||[],scan:e.type==='lens'?e:null,path,sweep,carPath:e.type==='car'?[e.cell]:[]};
+  if(e.type==='blast')g.beforeBlast=events[index-1]?.board;
+  const target=e.placements?.find(m=>m.target!=null)?.target;
+  return starBoard({star:g},{focus:e.cell??target,placements:placementLayer(e)});
+}
+function mineSummary(mines){
+  const groups=new Map();
+  for(const m of mines){
+    const label=m.owner+'号'+mineName(m.kind).slice(0,2)+'雷'+(m.target!=null?' → '+coord(m.target):'');
+    groups.set(label,(groups.get(label)||0)+1);
+  }
+  return Array.from(groups,([label,n])=>label+(n>1?' ×'+n:'')).join('、');
+}
+function headline(s,index,rows){
+  const {events}=s.star.review,e=events[index];
   const actor=e.seat?seat(s,e.seat):null;
+  let title=e.text;
+  if(e.type==='mine')title=mineLine(e);
+  if(e.type==='discuss'&&rows.length){
+    const recorded=rows.filter(row=>row.placements?.length);
+    title=recorded.length?'本轮新埋 · '+recorded.length+' 人 · '+recorded.reduce((n,row)=>n+row.placements.length,0)+' 枚':'本轮未记录雷位';
+    if(recorded.length&&recorded.length<rows.length)title+='（部分记录）';
+  }
+  const totals=Array.isArray(e.mines)?
+    '在场 '+e.mines.length+' 枚 · 覆盖 '+new Set(e.mines.flatMap(m=>m.cells)).size+' 格':'雷位记录不全';
+  const detail=[];
+  if(e.detonated?.length)detail.push('引爆 '+mineSummary(e.detonated));
+  if(e.removed?.length)detail.push((e.type==='claim'?'排雷手拆除':'清除')+' '+e.removed.length+' 枚');
+  if(e.type==='blast'){
+    const losses=new Map();
+    events[index-1]?.board.forEach((n,i)=>{
+      if(n&&!e.board[i])losses.set(n,(losses.get(n)||0)+1);
+    });
+    if(losses.size)detail.push(Array.from(losses,([n,count])=>n+'号失 '+count+' 格').join('、'));
+  }
+  if(e.type==='order'&&e.stage==='mine'&&e.mines&&events[index-1]?.mines?.some(m=>m.kind==='spore')){
+    detail.push('孢子扩散 · 新增 '+(e.mines.length-events[index-1].mines.length)+' 枚普通雷');
+  }
+  if(e.type==='mine'&&e.placements?.length)detail.push('亮框为本次新埋，点雷格查看详情');
+  if(e.type==='discuss')detail.push('「4普」为 4 号的普通雷，「叠3」为同格 3 枚');
   return '<div><b>第 '+e.round+' 轮 · '+(e.type==='blast'?'触雷':starStage(e))+'</b>'+
     (actor?'<strong style="color:'+seatColor(e.seat)+'">'+num(e.seat)+'　'+name(actor)+'</strong>':'')+
-    '</div><h2>'+esc(e.text)+'</h2>';
+    '</div><h2>'+esc(title)+'</h2><p class="sr-totals">已占 '+e.board.filter(Boolean).length+' 格 · '+totals+'</p>'+
+    '<p class="sr-effect">'+esc(detail.join(' · '))+'</p><p class="sr-inspect" role="status"></p>';
 }
-function moments(events,index){
+function moments(s,index,rows){
+  const {events}=s.star.review;
+  if(rows.length&&['mine','discuss'].includes(events[index].type)){
+    return rows.map(e=>command('srJump',e.index,badge(e.seat)+'<span><strong>'+name(seat(s,e.seat))+'</strong>'+
+      '<span>'+esc(e.index>index?'待埋雷':mineLine(e,true))+'</span></span>','data-kind="placement"'+
+      (e.index===index?' aria-current="step"':''))).join('');
+  }
   const start=Math.max(0,Math.min(events.length-6,index-2));
   return events.slice(start,start+6).map((e,i)=>command('srJump',start+i,
-    '<b>'+num(start+i+1)+'</b><span>'+esc(e.text)+'</span>',
+    '<b>'+num(start+i+1)+'</b><span>'+esc(start+i<=index&&e.placements?.length?e.seat+' 号 · '+mineLine(e,true):e.text)+'</span>',
     'data-kind="'+e.type+'"'+(start+i===index?' aria-current="step"':''))).join('');
 }
 const playLabel=(r,max)=>r.playing?icon('pause')+'暂停':icon('play')+(r.index===max?'重播':'播放');
@@ -82,16 +154,17 @@ const at=(r,max)=>'<b>'+(r.index+1)+'</b> / '+(max+1);
 function timeline(s,r){
   const {events}=s.star.review,e=events[r.index],max=events.length-1;
   const blasts=events.filter(o=>o.type==='blast').length;
+  const rows=roundMines(events,e.round);
   return '<div class="sd-area"><div class="sr-timeline">'+
-    '<section class="sd-map" aria-label="回放星图">'+frameMap(e)+'</section>'+
-    '<section class="sr-player box"><div class="sd-orbit sr-head" data-kind="'+e.type+'">'+headline(s,e)+'</div>'+
+    '<section class="sd-map" aria-label="回放星图">'+frameMap(events,r.index)+'</section>'+
+    '<section class="sr-player box"><div class="sd-orbit sr-head" data-kind="'+e.type+'">'+headline(s,r.index,rows)+'</div>'+
     '<div class="sr-controls"><div class="sr-rounds">'+[...new Set(events.map(e=>e.round))].map(n=>command('srRound',n,'第 '+n+' 轮',e.round===n?'aria-current="step"':'')).join('')+
     (blasts?btn('srBlast','触雷 × '+blasts,'','alert','title="跳至下次触雷，末次后从头查找"'):'')+'</div>'+
     '<div class="sr-range"><input type="range" data-sr-range min="0" max="'+max+'" value="'+r.index+'" aria-label="回放进度"><span>'+at(r,max)+'</span></div>'+
     '<div class="sr-transport">'+btn('srPrev','上一步','','back',!r.index?'disabled':'')+
     btn('srPlay',playLabel(r,max),'primary')+btn('srNext','下一步','','next',r.index===max?'disabled':'')+
     btn('srSpeed',r.speed+'×','','','title="切换回放速度"')+'</div></div>'+
-    '<div class="sr-list">'+moments(events,r.index)+'</div></section>'+
+    '<div class="sr-list">'+moments(s,r.index,rows)+'</div></section>'+
     '</div></div>';
 }
 
@@ -122,9 +195,9 @@ export function finalView(s,{review:r=initial(),host},phone=false){
     command('srTab',key,title,'aria-pressed="'+(tab===key)+'"')).join('')+'</div>':'';
   const winners=s.star.ranks.filter(p=>p.rank===1);
   const best=winners.length===1?name(seat(s,winners[0].seat))+' · '+winners[0].total+' 格':winners.length+' 人并列第一';
-  const heading=tab==='rank'?'<strong>'+medal+best+'</strong>':tab==='awards'?'<strong>'+medal+'个人成就</strong>':'<strong>'+icon('history')+'公开事件</strong>';
-  const sub=has?(host?icon('screen')+'同步到大屏':phone?'':'公共视角'):'旧局仅保留排名和记录';
-  const save=host&&has?btn('srSave','保存复盘','','','title="保存含公开昵称、星图、事件和音乐的离线网页"'):'';
+  const heading=tab==='rank'?'<strong>'+medal+best+'</strong>':tab==='awards'?'<strong>'+medal+'个人成就</strong>':'<strong>'+icon('history')+'对局时间线</strong>';
+  const sub=has?(host?icon('screen')+'同步到大屏':phone?'':'终局回放'):'旧局仅保留排名和记录';
+  const save=host&&has?btn('srSave','保存复盘','','','title="保存含公开昵称、星图、各轮雷位、事件和音乐的离线网页"'):'';
   const summary='<div class="sr-bar">'+(!phone||!has?heading:'')+tabs+(sub?'<small>'+sub+save+'</small>':'')+'</div>';
   const map=tab!=='rank'?'':'<section class="sd-map" aria-label="公开领地">'+starBoard(s)+'</section>';
   const rank=()=>phone?results(s,true)+map:'<div class="sd-area"><div class="sd-columns">'+map+results(s)+'</div></div>';
@@ -140,10 +213,14 @@ function refresh(root,s,r){
   const input=$('[data-sr-range]');
   if(!input)return;
   const {events}=s.star.review,max=events.length-1,e=events[r.index];
-  $('.sr-timeline .sd-map').innerHTML=frameMap(e);
-  $('.sr-head').innerHTML=headline(s,e);
+  const rows=roundMines(events,e.round);
+  $('.sr-timeline .sd-map').innerHTML=frameMap(events,r.index);
+  $('.sr-head').innerHTML=headline(s,r.index,rows);
   $('.sr-head').dataset.kind=e.type;
-  $('.sr-list').innerHTML=moments(events,r.index);
+  const list=$('.sr-list');
+  list.innerHTML=moments(s,r.index,rows);
+  const current=list.querySelector('[aria-current]');
+  list.scrollTop=current?current.offsetTop-(list.clientHeight-current.offsetHeight)/2:0;
   input.value=r.index;
   $('.sr-range span').innerHTML=at(r,max);
   $('[data-act=srPlay]').innerHTML=playLabel(r,max);
@@ -224,6 +301,22 @@ export function createReview({root,host,watching,clock,notify,sound,redraw,send}
       case 'srPrev':i=r.index-1;break;
       case 'srNext':i=r.index+1;break;
       case 'srRound':i=events().findIndex(e=>e.round===Number(id));break;
+      case 'srInspect':{
+        if(r.tab!=='replay')return;
+        const cell=Number(id),stack=events()[r.index].mines?.filter(m=>m.cells.includes(cell));
+        if(!stack?.length)return;
+        pause();
+        const info=root.querySelector('.sr-inspect');
+        const previous=root.querySelector('.sr-selected');
+        const button=root.querySelector('[data-act="srInspect"][data-id="'+cell+'"]');
+        previous?.classList.remove('sr-selected');
+        if(button===previous)info.textContent='';
+        else{
+          button.classList.add('sr-selected');
+          info.textContent=coord(cell)+' · '+stack.length+' 枚 · '+mineSummary(stack);
+        }
+        return;
+      }
       case 'srBlast':{
         const blast=e=>e.type==='blast';
         i=events().findIndex((e,n)=>n>r.index&&blast(e));

@@ -36,6 +36,13 @@ export const coord=i=>String.fromCharCode(65+i%12)+(1+Math.floor(i/12));
 export function neighbors(i){
   return [i-12,i+12,i-1,i+1].filter(j=>j>=0&&j<144&&Math.abs(j%12-i%12)<=1);
 }
+// Mine effects and the finalized replay must use the same eight neighbors.
+export function around(i){
+  return [i-13,i-12,i-11,i-1,i+1,i+11,i+12,i+13].filter(j=>j>=0&&j<144&&Math.abs(j%12-i%12)<=1);
+}
+export const ordinary=mine=>mine.kind==='normal'||mine.kind==='spore';
+export const swept=(mine,axis,line)=>ordinary(mine)&&
+  (axis==='row'?Math.floor(mine.cells[0]/12):mine.cells[0]%12)===line;
 export function carOptions(board,path){
   const open=i=>!board[i]&&!path.includes(i);
   const adjacent=path.length?neighbors(path.at(-1)).filter(open):[];

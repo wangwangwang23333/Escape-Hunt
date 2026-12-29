@@ -1,6 +1,7 @@
 'use strict';
 
 const {randomBytes} = require('node:crypto');
+const {coord, around, ordinary, swept} = require('../public/star-rules.js');
 
 // A tape line parallels one existing public log line. Keeping the numeric
 // deltas in a string avoids cloning hundreds of objects per undo checkpoint.
@@ -16,6 +17,17 @@ function record(s, type, text, seat = 0, details) {
   const row = [randomBytes(9).toString('base64url'), round, type, s.stage, seat];
   if (details) row.push(details);
   s.replay.tape += (s.replay.tape ? '\n' : '') + JSON.stringify(row);
+  return row[0];
+}
+
+function recordMines(s, seat, placed) {
+  const id = record(s, 'mine', `${seat} 号完成埋雷`, seat);
+  if (!id) return;
+  // Keep these snapshots off the public tape. Live mines can disappear or
+  // change kind (spore expansion) before this match reaches the review.
+  const placements = s.replay.placements ??= {};
+  placements[id] = placed.map(({kind, cells, target}) =>
+    kind === 'chase' ? {kind, cells:cells.slice(), target} : {kind, cells:cells.slice()});
 }
 
 // Batch boundaries follow actual actions. Versions can change on a notebook
@@ -58,6 +70,51 @@ const stages = {
 };
 const index = (n, limit) => Number.isInteger(n) && n >= 0 && n < limit;
 const cell = n => index(n, 144);
+function validPlacements(mines) {
+  if (!Array.isArray(mines) || !mines.length || mines.length > 4) return false;
+  for (const [i, mine] of mines.entries()) {
+    if (!mine || Object.keys(mine).length !== (mine.kind === 'chase' ? 3 : 2)) return false;
+    const {kind, cells, target} = mine;
+    if (i === 0 ? kind !== 'normal' : !['matrix','chase','spore','purge'].includes(kind)) return false;
+    if (!Array.isArray(cells) || !cells.length || cells.length > (kind === 'matrix' ? 4 : 1) ||
+        !Array.from(cells).every(cell) || new Set(cells).size !== cells.length) return false;
+    if (kind === 'chase' && (!cell(target) || target === cells[0])) return false;
+    if (kind === 'matrix') {
+      const columns = cells.map(c => c % 12);
+      if (Math.max(...columns) - Math.min(...columns) > 1 ||
+          Math.floor(Math.max(...cells) / 12) - Math.floor(Math.min(...cells) / 12) > 1) return false;
+    }
+  }
+  return true;
+}
+
+// Older saves have a server-generated planting receipt in the seat's log.
+// Decode only that exact format. No receipt text or notebook data is exported.
+const oldKinds = new Map([['普通地雷','normal'],['矩阵地雷','matrix'],['追击地雷','chase'],
+  ['孢子地雷','spore'],['净化地雷','purge']]);
+const locations = new Map(Array.from({length:144}, (_,i) => [coord(i), i]));
+function legacyPlacements(notes, round) {
+  if (!Array.isArray(notes)) return [];
+  const prefix = `第 ${round} 轮埋雷 · `;
+  const lines = notes.filter(line => typeof line === 'string' && line.startsWith(prefix));
+  if (lines.length !== 1) return [];
+  const mines = [];
+  for (const part of lines[0].slice(prefix.length).split(' / ')) {
+    const [name, coords, arrow, target, ...extra] = part.split(' ');
+    const kind = oldKinds.get(name);
+    if (!kind || !coords || extra.length) return [];
+    const cells = coords.split('、').map(c => locations.get(c));
+    if (kind === 'chase') {
+      if (arrow !== '→') return [];
+      mines.push({kind, cells, target:locations.get(target)});
+    } else {
+      if (arrow !== undefined) return [];
+      mines.push({kind, cells});
+    }
+  }
+  return validPlacements(mines) ? mines : [];
+}
+
 function payload(type, data, seat, seats) {
   const keys = data && Object.keys(data).length;
   switch (type) {
@@ -83,8 +140,10 @@ function valid(s, round) {
       (r.from && r.tape[r.from-1] !== '\n')) return false;
   const lines = r.tape.split('\n');
   if (lines.length !== s.log.length || lines.length < 2) return false;
+  const {placements = {}} = r;
+  if (!placements || typeof placements !== 'object' || Array.isArray(placements)) return false;
   try {
-    let turn = 0, last;
+    let turn = 0, last, planted = 0;
     for (let i = 0; i < lines.length; i++) {
       const row = JSON.parse(lines[i]);
       if (!Array.isArray(row) || (row.length !== 5 && row.length !== 6)) return false;
@@ -96,9 +155,13 @@ function valid(s, round) {
           (i === 0) !== (type === 'start') || (Array.isArray(expected) ? !expected.includes(stage) : expected !== stage) ||
           !(seat ? s.seats.includes(seat) : seat === 0 && ['start','round','bid','control','order','discuss','roundEnd','result'].includes(type)) ||
           !payload(type, data, seat, s.seats)) return false;
+      if (Object.hasOwn(placements, id)) {
+        if (type !== 'mine' || !validPlacements(placements[id])) return false;
+        planted++;
+      }
       last = type;
     }
-    return turn === round && (last === 'result') === (s.stage === 'ended');
+    return planted === Object.keys(placements).length && turn === round && (last === 'result') === (s.stage === 'ended');
   } catch {
     return false;
   }
@@ -151,8 +214,50 @@ function honors(stats, ranks, finalIndex) {
   return [...stats.keys()].map(seat => awards.get(seat));
 }
 
+// Only finalized reviews build these frames. Never mutate a prior frame or
+// infer a missing placement from whichever mines happened to survive.
+function mineFrame(mines, event, board) {
+  if (mines === null) return null;
+  const {type, seat, stage, cell, placements} = event;
+  if (type === 'mine') {
+    if (!placements.length) return null;
+    return mines.concat(placements.map(m => ({owner:seat, ...m})));
+  }
+  if (type === 'order' && stage === 'mine') {
+    const spores = mines.filter(m => m.kind === 'spore');
+    if (!spores.length) return mines;
+    const spread = spores.flatMap(m => around(m.cells[0]).filter(i => !board[i])
+      .map(i => ({owner:m.owner, kind:'normal', cells:[i]})));
+    return mines.map(m => m.kind === 'spore' ? {...m,kind:'normal'} : m).concat(spread);
+  }
+  let removed;
+  if (type === 'robot') {
+    removed = mines.filter(m => swept(m, event.axis, event.line));
+  } else if (type === 'claim' || type === 'blast') {
+    const hits = mines.filter(m => m.cells.includes(cell));
+    if (type === 'claim') {
+      // A successful claim on a mined cell can only follow a defuse.
+      if (!hits.every(ordinary)) return null;
+      removed = hits;
+    } else {
+      if (!hits.length) return null;
+      event.detonated = hits;
+      mines = mines.filter(m => !hits.includes(m));
+      // Resolve the entire triggered stack before clearing neighbors. A
+      // pursuit target belongs to the blast, not to the purge area.
+      if (!hits.some(m => m.kind === 'purge')) return mines;
+      const cleared = around(cell);
+      removed = mines.filter(m => m.cells.some(i => cleared.includes(i)));
+    }
+  }
+  if (!removed?.length) return mines;
+  event.removed = removed;
+  return mines.filter(m => !removed.includes(m));
+}
+
 function expand(s) {
   const board = Array(144).fill(0);
+  let mines = [];
   const stats = new Map(s.seats.map(seat => [seat, {
     seat, stats:totals(s.ranks.find(row => row.seat === seat)), at:{}, path:[], mines:0
   }]));
@@ -168,7 +273,10 @@ function expand(s) {
     if (type === 'mine') {
       player.mines++;
       player.at.mine = index;
+      event.placements = s.replay.placements?.[event.id] ?? legacyPlacements(s.people[seat].notes, event.round);
     }
+    mines = mineFrame(mines, event, board);
+    event.mines = mines;
     if (type === 'control' && seat) increment(player, 'controls');
     if (type === 'car' || event.car) increment(player, 'probes');
     if (type === 'lens') increment(player, 'scans');
@@ -217,4 +325,4 @@ function project(s) {
   return view;
 }
 
-module.exports = {start, record, capture, project, valid};
+module.exports = {start, record, recordMines, capture, project, valid};

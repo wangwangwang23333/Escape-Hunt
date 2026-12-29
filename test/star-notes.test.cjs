@@ -2,7 +2,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {notebookModel}=require('../public/star-notes.js');
-const {starBoard}=require('../public/star-board.js');
+const {starBoard,mineDetail}=require('../public/star-board.js');
 const {blank,update}=require('../server/star-notes.cjs');
 const player=notebook=>({code:'1234',me:'member',star:{self:{notebook,mines:[]},board:Array(144).fill(0),blast:[],path:[],carPath:[]}});
 const danger={mark:'danger',text:'可能有雷'};
@@ -19,6 +19,43 @@ test('星图笔记 · 私人标记与雷数叠加，公开星图不带备注，�
   assert.equal((html.match(/data-act="snCell"/g)||[]).length,144);
   assert.doesNotMatch(starBoard(state),/sb-flag|可能有雷|onload/);
   assert.match(starBoard(state,{own:true,radar:[3],markers:{0:'普'}}),/普<small>3/);
+});
+test('星图笔记 · 五类已埋地雷按实际覆盖标注，追击目标不标雷，叠雷按类型统计',()=>{
+  const state=player(a),g=state.star;
+  g.board[0]=2;
+  g.self.mines=[
+    {kind:'normal',cells:[1]},{kind:'normal',cells:[1]},
+    {kind:'matrix',cells:[2,3,14,15]},{kind:'normal',cells:[14]},
+    {kind:'chase',cells:[5],target:0},{kind:'spore',cells:[6]},{kind:'purge',cells:[7]}
+  ];
+  const html=starBoard(state,{own:true,notes:true,selectable:[1,5]});
+  for(const mark of ['普<small>2</small>','矩','矩普','追','孢','净']){
+    assert.ok(html.includes('>'+mark+'</button>'),mark);
+  }
+  assert.equal((html.match(/>矩<\/button>/g)||[]).length,3);
+  assert.equal(mineDetail(g,0),'');
+  assert.match(mineDetail(g,1),/普通地雷 ×2/);
+  assert.match(mineDetail(g,5),/追击地雷 → A1/);
+  assert.match(mineDetail(g,14),/矩阵地雷、普通地雷/);
+  g.self.mines=[];
+  assert.equal(mineDetail(g,5),'');
+  assert.doesNotMatch(starBoard(state,{own:true}),/sb-own|data-mine/);
+});
+test('星图笔记 · 雷达和公开透视保留总数，自己的雷种与待埋标记只在私人星图显示',()=>{
+  const state=player({...a,cells:{0:danger}}),g=state.star;
+  g.self.mines=[{kind:'purge',cells:[0]}];
+  g.self.radar=[3,1];
+  const opts={radar:g.self.radar,markers:{0:'普'}};
+  const html=starBoard(state,{own:true,...opts});
+  assert.match(html,/sb-danger[^<]+<\/em>净普<small>3<\/small>/);
+  assert.match(mineDetail(g,0),/我的雷 1 枚 · 净化地雷 · 全格共 3 枚/);
+  assert.equal(mineDetail(g,1),'');
+  assert.doesNotMatch(starBoard(state,opts),/净化|sb-own|sb-flag|sb-scan|data-mine|待埋/);
+  g.self.radar=null;
+  g.scan={cell:0,count:3};
+  assert.match(starBoard(state,{own:true}),/净<small>3<\/small>/);
+  assert.match(starBoard(state),/地雷 3 枚[^>]*>3<\/span>/);
+  assert.doesNotMatch(starBoard(state),/净化|我的雷|data-mine/);
 });
 test('星图笔记 · 多格连点、单格修改、撤销与正文分开保存，旧快照不能覆盖',async()=>{
   let remote=a;

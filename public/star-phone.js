@@ -1,7 +1,7 @@
 import {glyph} from './star-icons.js';
 import {itemWhen,itemTip} from './star-item-guide.js';
 import {btn,esc,icon,num,seat} from './shared.js';
-import {starBoard,seatColor,markTypes} from './star-board.js';
+import {starBoard,seatColor,markTypes,mineDetail,mineName} from './star-board.js';
 import {starClock} from './star-clock.js';
 import {ITEMS,coord,neighbors,square,starStage,carOptions,defaultStarRules} from './star-rules.js';
 
@@ -137,12 +137,14 @@ function aim(s,d,hint,focus,selected,markers={}){
   const nearby=g.stage==='claim'&&from!=null&&h.pending==null&&cells.every(i=>neighbors(from).includes(i));
   const arrows={'-12':'↑','-1':'←',1:'→',12:'↓'};
   const target=focus??d.origin;
+  const detail=!d.precise&&mineDetail(g,target);
   const memo=!d.precise&&target!=null?btn('starNotes','','swp-pencil','notes',
     'data-id="'+target+'" aria-label="给 '+coord(target)+' 记一笔" title="给 '+coord(target)+' 记一笔"'):'';
   const shortcut=nearby?'<div class="swp-directions">'+cells.map(i=>key('Cell',i,arrows[i-from]+' '+coord(i),'swp-key',pressed(focus===i))).join('')+'</div>':'';
   return '<div class="swp-aim"><div><strong>'+icon(g.stage==='mine'?'lock':'map')+hint+'</strong><div class="swp-aim-tools">'+memo+
     (nearby||!cells.length?'':key('Precise','',d.precise?'返回地图':'按坐标选','swp-text'))+'</div></div>'+
     (d.precise?coordinateKeys(d,cells):starBoard(s,{selectable:cells,selected,markers,radar:h.radar,own:true,focus}))+shortcut+
+    (detail?'<p class="sb-mine-info" role="status">'+esc(detail)+'</p>':'')+
     (!d.precise?cellNote(g,target):'')+'</div>';
 }
 const itemHelp=id=>btn('starItem','图解','swp-help','book','data-id="'+id+'" aria-label="'+ITEMS[id].name+'图解"');
@@ -177,10 +179,10 @@ function mining(s,d){
   const extra=!!mode, chase=mode==='chase';
   const focus=extra?d.cell:d.normal;
   const markers={};
-  const mark=(i,letter)=>{markers[i]=markers[i]?'叠':letter};
-  if(d.normal!=null)mark(d.normal,'普');
-  for(const p of d.specials)mineCells(p.kind,p.cell,g.board).forEach(i=>mark(i,ITEMS[p.kind].name[0]));
-  if(d.origin!=null)markers[d.origin]='追';
+  const mark=(i,kind)=>{markers[i]=(markers[i]||'')+mineName(kind)[0]};
+  if(d.normal!=null)mark(d.normal,'normal');
+  for(const p of d.specials)mineCells(p.kind,p.cell,g.board).forEach(i=>mark(i,p.kind));
+  if(d.origin!=null)mark(d.origin,'chase');
   const chosen=focus==null?[]:chase?[focus]:mineCells(mode,focus,g.board);
   const ready=!d.precise&&focus!=null&&(!chase||d.origin!=null);
   let hint=extra?ITEMS[mode].name+' · 选空格':'普通雷 · 选一个空格';
@@ -192,7 +194,7 @@ function mining(s,d){
   const staged=d.specials.map((p,i)=>key('Remove',i,ITEMS[p.kind].name.slice(0,2)+' '+coord(p.cell)+(p.target!=null?' → '+coord(p.target):'')+icon('close'),'swp-key','aria-label="移除'+ITEMS[p.kind].name+' '+coord(p.cell)+'"')).join('');
   const label=extra?'添加'+ITEMS[mode].name.slice(0,2)+'雷'+(ready?' · '+coord(focus):''):
     ready?'确认埋雷 · '+coord(focus)+(d.specials.length?' 等 '+(1+d.specials.length)+' 枚':''):'请选择普通雷位置';
-  return (h.radar?'<p class="swp-private">'+icon('lock')+' 雷达已开启 · 仅你可见当前雷数</p>':'')+
+  return (h.radar?'<p class="swp-private">'+icon('lock')+' 雷达已开启 · 蓝色数字为当前总雷数</p>':'')+
     toolRow(tools)+aim(s,d,hint,focus,chosen,markers)+toolRow(staged)+
     (d.ask==='radar'?prompt('使用探测雷达？'+itemHelp('radar'),'消耗 1 台，查看全图雷数，结束埋雷后关闭。','Radar','确认探测'):
     d.ask==='unused'?reminder(s,d):buttons(extra?'Add':'Mine',label,ready,extra?'Cancel':'','取消'))+
@@ -284,7 +286,10 @@ export function starBag(s){
       'sl-held','','data-id="'+k+'" aria-haspopup="dialog"')).join('')+'</section>';
 }
 function mapLegend(g,memo=false){
-  const items=[memo&&'点格记笔记',g.self.mines.length&&'● 我的雷',g.blast.length&&'✸ 最近爆炸'].filter(Boolean);
+  const kinds=new Set(g.self.mines.map(m=>m.kind));
+  const names=['normal',...specials].filter(k=>kinds.has(k)).map(k=>mineName(k).slice(0,2));
+  const mines=names.map(name=>'<b data-mine="'+name[0]+'">'+name+'</b>').join(' ');
+  const items=[memo&&'点格记笔记',mines&&'我的雷 '+mines,g.blast.length&&'✸ 最近爆炸'].filter(Boolean);
   return items.length?'<small class="swp-legend">'+items.join(' · ')+'</small>':'';
 }
 function preview(s,d){

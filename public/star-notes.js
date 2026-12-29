@@ -1,6 +1,6 @@
 import {btn,icon,esc} from './shared.js';
 import {coord} from './star-rules.js';
-import {starBoard,markIcon,markTypes} from './star-board.js';
+import {starBoard,markIcon,markTypes,mineDetail} from './star-board.js';
 
 const grid=Array.from({length:144},(_,i)=>i);
 const blank={mark:'',text:''};
@@ -140,7 +140,7 @@ export function starNotesView(){
     key('Undo','',icon('back')+'撤销','text','hidden aria-label="撤销标记"')+'</div>'+
     '<div class="sn-status" role="alert" hidden></div>'+
     '<div class="sn-tools" role="group" aria-label="标记工具"></div><div class="sn-board" data-no-swipe></div>'+
-    '<div class="sn-editor" hidden><strong></strong>'+
+    '<p class="sb-mine-info" role="status"></p><div class="sn-editor" hidden><strong></strong>'+
     '<input data-sn="cell" maxlength="80" aria-label="格子备注" placeholder="写备注" autocomplete="off" enterkeyhint="done">'+
     key('Remove','','清除','text','hidden aria-label="清除此格的标记和备注"')+'</div>'+
     '<details class="sn-book"><summary>'+icon('notes')+'本局笔记<span></span>'+icon('down')+'</summary>'+
@@ -192,6 +192,7 @@ export function createNotePanel(options){
     find('[data-act=snUndo]').hidden=!model.canUndo();
     find('.sn-board').innerHTML=starBoard(withNotes(s),{own:true,notes:true,selectable:grid,focus:pick,
       selected:pick==null?[]:[pick],radar:s.star.self.radar});
+    find('.sb-mine-info').textContent=mineDetail(s.star,pick);
     find('.sn-editor').hidden=pick==null;
     if(pick!=null){
       const cell=at(book,pick);

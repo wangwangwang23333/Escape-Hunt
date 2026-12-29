@@ -1,7 +1,8 @@
 'use strict';
 
 const { randomInt } = require('node:crypto');
-const { ITEMS, coord, neighbors, square, carOptions, defaultStarRules, validStarRules } = require('../public/star-rules.js');
+const { ITEMS, coord, neighbors, around, ordinary, swept, square, carOptions,
+  defaultStarRules, validStarRules } = require('../public/star-rules.js');
 const review = require('./star-review.cjs');
 const {record} = review;
 
@@ -12,7 +13,6 @@ const itemIds = Object.keys(ITEMS);
 const inventory = count => Object.fromEntries(itemIds.map(id => [id, count(id)]));
 const within = (i, n) => Number.isInteger(i) && i >= 0 && i < n;
 const cell = i => within(i, CELLS);
-const ordinary = mine => mine.kind === 'normal' || mine.kind === 'spore';
 const eligible = s => s.seats.filter(seat => !s.people[seat].banned);
 const covers = (s, i) => s.mines.filter(m => m.cells.includes(i));
 const empty = (s, i) => cell(i) && !s.board[i];
@@ -21,18 +21,6 @@ const permutation = (s, order) => Array.isArray(order) && order.length === s.sea
 
 function check(condition, message, status = 400) {
   if (!condition) throw Object.assign(new Error(message), {status});
-}
-
-function around(i) {
-  const cells = [];
-  const x = i % SIZE, y = Math.floor(i / SIZE);
-  for (let dy = -1; dy <= 1; dy++) {
-    for (let dx = -1; dx <= 1; dx++) {
-      if ((dx || dy) && within(x + dx, SIZE) && within(y + dy, SIZE))
-        cells.push(i + dx + dy * SIZE);
-    }
-  }
-  return cells;
 }
 
 function start(room) {
@@ -201,7 +189,7 @@ function plant(room, {cell:i, specials = []}) {
   p.notes.push(`第 ${room.round} 轮埋雷 · ` + placed.map(m =>
     (m.kind === 'normal' ? '普通地雷' : ITEMS[m.kind].name) + ' ' + m.cells.map(coord).join('、') +
     (m.kind === 'chase' ? ' → ' + coord(m.target) : '')).join(' / '));
-  record(s, 'mine', `${owner} 号完成埋雷`, owner);
+  review.recordMines(s, owner, placed);
   finishTurn(room);
 }
 
@@ -295,8 +283,7 @@ function sweep(s, p, {axis, line}) {
   check((axis === 'row' || axis === 'col') && within(line, SIZE), '请选择有效的行或列');
   const row = axis === 'row';
   p.bag.robot--;
-  s.mines = s.mines.filter(m => !ordinary(m) ||
-    (row ? Math.floor(m.cells[0] / SIZE) : m.cells[0] % SIZE) !== line);
+  s.mines = s.mines.filter(m => !swept(m, axis, line));
   record(s, 'robot', `${s.current} 号清扫了${row ? '第 ' + (line + 1) + ' 行' : String.fromCharCode(65 + line) + ' 列'}的普通地雷`,
     s.current, {axis, line});
 }

@@ -62,5 +62,5 @@
   .mobile #reference[open][data-kind=starNotes]{width:min(100%,900px);max-width:100vw}
   .sn-sheet{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 15px;align-items:start}
   .sn-sheet>*{grid-column:2}
-  .sn-sheet .sn-board{grid-column:1;grid-row:1/span 7;position:sticky;top:calc(var(--tab-top) + 4px);width:min(100%,max(210px,100svh - var(--tab-top) - var(--dock) - 8px));min-width:0}
+  .sn-sheet .sn-board{grid-column:1;grid-row:1/span 8;position:sticky;top:calc(var(--tab-top) + 4px);width:min(100%,max(210px,100svh - var(--tab-top) - var(--dock) - 8px));min-width:0}
 }

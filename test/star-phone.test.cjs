@@ -130,6 +130,19 @@ test('星战手机 · 可按坐标选普通雷、叠放矩阵雷并指定追击�
   assert.deepEqual(g.mines.map(m=>m.cells),[[0],[0,12,13],[0]]);
   assert.equal(g.mines[2].target,1);
   assert.doesNotMatch(html(),/雷达已开启|swRadar|swTool/);
+  assert.match(html(),/>叠<small>3<\/small>/);
+  assert.match(html(),/我的雷 3 枚 · 普通地雷、矩阵地雷、追击地雷 → B1/);
+  assert.equal((html().match(/>矩<\/button>/g)||[]).length,2);
+});
+test('星战手机 · 占领选格时显示本人的雷种和追击目标，其他玩家的雷不影响提示',async()=>{
+  const {tap,g,html}=table([2,9],'claim');
+  g.board[0]=9;
+  g.mines.push({owner:2,kind:'chase',cells:[1],target:0},{owner:9,kind:'purge',cells:[1]});
+  await tap('Cell',1);
+  assert.match(html(),/class="sb-mine-info"[^>]*>B1 · 我的雷 1 枚 · 追击地雷 → A1/);
+  assert.doesNotMatch(html(),/净化地雷|data-mine="净"|全格共/);
+  await tap('Cell',2);
+  assert.doesNotMatch(html(),/sb-mine-info/);
 });
 test('星战手机 · 扫列、冲锋车连续前进、透视仪和占领分开提交',async()=>{
   const {tap,g,p,html}=table([2],'claim');

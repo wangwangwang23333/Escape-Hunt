@@ -65,6 +65,60 @@ test('回看跳转、轮次与触雷循环准确，滑动中静默，松手才�
   ui.sync(null);assert.equal(ui.sync(s).tab,'rank');
 });
 
+test('终局回放 · 星图始终保留在场雷，埋雷高亮新格，触雷后只清掉实际引爆和移除的雷',async t=>{
+  const s=game(),{events}=s.star.review;
+  s.players.push({seat:2,name:'松子'});
+  const mine=(seat,placements)=>({type:'mine',stage:'mine',round:1,seat,text:seat+' 号完成埋雷',
+    placements,board:events[0].board.slice()});
+  const first=mine(1,[{kind:'normal',cells:[29]},{kind:'chase',cells:[2],target:0}]);
+  first.mines=first.placements.map(m=>({owner:1,...m}));
+  const other=mine(2,[{kind:'normal',cells:[29]},{kind:'matrix',cells:[41,42,54]}]);
+  other.mines=first.mines.concat(other.placements.map(m=>({owner:2,...m})));
+  const overview={type:'discuss',stage:'discuss',round:1,text:'埋雷完成',board:events[0].board.slice(),mines:other.mines};
+  events.splice(1,0,first,other,overview);
+  events[4].mines=other.mines;
+  const survivors=other.mines.filter(m=>!m.cells.includes(29));
+  Object.assign(events[5],{cell:29,blast:[29],detonated:other.mines.filter(m=>m.cells.includes(29)),mines:survivors});
+  events[6].mines=survivors;
+  const {ui,sent}=session(t,{host:true}),r=ui.sync(s);
+  const draw=()=>finalView(s,{review:r},true);
+  ui.action('srTab','replay');
+  assert.doesNotMatch(draw(),/data-act="srMines"/);
+  ui.action('srJump',3);
+  assert.equal(r.index,3);
+  assert.match(draw(),/本轮新埋 · 2 人 · 4 枚/);
+  assert.match(draw(),/F3，空格，1 号 普通雷 F3，2 号 普通雷 F3[^>]*>叠2</);
+  assert.equal((draw().match(/>2矩</g)||[]).length,3);
+  assert.doesNotMatch(draw(),/sb-own|secret-/);
+  ui.action('srJump',1);
+  assert.match(draw(),/普通雷 F3 · 追击雷 C1 → A1/);
+  assert.match(draw(),/>1追</);
+  assert.doesNotMatch(draw(),/>2矩<|>叠2</);
+  ui.action('srNext');
+  assert.match(draw(),/>1追</);
+  assert.equal((draw().match(/sb-latest/g)||[]).length,4);
+  ui.action('srSeek',4);
+  assert.match(draw(),/在场 4 枚 · 覆盖 5 格/);
+  assert.match(draw(),/>叠2</);
+  assert.doesNotMatch(draw(),/sb-latest/);
+  ui.action('srNext');
+  assert.match(draw(),/引爆 1号普通雷、2号普通雷/);
+  assert.match(draw(),/1号失 1 格/);
+  assert.match(draw(),/D1，空格，1 号失守[^>]*>1×</);
+  assert.doesNotMatch(draw(),/>叠2</);
+  ui.action('srRound',2);
+  assert.match(draw(),/在场 2 枚 · 覆盖 4 格/);
+  assert.match(draw(),/>1追</);
+  assert.match(draw(),/>2矩</);
+  await flush();
+  assert.equal(sent.at(-1).index,6);
+  first.placements=[];
+  first.mines=null;
+  ui.action('srJump',1);
+  assert.match(draw(),/未记录雷位/);
+  assert.doesNotMatch(draw(),/sb-placed/);
+});
+
 test('大屏按服务端时间追帧，旧局跳转无效，手机的回看完全独立',async t=>{
   const {ui,sent}=session(t,{watching:true});
   const r=ui.sync(game());

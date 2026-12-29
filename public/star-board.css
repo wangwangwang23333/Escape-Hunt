@@ -20,13 +20,34 @@
 .sb-grid .sb-cell.sb-path{box-shadow:inset 0 0 0 2px white}
 .sb-grid .sb-cell.sb-car{color:#f6dc79;background:#53472e}
 .sb-grid .sb-cell.sb-hit:not(.sb-held){color:#ffd0a6;background:#903e30}
-.sb-grid .sb-own:not(.sb-held){color:#ffc983;background:#604537}
-.sb-grid .sb-cell.sb-scan:not(.sb-held){background:#305571;color:#b8fcff}
-.sb-cell i,.sb-cell small{position:absolute;right:4%;top:4%;font-size:clamp(9px,2.2cqw,15px);color:#ffe4bd}
-.sb-grid .sb-cell.sb-picked small{color:#251a19}
-.sb-cell i{width:21%;height:21%;background:#ffa251;border-radius:50%;box-shadow:0 0 0 1px #432e22}
+.sb-grid .sb-cell.sb-scan:not(.sb-held,.sb-own){background:#305571;color:#b8fcff}
+[data-mine="普"]{--mine-ink:#ffd29b;--mine-bg:#604232}
+[data-mine="矩"]{--mine-ink:#dfc4ff;--mine-bg:#503770}
+[data-mine="追"]{--mine-ink:#ffb4b5;--mine-bg:#702f44}
+[data-mine="孢"]{--mine-ink:#b7f6b0;--mine-bg:#24553e}
+[data-mine="净"]{--mine-ink:#a6ebff;--mine-bg:#105774}
+[data-mine="叠"]{--mine-ink:#ffed9e;--mine-bg:#685122}
+.swp-legend [data-mine]{color:var(--mine-ink);white-space:nowrap}
+.sb-grid .sb-cell.sb-own{color:var(--mine-ink);background:var(--mine-bg);font-size:4cqw}
+.sb-grid .sb-cell.sb-draft{outline:1px dashed var(--mine-ink);outline-offset:-2px}
+.sb-grid .sb-cell.sb-pair{font-size:3cqw;white-space:nowrap}
+.sb-grid .sb-own:has(small,.sb-flag){padding-top:2.2cqw;font-size:3.4cqw}
+.sb-grid .sb-pair:has(small,.sb-flag){font-size:2.9cqw}
+.sb-grid .sb-own small{
+  position:absolute;right:0;top:0;min-width:1.18em;line-height:1.12;border-radius:3px;
+  font-size:clamp(8px,2.4cqw,16px);font-weight:800;color:#332612;background:#ffe4a8
+}
+.sb-grid .sb-own.sb-scan small{color:#072e52;background:#8feaff}
+@container (max-width:310px){
+  .sb-grid .sb-own .sb-flag{font-size:2.7cqw}
+  .sb-grid .sb-own small{font-size:2.8cqw}
+  .sb-grid .sb-cell.sb-pair{font-size:3.2cqw}
+}
+.sb-mine-info{font-size:14px;line-height:1.5;color:#ffe3b6;text-align:center;overflow-wrap:anywhere}
+.sb-mine-info:empty{display:none}
+.swp-aim .sb-mine-info{margin-top:6px}
 .sb-grid .sb-cell.sb-picked{background:#ff9a60;color:#202136;box-shadow:inset 0 0 0 2px #ffe1c4}
 .sb-grid .sb-head:after{content:"";position:absolute;inset:-1px;border:2px solid white;border-radius:inherit;box-shadow:0 0 10px #a9deffbb;z-index:1;pointer-events:none}
-.sb-grid .sb-head:not(:empty):before{content:"";position:absolute;width:15%;aspect-ratio:1;background:currentColor;border-radius:50%;left:11%;bottom:11%}
+.sb-grid .sb-head:not(:empty,.sb-own):before{content:"";position:absolute;width:15%;aspect-ratio:1;background:currentColor;border-radius:50%;left:11%;bottom:11%}
 .sb-grid .sb-cell:focus-visible{outline-offset:0;z-index:2}
 @media(hover:hover){.sb-grid button:enabled:hover{filter:brightness(1.35)}}
