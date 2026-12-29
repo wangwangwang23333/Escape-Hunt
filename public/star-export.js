@@ -1,3 +1,5 @@
+import {starClips} from './star-audio.js';
+
 // Include only the shared public timeline and the names shown at the table.
 // No credentials, player identifiers, room settings, notes or raw room state.
 export function publicReview(s){
@@ -33,7 +35,7 @@ export async function reviewPage(s){
     })),
     Promise.all(styles.map(name=>text(name+'.css'))),
     asset('orbit.svg'),
-    Promise.all(['orbit','tap','claim','blast'].map(async id=>
+    Promise.all(['orbit',...starClips].map(async id=>
       [id,await asset('audio/star-'+id+(id==='orbit'?'.mp3':'.wav'))]))
   ]);
   const sheet=css.join('\n').replaceAll('/orbit.svg',planet);

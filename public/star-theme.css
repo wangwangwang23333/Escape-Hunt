@@ -35,6 +35,16 @@ body:has(.st-audio):before{
 .sa-samples{gap:8px}
 .sa-samples button{flex:1;justify-content:center;min-height:42px;font-size:14px;padding:4px;gap:5px}
 .sa-mixer small{line-height:1.6}
+.st-mixer .sa-samples{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.st-mixer .sa-samples button,.st-mixer section button{min-height:44px}
+.st-mixer button:disabled{opacity:.48}
+@media(max-width:480px){
+  .st-mixer .sa-samples{gap:5px}
+  .st-mixer .sa-samples button{padding-inline:2px;font-size:13px}
+  .st-mixer .sa-samples .ico{display:none}
+  .st-mixer.sa-mixer{gap:9px}
+  .st-mixer.sa-mixer .sd-orbit{padding:10px 12px}
+}
 .df-lobby .person .sa-bot{color:#a1c9ff}
 .df-lobby .person:has(.sa-bot){background:linear-gradient(120deg,#1c354e,#172a46);border-color:#344f70}
 .df-lobby[data-game=starwar] .bot-tools [data-act=fillBots]{color:var(--cyan)}

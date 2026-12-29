@@ -597,7 +597,7 @@ function paintNow(s,restoring=false){
     forestSound.live(s,old);
     huntMotion.sync(s,old);
   }
-  if(s.gameId===STARWAR)flashBoard(root,starSound.live(s,old),s.star?.event);
+  if(s.gameId===STARWAR)flashBoard(root,starSound.live(s,old,restoring),s.star?.event);
   if(host)scheduleBot(s);
   music?.update(s,old);
   const sportTurn=s.sport&&(s.sport.stage!==old?.sport?.stage||
@@ -1009,8 +1009,8 @@ async function click(dataset){
   }
   if(s?.gameId===STARWAR){
     starSound.interact(act);
-    if(act==='stAudio'){dialog('音乐与音效',audioPanel(),'starAudio');starSound.update();return}
-    if(['stMusic','stFx','stSample'].includes(act))return starSound.action(act,id);
+    if(act==='stAudio'){dialog('音乐与音效',audioPanel(audioRole),'starAudio');starSound.update();return}
+    if(['stMusic','stFx','stSample','stPrivate'].includes(act))return starSound.action(act,id);
     if(act==='srSave'&&host&&s.star?.review){
       playback.pause();
       const {saveReview}=await import('./star-export.js');
@@ -1641,6 +1641,7 @@ reference.addEventListener('cancel',e=>{
 });
 function shield(){
   escapeSound.cancel();
+  starSound.cancel();
   huntMotion.cancel();
   sportPlayback.skip();
   if(phone)playback.pause();

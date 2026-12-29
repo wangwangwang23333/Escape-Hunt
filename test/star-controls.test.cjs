@@ -5,7 +5,7 @@ const {readFileSync} = require('node:fs');
 const {join} = require('node:path');
 const engine = require('../server/starwar.cjs');
 const {starTask, botControls, nextSpeed, botDelay} = require('../public/star-auto.js');
-const {liveCues, createStarAudio, audioPanel, starAudioButton} = require('../public/star-audio.js');
+const {liveCues, createStarAudio, audioPanel, starAudioButton, starClips} = require('../public/star-audio.js');
 
 const mixed = [{seat:2}, {seat:5,bot:true}, {seat:8,bot:true}];
 const match = (stage, extra = {}, players = mixed) => ({
@@ -203,7 +203,7 @@ test('本地星际配乐含连续 MPEG-1 Layer III 帧，音效为非静音 PCM 
     p += Math.floor(144000*bitrate/hz) + ((music[p+2]>>1)&1);
   }
   assert.ok(music.length > p);
-  for (const name of ['tap','claim','blast']) {
+  for (const name of starClips) {
     const wav = read(name + '.wav');
     assert.equal(wav.toString('ascii',0,4), 'RIFF');
     assert.equal(wav.readUInt32LE(4), wav.length - 8);
@@ -216,4 +216,55 @@ test('本地星际配乐含连续 MPEG-1 Layer III 帧，音效为非静音 PCM 
     assert.ok(size <= wav.length-data-8 && size/wav.readUInt32LE(28) > .05);
     assert.ok(wav.subarray(data+8,data+8+size).some(byte=>byte));
   }
+});
+
+test('星际音效 · 排序后的三个阶段各有提示，最后一格先爆炸再揭晓名次',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const {audio,sources}=soundDevice(t);
+  const clips=()=>sources.map(s=>s.buffer.id.split('star-')[1].split('.')[0]);
+  audio.prime();
+  for(const stage of ['mine','claim','shop']){
+    audio.cue('order',{stage});
+    await flush();
+  }
+  assert.deepEqual(clips(),['deploy','advance','market']);
+  const old={code:'3210',version:5,star:{event:{id:'one',type:'claim'}}};
+  const result={...old,version:6,star:{event:{id:'two',type:'result',effect:'blast',effectId:'hit',blast:[12,13,14]}}};
+  audio.live(old);
+  assert.equal(audio.live(result,old),'blast');
+  audio.live(result,result);
+  await flush();
+  assert.equal(clips().at(-1),'blast');
+  t.mock.timers.tick(1300);await flush();
+  assert.deepEqual(clips().slice(3),['blast','result']);
+  audio.dispose();
+});
+
+test('星际音效 · 雷达和排雷手默认保密，开启后只在本人设备提示，A1 排雷保留占领动画',async t=>{
+  const {audio:screen,sources}=soundDevice(t);
+  const phone=createStarAudio('player',assert.fail);
+  const clips=()=>sources.map(s=>s.buffer.id);
+  assert.match(audioPanel('player'),/stPrivate/);
+  assert.doesNotMatch(audioPanel('screen'),/stPrivate/);
+  const state=(version,id,type,radar,defuse,pending=null)=>({code:'1234',me:'a',version,
+    star:{event:{type,id},self:{radar:radar?null:[0,1],pending,bag:{radar,defuse}}}});
+  const old=state(1,'m','mine',1,1),scan=state(2,'m','mine',0,1);
+  const pending=state(3,'o','order',0,1,0),safe=state(4,'c','claim',0,0);
+  phone.prime();phone.live(old);phone.live(scan,old);await flush();
+  assert.deepEqual(clips(),[]);
+  phone.live(pending,scan);phone.live(safe,pending);await flush();
+  assert.deepEqual(clips(),['/audio/star-claim.wav']);
+  phone.dispose();
+  const personal=createStarAudio('player',assert.fail);
+  personal.prime();personal.action('stPrivate');
+  personal.live(old);personal.live(scan,old);personal.live(scan,old);await flush();
+  assert.equal(clips().filter(id=>id.endsWith('radar.wav')).length,1);
+  personal.live(pending,scan);
+  assert.equal(personal.live(safe,pending),'claim');await flush();
+  assert.equal(clips().at(-1),'/audio/star-defuse.wav');
+  screen.prime();screen.live(old);screen.live(scan,old);screen.live(pending,scan);screen.live(safe,pending);
+  await flush();
+  assert.equal(clips().at(-1),'/audio/star-claim.wav');
+  assert.equal(clips().filter(id=>id.endsWith('defuse.wav')).length,1);
+  screen.dispose();personal.dispose();
 });

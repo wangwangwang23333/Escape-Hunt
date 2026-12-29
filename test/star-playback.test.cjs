@@ -3,6 +3,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {setImmediate:flush}=require('node:timers/promises');
 const {createReview,finalView}=require('../public/star-review.js');
+const {starClips}=require('../public/star-audio.js');
 const {publicReview,reviewPage}=require('../public/star-export.js');
 const {readFile}=require('node:fs/promises');
 const {join}=require('node:path');
@@ -151,7 +152,9 @@ test('单文件复盘只存公开数据，昵称无法闭合脚本，内嵌模�
   const json=JSON.parse(page.match(/id="record">(.+?)<\/script>/)[1]);
   assert.deepEqual(json.state,publicReview(s));
   assert.equal(json.state.players[0].name,'</script>甲');
-  assert.deepEqual(Object.keys(json.audio),['orbit','tap','claim','blast']);
+  assert.deepEqual(Object.keys(json.audio),['orbit',...starClips]);
+  for(const id of ['claim','blast','lens','car','robot','advance','market','deploy','result'])
+    assert.ok(json.audio[id].startsWith('data:'),id);
   const {imports}=JSON.parse(page.match(/<script type="importmap">(.+?)<\/script>/)[1]);
   for(const source of Object.values(imports)){
     const js=Buffer.from(source.split(',')[1],'base64').toString('utf8');

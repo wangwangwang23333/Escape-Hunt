@@ -241,7 +241,7 @@ export function createReview({root,host,watching,clock,notify,sound,redraw,send}
   const last=()=>events().length-1;
   function sync(state){
     const key=state?.phase==='ended'?state.star?.review?.events.at(-1)?.id:undefined;
-    if(match!==key){clearTimeout(timer);r=initial();match=key}
+    if(match!==key){sound.cancel?.();clearTimeout(timer);r=initial();match=key}
     s=key?state:null;
     return r;
   }
@@ -252,13 +252,14 @@ export function createReview({root,host,watching,clock,notify,sound,redraw,send}
       .catch(()=>{if(match===packet.match)notify('大屏同步失败，本机可继续回看。')});
   }
   function show(oldTab,cue){
+    if(!cue&&!r.playing)sound.cancel?.();
     if(oldTab!==r.tab){
       redraw();
       root.ownerDocument?.defaultView?.scrollTo(0,0);
     }else if(r.tab==='replay')refresh(root,s,r);
     if(cue&&r.tab==='replay'){
       const e=events()[r.index];
-      sound.cue(e.type);flashBoard(root,e.type,e);
+      sound.cue(e.type,e);flashBoard(root,e.type,e);
     }
   }
   function tick(){
