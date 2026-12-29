@@ -1,0 +1,112 @@
+/* Preserve the action grid's height, even on a short phone. */
+.fp .fh-short{display:none}
+@media(max-height:760px){
+  .fh-pick-title{display:flex;align-items:center;justify-content:space-between}
+  .fp .fh-short{display:flex;min-height:44px;margin-block:-9px -4px;color:#a5efca;font-size:13px}
+}
+@media(max-width:355px){
+  .fh-pick-title h2{font-size:16px}
+  .fp .fh-short{font-size:12px}
+}
+.fh-latest{min-width:0;border-radius:16px;container-type:inline-size}
+.fp .fh-open,.fh-row,.fh-duel{
+  --fh-gold:#ffdb8c;--fh-green:#a5efca;--fh-dim:#b1cece;
+}
+.fp .fh-open,.fh-row{
+  background:linear-gradient(117deg,#173940,#132d38);border:1px solid #406660;
+  color:#f7fff9;min-width:0
+}
+.fp .fh-open{
+  display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;
+  text-align:left;width:100%;min-height:114px;gap:6px;border-radius:inherit;
+  padding:8px 12px 9px;outline-offset:-3px
+}
+.fp .fh-open:has(.fh-won:first-child){background:linear-gradient(115deg,#463d24,#19383a 52%,#132d38)}
+.fp .fh-open:has(.fh-won:last-child){background:linear-gradient(245deg,#463d24,#19383a 52%,#132d38)}
+.fh-head,.fh-head>span,.fh-head>b,.fh-seat{display:flex;align-items:center;gap:5px}
+.fh-head{justify-content:space-between;color:var(--fh-dim);font-size:13px;line-height:20px;font-weight:600}
+.fh-head>b{flex:none;color:var(--fh-green);font-size:13px}
+.fh-head .ico{width:16px;height:16px}
+.fh-duel{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center;line-height:1.35}
+.fh-open .fh-duel{flex:1}
+.fh-side{display:flex;align-items:center;gap:7px;min-width:0}
+.fh-side>span:last-child{min-width:0}
+.fh-side:last-child{flex-direction:row-reverse;text-align:right}
+.fh-side:last-child .fh-seat{flex-direction:row-reverse}
+.fh-side .avatar{width:39px;border-radius:11px;border:1px solid #5c837c}
+.fh-side bdi{display:block;font-size:15px;line-height:1.45;font-weight:660;overflow-wrap:anywhere}
+.fh-open bdi{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fh-seat{font-size:12px;color:var(--fh-dim);line-height:1.25;white-space:nowrap}
+.fh-seat b{font:800 21px/1.15 var(--num);color:#f8fffb}
+.fh-won .fh-seat,.fh-won .fh-seat b,.fh-won bdi{color:var(--fh-gold)}
+.fh-won .avatar{border-color:var(--fh-gold);box-shadow:0 0 12px #eab95747}
+.fh-seat em{color:#113631;background:#9fe9c6;font-size:12px;font-weight:700;border-radius:4px;padding:1px 3px}
+.fh-verdict{display:flex;flex-direction:column;align-items:center;width:4.2em;color:var(--fh-dim);font-size:15px}
+.fh-verdict .ico{width:32px;height:26px;margin:-3px 0 0}
+.fh-verdict strong{white-space:nowrap}
+.fh-duel:has(.fh-won) .fh-verdict strong{color:var(--fh-gold)}
+.fh-effects{display:block;color:var(--fh-green);font-size:13px;line-height:1.5;font-weight:500;overflow-wrap:anywhere}
+.fh-open .fh-effects{text-align:center}
+.fp .fh-previous,.fp .fh-mine{
+  display:grid;gap:0;background:#112935;border:1px solid #33515a;border-radius:14px;
+  padding:0 12px;min-height:44px;color:#c7dbdd;font-size:14px;font-weight:600;
+  grid-template-columns:minmax(0,1fr)
+}
+.fh-brief{display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:34px;white-space:nowrap}
+.fh-brief+.fh-brief{border-top:1px solid #ffffff14}
+.fh-brief b{color:#ffdb8c}
+.fp .fh-mine{grid-template-columns:auto 1fr auto;color:#a5efca;gap:9px}
+.fh-mine .fh-brief{color:#f1faf9;font-size:13px}
+.fh-mine .ico{width:16px}
+
+dialog[data-kind=forestLog] .fr-history{min-width:0}
+.fh-tabs,.fh-filters,.fh-count{display:flex;align-items:center;gap:6px}
+.fh-tabs{background:#0c1d2b;padding:4px;border-radius:12px;border:1px solid #35545d}
+.fh-tabs button,.fh-filters button,.fh-filters select{
+  min-width:0;min-height:44px;line-height:1.25;font-size:15px;font-weight:650;
+  border-radius:8px;color:#c5dfde
+}
+.fh-tabs button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px}
+.fh-tabs button[aria-pressed=true],.fh-filters button[aria-pressed=true]{background:#a5efca;color:#0f342c}
+.fh-filters{margin:12px 0}
+.fh-filters button,.fh-filters select{background:#1a3543;border:1px solid #41626d;padding:6px 8px}
+.fh-filters select{font-size:16px;flex:1;text-overflow:ellipsis}
+.fh-filters [data-round]{flex:0 0 6.4em}
+.fh-filters button{flex:none}
+.fh-count{justify-content:space-between;font-size:13px;color:#b1cece}
+.fh-count strong{color:#ffdb8c}
+.fh-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px;padding:10px 0;text-align:center;font-size:14px;color:#a5efca;border-radius:12px;background:#14332f}
+.fh-stats b{color:#f4fffb;display:block;font-size:16px;line-height:1.6}
+.fh-stats span:nth-child(2){border-left:1px solid #ffffff24}
+.fh-stats span:nth-child(3){grid-column:1/-1;margin-top:5px;font-size:13px;color:#b1cece}
+.fh-row{padding:0 13px 11px;border-radius:14px;margin-top:8px}
+.fh-row .fh-head{font-weight:500}
+.fh-row .fh-replay{min-height:44px;padding-left:6px;display:flex;align-items:center;gap:4px;color:var(--fh-green);font-weight:650}
+.fh-row .fh-side{min-height:44px;text-align:left}
+.fh-row .fh-side:last-child{text-align:right}
+.fh-row button:hover{color:var(--fh-gold)}
+.fh-row .fh-effects{border-top:1px solid #ffffff14;padding-top:6px;margin-top:7px}
+.fh-moved{font-size:12px;color:var(--fh-dim)}
+.fh-row:has(.fh-self){border-color:#619f8c}
+.fh-records .fr-private{margin-top:12px}
+.fh-records .fr-private p{margin-top:8px}
+.fh-empty{text-align:center;padding:24px 0;color:#b1cece}
+@media(min-height:560px){
+  .fh-filters{position:sticky;top:var(--tab-top,60px);background:#0f1e33;padding:6px 0;margin:6px 0;z-index:1}
+  .fh-row button{scroll-margin-top:60px}
+}
+@container (max-width:355px){
+  .fp .fh-open{padding-inline:9px}
+  .fh-open .fh-head,.fh-open .fh-head>b{font-size:12px}
+  .fh-open .fh-side,.fh-open .fh-seat,.fh-open .fh-duel{gap:4px}
+  .fh-open .fh-side .avatar{width:32px}
+  .fh-open .fh-side bdi,.fh-open .fh-verdict{font-size:14px}
+  .fh-open .fh-seat b{font-size:19px}
+}
+@media(max-width:360px){
+  .fh-filters{gap:4px}
+  .fh-filters button,.fh-filters select{padding:6px}
+  .fh-filters button{font-size:14px}
+  .fh-row{padding-inline:10px}
+  .fp .fh-mine{gap:5px;padding-inline:8px;font-size:13px}
+}

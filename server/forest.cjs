@@ -7,7 +7,7 @@ const {check,shuffle,log,label}=require('./forest-common.cjs');
 const combat=require('./forest-combat.cjs');
 const bots=require('./forest-bots.cjs');
 const {trade,prune}=require('./forest-trade.cjs');
-const {identities,segments,skillPool,seconds,skillNames,suitNames,suits}=require('../public/forest-rules.js');
+const {identities,segments,skillPool,seconds,resultMs,cueMs,skillNames,suitNames,suits}=require('../public/forest-rules.js');
 
 const living=f=>f.people.filter(p=>p.hp>0).sort((a,b)=>a.seat-b.seat);
 const person=(f,id)=>f.people.find(p=>p.id===id);
@@ -224,6 +224,7 @@ function start(room){
 }
 function act(room,me,d,now=Date.now()){
   const f=room.game.forest,p=person(f,me);
+  check(f.stage!=='result','捕食结果展示中，请稍候',409);
   check(p?.hp,'仅存活玩家可以操作',403);
   check(d.match===f.match&&d.step===f.step&&now<room.deadline,'本次选择已结束，请按最新进度操作',409);
   check(typeof d.nonce==='string' && d.nonce.length>0 && d.nonce.length<=80,'需要有效的操作编号');
@@ -234,8 +235,46 @@ function act(room,me,d,now=Date.now()){
   else f.requests.push({id:me,nonce:d.nonce});
   sync(room,step!==f.step||d.op==='bid');
 }
+
+const isReveal=e=>e.hunt||e.cue;
+const duration=e=>e.cue?cueMs:resultMs;
+
+// The room commits each action once, including any random outcomes.
+// Hold its continuation privately and reveal the log only through this scene.
+// The previous player list keeps the next reaction, deaths and final scores
+// off every screen until the full sequence has played.
+function presentResults(room,before){
+  const next=room.game.forest;
+  if(before.stage==='result'||next.events.length===before.events.length)return;
+  const scenes=next.events.slice(before.events.length).filter(isReveal);
+  if(!scenes.length)return;
+  const events=next.events.splice(0,next.events.indexOf(scenes[0],before.events.length)+1);
+  next.step+=scenes.length;
+  room.game.forest={
+    ...before,events,stage:'result',step:before.step+1,actor:null,order:[],index:0,
+    battle:null,reaction:null,requests:[],result:{next,index:0,total:scenes.length}
+  };
+  room.phase='forest';
+  room.round=before.round;
+  setClock(room,duration(scenes[0]));
+}
+function advanceResult(room,f){
+  const {next}=f.result;
+  const i=next.events.findIndex(isReveal);
+  if(i>=0){
+    f.events.push(...next.events.splice(0,i+1));
+    f.result.index++;
+    f.step++;
+    setClock(room,duration(f.events.at(-1)));
+  }else{
+    next.events=f.events.concat(next.events);
+    room.game.forest=next;
+    sync(room,true);
+  }
+}
 function timeout(room){
   const f=room.game.forest,p=person(f,f.actor);
+  if(f.stage==='result')return advanceResult(room,f);
   if(f.stage==='free')beginHunt(f);
   else if(f.stage==='auction')award(f);
   else if(f.stage==='first')chooseFirst(f);
@@ -254,6 +293,22 @@ function project(f,me){
       ...(stage==='ended'?{identity:p.identity,hp:p.hp,rank:p.rank}:{})};
   }).sort((a,b)=>a.seat-b.seat);
   const out={stage,n,step,actor,order,index,match,events,people};
+  if(stage==='result'){
+    const {index,total,next}=f.result;
+    const event=events.at(-1);
+    // A duel row will eventually summarize all side effects, including
+    // casualties. Keep that summary out of live views until its last cue.
+    const hitId=isReveal(event).hitId;
+    if(hitId&&next.events.some(e=>e.cue?.hitId===hitId)){
+      const i=events.findLastIndex(e=>e.hunt?.hitId===hitId);
+      if(i>=0){
+        const row=events[i];
+        out.events=events.slice();
+        out.events[i]={...row,text:row.text.split(' · ')[0],hunt:{...row.hunt,effects:[]}};
+      }
+    }
+    out.result={event:out.events.at(-1),index,total};
+  }
   if(f.auction)out.auction=f.auction;
   if(f.reaction){
     const {attacker,defender}=f.reaction;
@@ -276,7 +331,7 @@ function project(f,me){
 // concurrent decisions, but publish one action at a time to every screen.
 function botAction(room){
   const f=room.game.forest;
-  if(!room.examples?.length||room.phase!=='forest')return null;
+  if(!room.examples?.length||room.phase!=='forest'||f.stage==='result')return null;
   const ids=new Set(room.examples.map(p=>p.id));
   if(f.actor&&!ids.has(f.actor))return null;
   const seats=f.actor?[f.actor]:[...ids];
@@ -297,7 +352,7 @@ function valid(f,players,phase,round){
   if(!f || f.count!==players.size || f.count<6 || f.count>14 || f.people.length!==f.count ||
     f.round!==round || !segments[round-1]?.includes(f.n) || !Number.isSafeInteger(f.step) || f.step<1 ||
     typeof f.match!=='string' || !Array.isArray(f.events) || !Array.isArray(f.requests) ||
-    (phase==='ended'?f.stage!=='ended':phase!=='forest'||!Object.hasOwn(seconds,f.stage)))return false;
+    (phase==='ended'?f.stage!=='ended':phase!=='forest'||(f.stage!=='result'&&!Object.hasOwn(seconds,f.stage))))return false;
   const unique=a=>Array.isArray(a)&&new Set(a).size===a.length;
   const known=id=>players.has(id);
   const ids=a=>unique(a)&&a.every(known);
@@ -320,7 +375,7 @@ function valid(f,players,phase,round){
       !Array.isArray(p.receipts))return false;
   }
   if(!ids(f.skipped)||!ids(f.order)||!Number.isInteger(f.index)||f.index<0)return false;
-  if(['free','auction','ended'].includes(f.stage)?f.actor!==null:!person(f,f.actor)?.hp)return false;
+  if(['free','auction','ended','result'].includes(f.stage)?f.actor!==null:!person(f,f.actor)?.hp)return false;
   if([...activeStages,'move'].includes(f.stage)&&f.order[f.index]!==f.actor)return false;
   if(!Array.isArray(f.offers)||f.offers.length&&f.stage!=='free'||f.offers.some(o=>
     !known(o.from)||!known(o.to)||o.from===o.to||!ids(o.confirmed)||!cards(o.give.cards)||!cards(o.want.cards)))return false;
@@ -329,6 +384,15 @@ function valid(f,players,phase,round){
     !a.lots.every(n=>skillPool(round,f.count).includes(n))||!a.lots[a.index]||
     !Number.isSafeInteger(a.price)||a.price<0||(a.price===0?a.leader!==null:!(person(f,a.leader)?.hp>a.price))))return false;
   const b=f.battle,r=f.reaction;
+  if(f.stage==='result'){
+    const {index,total,next}=f.result??{};
+    const event=f.events.at(-1);
+    return !b&&!r&&!f.order.length&&!!event&&isReveal(event)?.n===f.n&&
+      Number.isInteger(index)&&Number.isInteger(total)&&index>=0&&index<total&&
+      next?.match===f.match&&next.stage!=='result'&&next.step===f.step+total-index&&
+      valid(next,players,next.stage==='ended'?'ended':'forest',round)&&
+      next.events.filter(isReveal).length===total-index-1;
+  }
   if(!responseStages.includes(f.stage))return !b&&!r;
   return !!(b&&r&&activeStages.includes(b.stage)&&b.actor===f.order[f.index]&&
     ids(b.targets)&&b.targets[b.index]&&ids(b.met)&&ids(b.wolves)&&
@@ -338,4 +402,4 @@ function valid(f,players,phase,round){
     f.actor===(f.stage==='goat'?r.to:r.defender)&&
     (f.stage==='tail'?Number.isInteger(r.loss)&&person(f,f.actor).cards.length>=2:person(f,r.to)?.hp>0));
 }
-module.exports={start,act,timeout,project,valid,botAction};
+module.exports={start,act,timeout,project,valid,botAction,presentResults};

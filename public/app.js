@@ -1,7 +1,9 @@
 import {forestPhoneAction,concealForest} from './forest-phone.js';
 import {forestGuide,forestStage,forestSkill,updatePair} from './forest-guide.js';
 import {skillNames} from './forest-rules.js';
-import {forestLog} from './forest-log.js';
+import {createForestAudio,forestAudioPanel} from './forest-audio.js';
+import {createHuntMotion} from './forest-motion.js';
+import {forestLog,bindForestLog,updateForestLog} from './forest-log.js';
 import {clockState} from './match-clock.js';
 import {starClockStatus} from './star-clock.js';
 import {isStarDiscussion} from './star-rules.js';
@@ -94,6 +96,8 @@ function notify(text){
 const audioRole=phone?'player':host?'host':'screen';
 const starSound=createStarAudio(audioRole,notify);
 const sportSound=createSportAudio(audioRole,notify);
+const forestSound=createForestAudio(audioRole,notify);
+const huntMotion=createHuntMotion($('#forest-hit'),forestSound,now);
 const playback=createReview({
   root,host,watching,clock:now,notify,sound:starSound,
   redraw:()=>{if(state?.star)paint(state)},
@@ -127,6 +131,7 @@ function dialog(title,body,kind='',hub=''){
   }
   if(!el.open)el.showModal();
   if(kind==='sportGuide')bindSportGuide(el);
+  if(kind==='forestLog')bindForestLog(el,()=>state);
   if(kind==='plaza')plaza.mount(el.querySelector('.pz'));
   el.scrollTop=0;
   if(tools||timed)tick();
@@ -142,6 +147,7 @@ function showOpeningAdvice(){
 }
 function closePrivate(){
   sportPlayback.cancel();sportSound.dispose();
+  huntMotion.cancel();forestSound.dispose();
   playback.sync(null);starSound.dispose();
   pendingAdvice=null;
   if(phone){notes.reset();forestNotes.reset()}
@@ -232,7 +238,7 @@ async function perform(type,data={}){
     if(data.force&&state.phase==='rations')data.fallbackRations='available';
   }
   if(document.body.classList.contains('offline'))throw Error('正在重连，请稍候。');
-  const editing=modal.open&&!['starAudio','sportAudio'].includes(modal.dataset.kind);
+  const editing=modal.open&&!['starAudio','sportAudio','forestAudio'].includes(modal.dataset.kind);
   const expected=expectedTypes.includes(type)&&host?{expectedVersion:editing?editVersion:state.version}:{};
   let r;
   try{r=await request(api+'/action',{type,...expected,...data},token)}
@@ -242,7 +248,7 @@ async function perform(type,data={}){
   }
   if(!used||used!==token)return;
   if(type==='leave'){erase();location.replace('/join');return}
-  if(modal.open&&!['starAudio','sportAudio'].includes(modal.dataset.kind))modal.close();
+  if(modal.open&&!['starAudio','sportAudio','forestAudio'].includes(modal.dataset.kind))modal.close();
   paint(r.state);
 }
 // A temporary seat-picker grant cannot read a private hand or play a turn.
@@ -290,6 +296,7 @@ function render(html){
   const rosters=phone&&state?.sport?[...root.querySelectorAll('[data-roster][open]')].map(d=>d.dataset.roster):[];
   root.innerHTML=view.header(state,host,phone,chosen)+html;
   if(state?.gameId===SPORTS)sportSound.update();
+  if(state?.gameId===FOREST)forestSound.update();
   for(const id of rosters)root.querySelector('[data-roster="'+id+'"]')?.setAttribute('open','');
   if(expanded?.length){
     const seats=new Set([...expanded].map(el=>el.dataset.seat));
@@ -401,6 +408,7 @@ function paintNow(s){
   // HTTP and the live feed can deliver the same action. Keep the existing
   // animation and any open roster, but still repaint local control changes.
   if((s.sport&&old?.sport||s.forest&&old?.forest)&&old!==s&&old.version===s.version&&JSON.stringify(old)===JSON.stringify(s)){
+    if(s.forest?.result)huntMotion.sync(s,old);
     if(host)scheduleBot(old);
     return;
   }
@@ -517,11 +525,9 @@ function paintNow(s){
     }
     for(const panel of [modal,reference])if(panel.open&&panel.dataset.kind==='forestLog'){
       if(!s.forest)panel.close();
-      else if(s.forest.events.length!==old?.forest?.events.length ||
-        s.forest.self?.receipts.length!==old?.forest?.self?.receipts.length){
-        const body=panel.querySelector('.dialog-body'),expanded=body.querySelector('.fr-private')?.open;
-        body.innerHTML=forestLog(s);
-        if(expanded)body.querySelector('.fr-private')?.setAttribute('open','');
+      else if(!s.forest.result&&(old?.forest?.result||s.forest.events.length!==old?.forest?.events.length ||
+        s.forest.self?.receipts.length!==old?.forest?.self?.receipts.length)){
+        updateForestLog(panel,s);
       }
     }
     if(phone&&reference.open&&reference.dataset.hub==='plaza'&&!s.plaza)reference.close();
@@ -572,6 +578,10 @@ function paintNow(s){
   if(phone||host||path==='screen')showRoll(s,old);
   if(!phone)ui.showCheers();
   if((host||watching)&&getGame(s.gameId).id===ESCAPE_HUNT)sound.cue(s,old);
+  if(s.gameId===FOREST){
+    forestSound.live(s,old);
+    huntMotion.sync(s,old);
+  }
   if(s.gameId===STARWAR)flashBoard(root,starSound.live(s,old),s.star?.event);
   if(host)scheduleBot(s);
   music?.update(s,old);
@@ -757,7 +767,7 @@ async function connect(){
     if(gen!==sequence)return;
     if(!r.ok)throw Object.assign(new Error('房间已关闭或需要重新加入'),{status:r.status});
     const reader=r.body.getReader(),decoder=new TextDecoder();
-    let buffer='';
+    let buffer='',first=true;
     while(gen===sequence){
       const {value,done}=await reader.read();
       if(done)break;
@@ -779,6 +789,8 @@ async function connect(){
           await prepareEscapeHunt();
           if(gen!==sequence)return;
         }
+        if(first&&s.forest)huntMotion.reconnect(s);
+        first=false;
         status('');paint(s);
       }
     }
@@ -922,6 +934,7 @@ async function sheet(d){
   else if(!['build','vote','ration','items'].includes(d.op))notify('已确认');
 }
 function swipeBy(direction){
+  if($('#forest-hit').open)return;
   const panel=topPanel();
   if(!phone||!state?.me||picker.open||jobInfo.open||itemRule.open||(panel.open&&!panel.dataset.hub))return;
   const active=panel.open?panel.dataset.hub:'home';
@@ -958,6 +971,11 @@ async function click(dataset){
   }
   if(!state&&['guide','map'].includes(act))await prepareEscapeHunt();
   const s=state,pos=s&&locationFields(s);
+  if(s?.gameId===FOREST){
+    forestSound.interact(act,!!s.forest);
+    if(act==='frAudio'){dialog('音乐与音效',forestAudioPanel(audioRole),'forestAudio');forestSound.update();return}
+    if(['frMusic','frFx','frSample','frScope'].includes(act))return forestSound.action(act,id);
+  }
   if(s?.gameId===SPORTS){
     sportSound.interact(act,!!s.sport);
     if(act==='spAudio'){dialog('音乐与音效',sportAudioPanel(),'sportAudio');sportSound.update();return}
@@ -1001,7 +1019,8 @@ async function click(dataset){
   }
   if(act==='forestGuide')return dialog('森林之战 · 规则',forestGuide(s),'forestGuide');
   if(act==='forestSkill'&&skillNames[+id])return dialog(skillNames[+id],forestSkill(+id),'forestSkill');
-  if(act==='forestLog'&&s?.forest)return dialog('对局战报',forestLog(s),'forestLog');
+  if(act==='forestReplay'&&s?.forest)return huntMotion.replay(s,+id);
+  if(act==='forestLog'&&s?.forest)return dialog('对局战报',forestLog(s,id),'forestLog');
   if(act==='forestStart')return perform('forest',{op:'start'});
   if(phone&&s?.forest&&act.startsWith('fp')){
     const {match,step}=s.forest;
@@ -1526,7 +1545,7 @@ document.addEventListener('change',e=>{
   if(e.target.matches('[data-sr-range]'))playback.action('srSeek',e.target.value);
 });
 document.addEventListener('input',e=>{
-  if(e.target.dataset.volume)return (state?.gameId===SPORTS?sportSound:starSound).input(e.target);
+  if(e.target.dataset.volume)return (state?.gameId===FOREST?forestSound:state?.gameId===SPORTS?sportSound:starSound).input(e.target);
   if(e.target.matches('[data-sr-range]'))return playback.action('srScrub',e.target.value);
   if(phone&&e.target.dataset.fn)return forestNotes.input(e.target);
   if(phone&&e.target.dataset.sn)return notes.input(e.target);
@@ -1577,6 +1596,7 @@ reference.addEventListener('cancel',e=>{
   }
 });
 function shield(){
+  huntMotion.cancel();
   sportPlayback.skip();
   if(phone)playback.pause();
   if(phone&&state?.star)void notes.flush();

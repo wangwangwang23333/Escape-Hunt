@@ -285,3 +285,74 @@ test('免卡不出现出牌提示，已迎战者有标志，手机能查看自�
   assert.match(draw(a),/直接捕食/);
   assert.doesNotMatch(draw(a),/fc-number|未迎战|跟人走|可选/);
 });
+
+test('手机显示其他人的捕食胜负和最新三击，轮到自己时优先保留操作',()=>{
+  const {f,state,people:[me,attacker,defender,other]}=table(10);
+  const snapshot=({id,seat,name})=>({id,seat,name});
+  const add=(a,d,outcome='win')=>f.events.push({round:1,kind:'duel',text:'对决',people:[a,d].map(snapshot),
+    hunt:{n:2,attacker:snapshot(a),defender:snapshot(d),target:snapshot(d),outcome,effects:[]}});
+  Object.assign(f,{stage:'hunt',actor:other.id,order:[other.id,me.id]});
+  add(me,attacker);add(attacker,other);add(other,defender,'draw');add(attacker,defender,'loss');
+  const view=()=>forestPhone(state(me));
+  assert.match(view(),/上一击 · 第 1 轮 · 2 点/);
+  assert.match(view(),/03 号胜/);
+  assert.match(view(),/战平/);
+  assert.match(view(),/data-id="mine"[^>]*>与我相关.*你赢了/);
+  assert.doesNotMatch(view(),/<玩家/);
+  Object.assign(f,{actor:me.id,index:1,step:f.step+1});
+  const html=view();
+  assert.match(html,/data-act="fpSelect".*class="fh-latest"/);
+  assert.match(html,/上一击 02 → 03 · 03 号胜/);
+  assert.doesNotMatch(html,/class="fh-previous"/);
+  Object.assign(f,{actor:null,stage:'result',result:{index:1,total:3},step:f.step+1});
+  assert.match(view(),/捕食结果 · 第 2 \/ 3 幕/);
+  assert.doesNotMatch(view(),/fpSelect|看身份|手牌|20 血|undefined/);
+});
+
+test('战报按击次重看，改向前后均可按玩家筛选，换座后保留当时座号',()=>{
+  const {forestLog}=require('../public/forest-log.js');
+  const {f,state,people:[a,b,c,d]}=table(10);
+  const snap=({id,seat,name})=>({id,seat,name});
+  f.events.push({round:1,text:'01 号 战胜 03 号',people:[a,c].map(snap),hunt:{
+    attacker:snap(a),target:snap(b),defender:snap(c),outcome:'win',effects:['闪避','断尾','<效果>'],n:2,index:0,total:2
+  }},{round:1,text:'04 号 战胜 01 号',people:[d,a].map(snap),hunt:{
+    attacker:snap(a),target:snap(d),defender:snap(d),outcome:'loss',effects:['尖刺'],n:2,index:1,total:2
+  }});
+  [c.seat,d.seat]=[d.seat,c.seat];
+  b.receipts.push('弃掉号码卡 8、9');
+  const all=forestLog(state(a));
+  assert.match(all,/共 2 击/);
+  assert.match(forestLog(state(a),'mine'),/进攻 <b>1 胜 1 负 0 平/);
+  assert.ok(all.indexOf('data-hit="1"')<all.indexOf('data-hit="0"'));
+  assert.match(all,/第 1 击 · 第 1 轮 · 2 点 · 1\/2/);
+  assert.match(all,/data-act="forestReplay"[^>]+data-id="0"/);
+  assert.match(all,/03<\/b>迎战.*现 04 号/);
+  assert.match(all,/原目标 02 号 .*闪避 · 断尾 · &lt;效果&gt;/);
+  assert.doesNotMatch(all,/弃掉号码卡|<玩家|<效果>/);
+  for(const p of [b,c,d]){
+    const mine=forestLog(state(p),'mine');
+    assert.match(mine,/共 1 击/);
+    if(p===b)assert.match(mine,/另有 1 击未交手/);
+    if(p===c)assert.match(mine,/迎战 <b>0 胜 1 负 0 平/);
+    assert.equal(mine.includes('data-hit="0"'),p!==d);
+    assert.equal(mine.includes('弃掉号码卡'),p===b);
+    if(p===b)assert.doesNotMatch(mine,/你赢了|你输了/);
+  }
+  const screen=state(b);delete screen.forest.self;screen.me=null;
+  assert.doesNotMatch(forestLog(screen),/只看我|你赢了|你输了|弃掉号码卡/);
+  assert.match(forestLog(screen,'all'),/公开战报 · 按当时座号显示/);
+});
+
+test('战平与未交手分开统计，尖刺致死、作废和跳过均不能推断身份胜负',()=>{
+  const {forestLog}=require('../public/forest-log.js');
+  const {f,state,people:[a,d]}=table(10);
+  const snap=({id,seat,name})=>({id,seat,name});
+  for(const outcome of ['draw','spike','void','skip']){
+    f.events.push({round:1,text:'结算',hunt:{attacker:snap(a),target:snap(d),defender:snap(d),outcome,effects:[]}});
+  }
+  const mine=forestLog(state(d),'mine');
+  assert.match(mine,/迎战 <b>0 胜 0 负 1 平/);
+  assert.match(mine,/另有 3 击未交手/);
+  assert.match(mine,/已跳过.*已作废.*尖刺出局.*战平/);
+  assert.doesNotMatch(mine,/你赢了|你输了/);
+});

@@ -5,6 +5,7 @@ import {avatar} from './avatars.js';
 import {clockState} from './match-clock.js';
 import {skillTips} from './forest-guide.js';
 import {skillNames,stageNames,suits,suitNames} from './forest-rules.js';
+import {latestHunt} from './forest-results.js';
 
 const person=(f,id)=>f.people.find(p=>p.id===id);
 const label=p=>num(p.seat)+' 号';
@@ -221,7 +222,7 @@ function free(f,d,p){
     (skills.length?'<div class="fp-tags">'+skills.map(quick).join('')+'</div>':'')+done)+offerList(f)+
     section('<div class="fp-offer"><strong>'+icon('sort')+' 和谁交易？</strong></div>'+grid(f,traders,[]));
 }
-function choosePlayer(f,d,p){
+function choosePlayer(f,d,p,compact){
   const battle=hunt(f.stage),multi=battle&&has(p,13),paid=battle&&!f.self.freeCards;
   const first=f.stage==='first',retry=f.stage==='retry';
   const allowed=f.self.legal.filter(id=>f.stage!=='move'||id!==p.id);
@@ -241,7 +242,8 @@ function choosePlayer(f,d,p){
       pair(key('Back','','返回'),primary('Risk','仍要捕食',true,'',current(f))):'';
   const note=retry?(p.defended?'你已迎战，放弃不扣血。':'放弃或超时扣 '+f.n+' 血'):
     first?'超时随机指定':f.stage==='move'&&target?named(p)+' ⇄ '+named(target):'';
-  return section(title(name)+(note&&!warning?hint(note,retry&&!p.defended):'')+
+  const heading=battle&&compact&&!multi?'<div class="fh-pick-title">'+title(name)+compact+'</div>':title(name);
+  return section(heading+(note&&!warning?hint(note,retry&&!p.defended):'')+
     board+(!allowed.length?hint('没有人可以'+(battle?'捕食':'换座')+'。'):'')+
     (warning||(first?confirm:pair(key('Skip','',skip,'fp-key',current(f)),confirm))));
 }
@@ -304,14 +306,19 @@ function results(f){
 
 export function forestPhone(s){
   const f=s.forest,h=f.self,p=person(f,s.me),d=choices(s);
-  const alert=f.events.findLast(e=>e.round===s.round&&e.kind==='duel'&&e.people.some(a=>a.id===s.me))?.text;
   const receipt=h.receipts.at(-1);
   const recent=receipt?.startsWith('第 '+s.round+' 轮')&&
     (f.stage==='free'&&receipt.includes('与 ')||f.stage==='auction'&&receipt.includes('拍得')||
       hunt(f.stage)&&(receipt.includes('断尾')||receipt.includes('击败')));
   const state=p.alive&&traits(f,p);
+  const {html:result='',compact}=latestHunt(s);
   let body='';
-  if(f.stage==='ended')body=results(f);
+  if(f.result){
+    // During playback the server still holds the previous private snapshot.
+    // Never present the old hand or totals as the outcome of this hit.
+    const cue=f.result.event?.cue;
+    body=cue?section(title(label(cue.owner)+' · '+skillNames[cue.skill])):section(title('捕食结果 · 第 '+(f.result.index+1)+' / '+f.result.total+' 幕'))+result;
+  }else if(f.stage==='ended')body=result+results(f);
   else{
     const picking=d.skill||d.quote;
     const action=d.skill?chooseSkill(f,d,p):
@@ -319,10 +326,10 @@ export function forestPhone(s){
       !p.alive&&f.stage==='free'?section(title('第 '+p.death.round+' 轮出局')):
       f.stage==='free'?free(f,d,p):
       f.actor!==s.me?waiting(f,p):
-      h.reaction?react(f):choosePlayer(f,d,p);
+      h.reaction?react(f):choosePlayer(f,d,p,compact);
     body=status(s,d,p)+action+
       (!picking&&state?'<div class="fp-traits">'+state+'</div>':'')+
-      (!picking&&alert&&hunt(f.stage)?'<p class="fp-event">'+icon('swords')+'<span>'+esc(alert)+'</span></p>':'')+
+      (picking?'':result)+
       (!picking&&recent?'<p class="fp-event fp-private">'+icon('lock')+'<span>'+esc(receipt)+'</span></p>':'')+
       (p.alive&&!picking&&p.skills.length?section('<h3>我的技能</h3>'+skillList(p)):'')+
       (picking?'':roster(s,d));
@@ -354,7 +361,7 @@ function stepPrice(f,d,change){
 
 export async function forestPhoneAction(s,{act,id,version,step,match},send,notify){
   const f=s.forest,p=person(f,s.me),d=choices(s),h=f.self,n=Number(id);
-  if(f.stage==='ended')return;
+  if(f.stage==='ended'||f.result)return;
   if(step!=null&&(+step!==f.step||match!==f.match))return notify('已经进入下一步，请重新选择。');
   const redraw=async(scroll=false)=>{
     await send();

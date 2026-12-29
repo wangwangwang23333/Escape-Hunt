@@ -3,6 +3,7 @@ import {forestPhone} from './forest-phone.js';
 import {defaultStarRules} from './star-rules.js';
 import {starAudioButton} from './star-audio.js';
 import {sportAudioButton} from './sport-audio.js';
+import {forestAudioButton} from './forest-audio.js';
 import {passwordField,roomField} from './access.js';
 import {starDesk,starFinal} from './star-desk.js';
 import {starPhone,starPocket} from './star-phone.js';
@@ -35,11 +36,12 @@ const pin=(n)=>btn('pin','回座码','nav','lock');
 export function header(s,host,phone,selected){
   const game=s?getGame(s.gameId):selected;
   const playing=s&&s.phase!=='lobby';
+  const audio=game?.id===FOREST?forestAudioButton:game?.id===SPORTS?sportAudioButton:game?.id===STARWAR?starAudioButton:null;
   if(phone&&s){
     const p=s.players.find(x=>x.id===s.me);
     const shadow=isShadow(s,p.seat);
     const tools=s.star?.self&&s.phase!=='ended'?starPocket(s):
-      (game.id===SPORTS?sportAudioButton(true):game.id===STARWAR?starAudioButton(true):'')+btn('cheer','点赞','like-key','like')+pin()+(s.sheet?btn('guide','说明书','nav'):'');
+      (audio?audio(true):'')+btn('cheer','点赞','like-key','like')+pin()+(s.sheet?btn('guide','说明书','nav'):'');
     return '<header class="pocket-bar"><div class="identity">'+faceTrigger(p.seat,shadow,p.avatar)+'<div><small><span class="pocket-room">房间 '+s.code+'</span><span data-compact-clock hidden></span>'+(shadow?'<em class="sh-label">暗影</em>':'')+'</small>'+
       '<h2>'+num(p.seat)+' 号 · '+esc(p.name)+'</h2></div></div><nav>'+
       tools+'</nav>'+statusBadges(s,p.seat)+'</header>';
@@ -52,7 +54,7 @@ export function header(s,host,phone,selected){
   const request=host&&s?.recoveryRequests?.length?btn('review','回座申请 '+s.recoveryRequests.length,'nav df-request','phone'):'';
   const items=s?group(request+tape+
     (playing?btn('qr','回座','nav','qr')+btn(s.forest?'forestLog':s.sport?'sportLog':s.star?'starLog':'history','记录','nav','history')+(host&&game.id===ESCAPE_HUNT&&s.phase!=='ended'?btn('publish','公示','nav','edit'):''):''))+
-    group((host?'<a class="nav" href="/screen/'+s.code+'" target="_blank" rel="noopener">'+icon('screen')+'投屏</a>':'')+(game.id===SPORTS?sportAudioButton():game.id===STARWAR?starAudioButton():game.id!==ESCAPE_HUNT?'':btn('sound','开启语音','nav sound'))+
+    group((host?'<a class="nav" href="/screen/'+s.code+'" target="_blank" rel="noopener">'+icon('screen')+'投屏</a>':'')+(audio?audio():game.id===ESCAPE_HUNT?btn('sound','开启语音','nav sound'):'')+
       btn('toggleCheers','','nav square','like','aria-label="开关点赞弹幕" title="开关点赞弹幕"')+
       btn('full','','nav square','full','aria-label="切换全屏" title="切换全屏"'))+
     group(help+(!host?btn('leaveScreen','','nav square','back','title="退出大屏" aria-label="退出大屏"') :''))+(playing&&host&&(!s.forest||s.phase==='ended')?group(btn('reset','回大厅','nav df-return')):''):help;

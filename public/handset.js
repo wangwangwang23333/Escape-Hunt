@@ -37,7 +37,7 @@ export function shortcuts(kind) {
 }
 export const prepOnly=s=>s.phase==='talk'&&s.skipDiscussion&&!s.initiative?.pending&&!s.checks?.openingPending;
 export function stage(s) {
-  if(s.forest)return forestStages[s.forest.stage];
+  if(s.forest)return s.forest.result?'捕食结果':forestStages[s.forest.stage];
   if(s.sport)return sportStages[s.sport.stage];
   if(s.star)return starStage(s.star);
   if(s.initiative?.pending)return '抽取顺位';

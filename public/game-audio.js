@@ -8,12 +8,12 @@ export function audioButton(compact=false,ns='st'){
     '<div class="'+cls+'">'+btn(ns+'Music',note+'<span>音乐</span>','nav','','aria-label="背景音乐" aria-pressed="false" title="播放或暂停背景音乐"')+
     btn(ns+'Audio',icon('down'),'nav','','title="音乐与音效" aria-label="音乐与音效"')+'</div>';
 }
-export function mixerPanel(ns,title,subtitle,names,hint='音量只影响当前设备。'){
+export function mixerPanel(ns,title,subtitle,names,hint='音量只影响当前设备。',options=''){
   return '<div class="sa-mixer '+ns+'-mixer"><div class="sd-orbit">'+note+'<h3>'+title+'</h3><p>'+subtitle+'</p></div>'+
     [['music','背景音乐'],['fx','游戏音效']].map(([name,label])=>
       '<section><div><b>'+label+'</b>'+btn(ns+(name==='fx'?'Fx':'Music'),'','','','aria-label="'+label+'"')+'</div>'+
       '<div><input type="range" min="0" max="100" data-volume="'+name+'" aria-label="'+label+'音量"><output></output></div></section>'
-    ).join('')+'<div class="sa-samples">'+Object.entries(names).map(([id,text])=>btn(ns+'Sample',text,'secondary','play','data-id="'+id+'"')).join('')+'</div>'+
+    ).join('')+options+'<div class="sa-samples">'+Object.entries(names).map(([id,text])=>btn(ns+'Sample',text,'secondary','play','data-id="'+id+'"')).join('')+'</div>'+
     '<small>'+hint+'</small></div>';
 }
 

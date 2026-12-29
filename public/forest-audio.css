@@ -1,0 +1,30 @@
+/* Forest uses the shared mixer, with an optional personal reminder mode. */
+.desk-tools .fr-audio{border-color:#416b61;background:#0d2e2c}
+.desk-tools .fr-audio .nav+.nav{border-color:#416b61}
+#root:has(.ft-screen) .desk-tools .fr-audio .nav:not(.square) .ico{display:block}
+.desk-tools .fr-audio [aria-pressed=true],.pocket-bar .fr-audio.sa-lit{color:#9fe9c6}
+.mobile .pocket-bar nav .fr-audio{min-width:44px;min-height:44px}
+.fr-mixer .sd-orbit{
+  background:linear-gradient(95deg,#082c29 5%,#092d2bec 32%,#0c32281a 75%),url(/forest.svg) center 46% / cover
+}
+.fr-mixer .sd-orbit :is(h3,.ico){color:#ffdf8d}
+.fr-mixer .sd-orbit p,.fr-mixer small{color:#bce1d6}
+.mobile .fr-mixer section button{min-height:44px}
+.fr-mixer input[type=range]{accent-color:#99edc4}
+.fr-mixer .sa-samples,.fr-scope{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.fr-mixer .sa-samples button{background:#173c38;border-color:#3f7368;color:#def8ee;min-height:44px}
+.fr-mixer .sa-samples button:disabled{opacity:.42}
+.fr-scope{grid-template-columns:repeat(2,minmax(0,1fr));border-radius:12px;background:#0b1928;padding:3px}
+.fr-scope button{min-height:44px;padding:3px;color:#b4cece;font-size:14px;font-weight:650;border-radius:9px}
+.fr-mixer button[aria-pressed=true]{color:#aaffdc;background:#1c4c43}
+.fr-scope button[aria-pressed=true]{color:#112b23;background:#a5ebca}
+@media(max-height:620px){
+  .mobile .fr-mixer{gap:8px}
+}
+@media(max-width:370px){
+  .fr-mixer .sd-orbit{padding:13px}
+  .fr-mixer .sd-orbit .ico{display:none}
+  .fr-mixer .sa-samples button{font-size:13px;gap:2px}
+  .fr-mixer .sa-samples .ico{display:none}
+  .mobile .pocket-bar:has(.fr-audio) nav{gap:2px}
+}

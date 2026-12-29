@@ -1,3 +1,5 @@
+import {huntResults} from './forest-duels.js';
+import {duelLine} from './forest-results.js';
 import {avatar} from './avatars.js';
 import {btn,esc,icon,num,time} from './shared.js';
 import {clockState} from './match-clock.js';
@@ -195,29 +197,50 @@ function matchups(count){
     '<div>同字母比花色<strong>'+ring.map(suitMark).join(count<9?' 平局 ':' → ')+'</strong></div></section>';
 }
 
-function feed(f){
+function feed(s){
+  const f=s.forest;
+  const hits=huntResults(f),last=hits.at(-1);
+  if(inHunt(f)&&last?.round===s.round){
+    const recent=hits.slice(-3,-1).filter(e=>e.round===last.round).reverse().map(({hunt:h})=>{
+      const win=h.outcome==='win'?h.attacker:h.outcome==='loss'?h.defender:null;
+      const result=win?num(win.seat)+' 号胜':({draw:'战平',void:'作废',skip:'跳过',spike:'尖刺出局'})[h.outcome];
+      return '<div><span>'+num(h.attacker.seat)+' → '+num(h.defender.seat)+'</span><b>'+result+'</b></div>';
+    }).join('');
+    const h=last.hunt;
+    const effects=[h.target.id!==h.defender.id?'原目标 '+num(h.target.seat)+' 号':'',...h.effects].filter(Boolean);
+    return '<section class="ft-feed fd-latest"><h3>'+icon('swords')+'捕食结果'+
+      btn('forestLog','查看战报'+icon('next'),'ft-more','','data-id="hunt"')+'</h3>'+
+      btn('forestReplay',duelLine(s,h,true)+'<span class="fd-effects">'+
+        esc(effects.join(' · ')||(h.n?h.n+' 点捕食':'捕食'))+'</span><span class="fd-again">'+icon('play')+'重看</span>',
+        'fd-slot','','data-id="'+(hits.length-1)+'" aria-label="重看上一击"')+
+      (recent?'<div class="fd-recent">'+recent+'</div>':'')+'</section>';
+  }
   const events=[];
   let round;
   for(let i=f.events.length-1;i>=0&&events.length<5;i--){
     const e=f.events[i];
     // Stage announcements and bids already have dedicated panels. The full
     // log keeps every entry with the seats that were visible at the time.
-    if(e.kind==='stage'||e.kind==='bid')continue;
+    if(e.cue||e.kind==='stage'||e.kind==='bid')continue;
     const marker=e.round!==round?'第 '+e.round+' 轮':'';
     events.push('<li><i>'+marker+'</i>'+(e.kind==='duel'?icon('swords'):'')+'<span>'+esc(e.text)+'</span></li>');
     round=e.round;
   }
   return events.length?'<section class="ft-feed"><h3>'+icon('history')+'最新战报'+
-    btn('forestLog','全部记录'+icon('next'),'ft-more')+'</h3><ol>'+events.join('')+'</ol></section>':'';
+    btn('forestLog','全部记录'+icon('next'),'ft-more','','data-id="all"')+'</h3><ol>'+events.join('')+'</ol></section>':'';
 }
 
 export function forestScreen(s){
   const f=s.forest;
+  if(f.result?.event.cue)return '<main class="ft-screen" data-phase="result"><h2>'+
+    skillNames[f.result.event.cue.skill]+'</h2></main>';
+  if(f.result)return '<main class="ft-screen" data-phase="result"><h2>捕食结果</h2>'+
+    duelLine(s,f.result.event.hunt,true)+'</main>';
   const order=f.people.slice().sort((a,b)=>f.stage==='ended'?
     (a.rank??Infinity)-(b.rank??Infinity)||(a.death?.index??0)-(b.death?.index??0)||a.seat-b.seat:a.seat-b.seat);
   const split=Math.ceil(order.length/2);
   const group=people=>'<section class="ft-bank">'+people.map(p=>player(s,p)).join('')+'</section>';
   return '<main class="ft-screen" data-phase="'+f.stage+'">'+progress(s)+
     '<div class="ft-columns">'+group(order.slice(0,split))+
-    '<div class="ft-center">'+hero(s)+sequence(f)+feed(f)+'</div>'+group(order.slice(split))+'</div></main>';
+    '<div class="ft-center">'+hero(s)+sequence(f)+feed(s)+'</div>'+group(order.slice(split))+'</div></main>';
 }

@@ -1,6 +1,6 @@
 import {suitMark} from './forest-cards.js';
 import {pairNotes} from './forest-pairs.js';
-import {skillNames,skillPool,segments,seconds,stageNames,suits} from './forest-rules.js';
+import {skillNames,skillPool,segments,seconds,resultMs,cueMs,stageNames,suits} from './forest-rules.js';
 import {icon,num,esc} from './shared.js';
 
 // The private phone, public auction and rulebook use the same skill IDs.
@@ -84,6 +84,7 @@ const duration=id=>id==='free'?seconds.free/60+' 分钟':seconds[id]+' 秒';
 export function forestStage(s){
   const f=s?.forest;
   if(!f||f.stage==='ended')return '<strong>'+(f?'终局':'6～14 人 · 每人 20 血')+'</strong><span>四轮后，活着且血量最高的人获胜</span>';
+  if(f.result)return '<strong>捕食结果</strong><span>每一击展示完毕后，再开始下一次选择。</span>';
   const stage=f.stage,points=['hunt','retry','extra','goat','dodge','tail','first'].includes(stage)?f.n+' 点 · ':'';
   const action={
     free:'可交易生命和号码卡，全员确认可提前结束。',
@@ -153,6 +154,10 @@ function rules(count){
     group('自由阶段怎么交易？',
       '<p>双方可交换或赠送生命和号码卡。每轮最多收 10 血，付出不会恢复额度。付完至少留 1 血，不能用对方同时转来的生命垫付。</p>'+
       '<p>双方确认同一份报价才成交。改价需重新确认。自由阶段结束时，未成交报价自动取消。寄生、狼王号召和物种消亡也在这里使用。</p>')+
+    group('怎么看捕食结果？',
+      '<p>左边进攻，右边迎战。金色皇冠标出赢家。每一击全屏展示 '+resultMs/1000+' 秒，触发技能时，每幕展示 '+cueMs/1000+' 秒。全部播完才开始下一次操作计时。</p>'+
+      '<p>替罪羊和闪避会改变迎战者。看清实际交手的双方，再根据胜负推理。断尾只免除损失，不改变胜负。</p>'+
+      '<p>在「战报」里按轮次或玩家筛选，点「重看」可再看一遍。重看只影响本机，不暂停对局。换座后，结果仍显示交手时的座号。</p>')+
     group('跳过捕食会扣血吗？',
       '<p>第一次跳过不扣血。等一圈结束，再按原顺序补问。再次放弃且本段没迎战过，就扣掉本段点数对应的血量。没卡或没有目标也一样。</p>'+
       '<p>每段先由森林权杖指定先手，否则随机抽取。按座号递增行动，花一张目标当前号码的卡攻击。前两轮输掉对决的存活者进入保护区，本轮不能被选中，仍可主动攻击。</p>'+

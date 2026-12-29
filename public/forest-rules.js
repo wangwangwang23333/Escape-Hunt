@@ -7,6 +7,8 @@ export const skillNames=['','鹰眼','尖刺','百毒不侵','基因突变','嗜
 export const stageNames={free:'自由阶段',first:'指定先手',hunt:'捕食',retry:'补问',extra:'额外捕食',
   goat:'替罪羊',dodge:'闪避',tail:'断尾',auction:'进化竞拍',move:'迁徙',ended:'终局'};
 export const seconds={free:discussionSeconds,first:10,hunt:30,retry:15,extra:15,goat:8,dodge:8,tail:8,auction:10,move:10};
+export const resultMs=3000;
+export const cueMs=1800;
 export const segments=[[2],[3],[4,5],[6,7]];
 export function identities(count){
   const deck=suits.slice(0,Math.floor(count/3)).flatMap(s=>['K','Q','J'].map(rank=>s+rank));

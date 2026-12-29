@@ -1413,7 +1413,30 @@ test('森林之战在断尾倒计时中重启，保留出牌和剩余时间，�
   assert.deepEqual(after.forest,pending.forest);
   assert.equal(after.deadline,Date.now()+5000);
   const opts={op:'react',match,step:after.forest.step,nonce:'cut',yes:true};
-  const cut=await act(defend,'forest',opts);
+  const result=await act(defend,'forest',opts);
+  assert.equal(result.forest.stage,'result');
+  assert.deepEqual(result.forest.result.event.hunt.effects,[]);
+  assert.equal(result.forest.self.cards.length,9);
+  assert.equal(result.deadline,Date.now()+3000);
+  tick(1000);
+  checkpoint();
+  restart(()=>tick(50000));
+  const restored=await read(defend);
+  assert.deepEqual(restored.forest,result.forest);
+  assert.equal(restored.deadline,Date.now()+2000);
+  await act(defend,'forest',opts,409);
+  tick(1999);
+  assert.equal((await read()).forest.stage,'result');
+  tick(1);
+  const skill=await read(defend);
+  assert.equal(skill.forest.result.event.cue.skill,17);
+  assert.equal(skill.deadline,Date.now()+1800);
+  assert.deepEqual(skill.forest.events.findLast(e=>e.hunt).hunt.effects,['断尾']);
+  tick(1800);
+  const cut=await read(defend);
+  assert.equal(cut.forest.stage,'hunt');
+  assert.equal(cut.forest.step,result.forest.step+2);
+  assert.equal(cut.deadline,Date.now()+30000);
   assert.equal(cut.forest.self.cards.length,7);
   assert.equal(cut.forest.self.hp,pending.forest.self.hp);
   assert.doesNotMatch(JSON.stringify((await read()).forest),/弃掉号码卡|receipts|reaction/);
@@ -1421,6 +1444,195 @@ test('森林之战在断尾倒计时中重启，保留出牌和剩余时间，�
   assert.deepEqual((await read(defend)).forest,cut.forest);
   await act(defend,'forest',opts,409);
   assert.equal((await read(attack)).forest.self.cards.length,8);
+});
+
+// Seed a real persisted room so the router, streams and timer use identical
+// credentials and a reproducible three-target fight across service restarts.
+async function huntRoom(t, setup) {
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:1740000000000});
+  const {create,restart,checkpoint}=fixture(t,true);
+  const api=await create({gameId:'forest'}),keys=new Map();
+  for(let i=1;i<=9;i++){
+    const {state,token}=await api.call('/join',{name:'玩家'+i});
+    keys.set(state.me,token);
+    await api.act(token,'ready',{ready:true});
+  }
+  await api.run('forest',{op:'start'});
+  let attacker,targets;
+  restart(dir=>{
+    const db=createStorage(dir);
+    try{
+      const [room]=db.load(),f=room.game.forest;
+      const a=f.people.find(p=>p.identity==='♠K');
+      const victims=f.people.filter(p=>p.identity[1]==='Q');
+      attacker=a.id;
+      targets=victims.map(p=>p.id);
+      Object.assign(f,{actor:a.id,stage:'hunt',index:0,
+        order:[a.id,...f.people.filter(p=>p!==a).map(p=>p.id)]});
+      setup(room,f,a,victims);
+      db.save(room);
+    } finally { db.close(); }
+  });
+  const {match,step}=(await api.read()).forest;
+  const attack=ids=>api.act(keys.get(attacker),'forest',{match,step,nonce:'attack',op:'attack',targets:ids});
+  return {...api,attack,keys,attacker,targets,match,step,restart,checkpoint,tick:ms=>t.mock.timers.tick(ms)};
+}
+
+test('森林替罪羊先展示改向、尖刺，再开始断尾询问；胜负后单独播放断尾且重连不跳幕', async t=>{
+  const {attack,targets,keys,attacker,act,match,read,tick,restart,checkpoint}=await huntRoom(t,(room,f,a,[b,c])=>{
+    room.round=f.round=4;f.n=6;
+    c.skills=[2,15,17];
+  });
+  const [target,substitute]=targets,token=keys.get(substitute);
+  const ask=await attack([target]);
+  assert.equal(ask.forest.stage,'goat');
+  const react=step=>({match,step,op:'react',yes:true,nonce:'respond'+step});
+  const first=await act(token,'forest',react(ask.forest.step));
+  const {cue}=first.forest.result.event;
+  assert.equal(first.forest.stage,'result');
+  assert.deepEqual([cue.skill,cue.owner.id,cue.subject.id,cue.attacker.id,cue.defender.id,cue.target.id],
+    [15,substitute,target,attacker,substitute,target]);
+  assert.equal(first.deadline,Date.now()+1800);
+  assert.doesNotMatch(JSON.stringify((await read()).forest),/尖刺|断尾|战胜|hp|cards|identity|strike|reaction/);
+  await act(token,'forest',react(first.forest.step),409);
+  tick(850);
+  const note=await act(token,'forestNote',{id:match,revision:0,text:'私密推理记录'});
+  assert.equal(note.deadline,first.deadline);
+  assert.doesNotMatch(JSON.stringify(await read()),/私密推理记录/);
+  checkpoint();restart(()=>tick(50000));
+  const restored=await read(token);
+  assert.deepEqual(restored.forest,note.forest);
+  assert.equal(restored.deadline,Date.now()+950);
+  tick(950);
+  const spike=await read(token);
+  assert.equal(spike.forest.result.event.cue.skill,2);
+  assert.equal(spike.forest.result.event.cue.hitId,cue.hitId);
+  assert.equal(spike.forest.self.reaction,undefined);
+  assert.equal(spike.deadline,Date.now()+1800);
+  tick(1800);
+  const tail=await read(token);
+  assert.equal(tail.forest.stage,'tail');
+  assert.equal(tail.deadline,Date.now()+8000);
+  assert.equal(tail.forest.self.reaction.loss,6);
+  const win=await act(token,'forest',react(tail.forest.step));
+  assert.equal(win.forest.result.event.hunt.hitId,cue.hitId);
+  assert.equal(win.forest.result.event.hunt.outcome,'win');
+  assert.equal(win.deadline,Date.now()+3000);
+  assert.doesNotMatch(JSON.stringify((await read()).forest),/断尾|弃掉号码卡/);
+  tick(3000);
+  const cut=await read();
+  assert.equal(cut.forest.result.event.cue.skill,17);
+  assert.equal(cut.deadline,Date.now()+1800);
+  tick(1800);
+  const next=await read(token);
+  assert.equal(next.forest.stage,'hunt');
+  assert.equal(next.deadline,Date.now()+30000);
+  assert.equal(next.forest.self.cards.length,7);
+  assert.equal(next.forest.self.notebook.text,'私密推理记录');
+  assert.deepEqual(next.forest.events.filter(e=>(e.cue||e.hunt)?.hitId===cue.hitId)
+    .map(e=>e.cue?.skill??e.hunt.outcome),[15,2,'win',17]);
+});
+
+test('森林三连击逐击展示，下一击的断尾询问和计时不能提前出现，重启不重复结算', async t=>{
+  const {read,call,act,run,keys,attack,attacker,targets,match,step,tick,restart,checkpoint}=await huntRoom(t,(room,f,a,[b,c])=>{
+    room.round=f.round=4;f.n=6;
+    a.skills=[13];b.hp=1;c.skills=[17];
+  });
+  const screen=await call('/events');
+  const [b,c,d]=targets,me=keys.get(c);
+  const opening=await attack(targets);
+  assert.equal(opening.forest.result.event.cue.skill,13);
+  assert.equal(opening.deadline,Date.now()+1800);
+  tick(1800);
+  const first=await read(keys.get(attacker));
+  assert.equal(first.forest.stage,'result');
+  assert.equal(first.forest.step,step+2);
+  assert.equal(first.forest.actor,null);
+  assert.deepEqual(first.forest.order,[]);
+  assert.equal(first.forest.result.event.hunt.target.id,b);
+  assert.equal(first.forest.result.total,2);
+  assert.equal(first.forest.self.hp,20);
+  assert.equal(first.forest.self.cards.length,9);
+  assert.equal(first.forest.self.receipts.length,0);
+  assert.equal(first.deadline,Date.now()+3000);
+  assert.equal((await read(keys.get(b))).forest.self.hp,1);
+  assert.ok(screen.at(-1).forest.people.every(p=>p.alive));
+  assert.doesNotMatch(JSON.stringify(screen.at(-1).forest),/identity|cards|receipts|"hp"|reaction|strike|"next"/);
+  assert.equal((await read(me)).forest.self.reaction,undefined);
+  for(const invalidStep of [step,step+1,step+2]){
+    await act(me,'forest',{op:'react',yes:true,match,step:invalidStep,nonce:'early'},409);
+  }
+  await run('pause',{},409);
+  tick(2999);
+  assert.equal((await read()).version,first.version);
+  tick(1);
+  const tail=await read(me);
+  assert.equal(tail.forest.stage,'tail');
+  assert.equal(tail.forest.self.reaction.defender,c);
+  assert.equal(tail.deadline,Date.now()+8000);
+  assert.equal(tail.forest.people.find(p=>p.id===b).alive,false);
+  tick(8000);
+  const second=await read(me);
+  assert.equal(second.forest.stage,'result');
+  assert.equal(second.forest.step,step+4);
+  assert.equal(second.forest.result.index,0);
+  assert.equal(second.forest.result.total,2);
+  assert.equal(second.forest.result.event.hunt.target.id,c);
+  assert.equal(second.forest.self.reaction,undefined);
+  assert.equal(second.forest.self.hp,20);
+  assert.equal(second.deadline,Date.now()+3000);
+  assert.deepEqual(second.forest.events.filter(e=>e.hunt).map(e=>e.hunt.target.id),[b,c]);
+  assert.deepEqual((await call('/events')).at(-1).forest,screen.at(-1).forest);
+  tick(500);
+  checkpoint();
+  restart(()=>tick(15000));
+  const resumed=await read(me);
+  assert.deepEqual(resumed.forest,second.forest);
+  assert.equal(resumed.deadline,Date.now()+2500);
+  tick(2500);
+  const third=await read();
+  assert.equal(third.forest.stage,'result');
+  assert.equal(third.forest.result.index,1);
+  assert.equal(third.forest.result.total,2);
+  assert.equal(third.forest.result.event.hunt.target.id,d);
+  assert.equal(third.forest.result.event.hunt.action,first.forest.result.event.hunt.action);
+  assert.equal(third.deadline,Date.now()+3000);
+  tick(3000);
+  const next=await read(me);
+  assert.equal(next.forest.stage,'hunt');
+  assert.equal(next.forest.step,step+6);
+  assert.equal(next.forest.self.hp,14);
+  assert.equal((await read(keys.get(attacker))).forest.self.hp,41);
+  assert.deepEqual(next.forest.events.filter(e=>e.hunt).map(e=>e.hunt.target.id),[b,c,d]);
+  assert.equal(next.deadline,Date.now()+30000);
+});
+
+for(const round of [1,4])test('森林捕食结果展示完才公布'+(round===1?'竞拍顺序并计时':'终局排名和身份'),async t=>{
+  const {run,attack,targets,read,tick,restart}=await huntRoom(t,(room,f,a)=>{
+    room.round=f.round=round;f.n=round===1?2:7;
+    f.order.push(f.order.shift());
+    f.index=f.order.length-1;
+  });
+  await attack([targets[0]]);
+  restart();
+  const view=await read();
+  assert.equal(view.phase,'forest');
+  assert.equal(view.forest.stage,'result');
+  assert.deepEqual(view.forest.result.event,view.forest.events.at(-1));
+  assert.doesNotMatch(JSON.stringify(view.forest),/identity|"hp"|rank|获胜|进化竞拍|auction|lots/);
+  await run('reset',{},409);
+  tick(3000);
+  const next=await read();
+  assert.equal(next.forest.result,undefined);
+  if(round===1){
+    assert.equal(next.forest.stage,'auction');
+    assert.equal(next.deadline,Date.now()+10000);
+    assert.equal(next.forest.auction.lots.length,5);
+  }else{
+    assert.equal(next.phase,'ended');
+    assert.equal(next.deadline,null);
+    assert.ok(next.forest.people.every(p=>p.identity&&Number.isInteger(p.hp)));
+  }
 });
 
 test('森林大厅默认 10 人，扩容和缩容保留成员、回座码与人机，撤销后可读档', async t => {
@@ -1504,6 +1716,7 @@ test('森林混合局 · 人机分步准备和回复交易，房主离线仍会�
   for(let i=0;i<10;i++){
     const prev=await read();
     if(prev.forest.actor===me)break;
+    assert.equal(prev.forest.stage,'hunt');
     tick(1449);
     assert.equal((await read()).version,prev.version);
     tick(1);
@@ -1511,6 +1724,16 @@ test('森林混合局 · 人机分步准备和回复交易，房主离线仍会�
     assert.equal(next.version,prev.version+1);
     assert.equal(next.forest.step,prev.forest.step+1);
     assert.ok(!next.forest.self);
+    if(next.forest.stage==='result'){
+      assert.equal(next.forest.actor,null);
+      assert.equal(next.forest.result.event.hunt.attacker.id,prev.forest.actor);
+      tick(2999);
+      assert.equal((await read()).version,next.version);
+      tick(1);
+      const turn=await read();
+      assert.equal(turn.forest.step,next.forest.step+1);
+      assert.equal(turn.deadline,Date.now()+30000);
+    }
   }
   const mine=await read(token);
   assert.equal(mine.forest.actor,me);
@@ -1529,7 +1752,7 @@ test('森林全人机演示 · 服务器从开局推进至终局，逐次竞价�
   assert.ok(full.players.every(p=>p.bot));
   const start=await run('forest',{op:'start'});
   let state=start, bids=0,hunts=0;
-  for(let i=0;i<1500&&state.phase!=='ended';i++){
+  for(let i=0;i<3000&&state.phase!=='ended';i++){
     const before=state;
     t.mock.timers.tick(500);
     state=screen.at(-1);

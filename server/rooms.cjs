@@ -1584,6 +1584,7 @@ function createRooms({storage,plaza} = {}) {
       requests: new Map([...requests].map(([ticket, r]) => [ticket, {...r}]))
     };
     const recipient = apply(draft);
+    if (room.phase === 'forest') forest.presentResults(draft, room.game.forest);
     if (recipient === undefined) draft.version++;
     // Cosmetic updates reach everyone without invalidating an in-flight move.
     // Keep this sequence in the persisted game object but outside its timeline:

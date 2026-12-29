@@ -13,8 +13,11 @@ function shuffle(items){
   return a;
 }
 const label=p=>String(p.seat).padStart(2,'0')+' 号';
+// Keep the public name and seat at the time of the event, even after a move.
+const snapshot=({id,name,seat})=>({id,name,seat});
 function log(f,text,people=[],kind){
-  // Seat numbers in history must remain those in effect when the event occurred.
-  f.events.push({round:f.round,text,...(kind?{kind}:{}),people:people.map(({id,name,seat})=>({id,name,seat}))});
+  const event={round:f.round,text,...(kind?{kind}:{}),people:people.map(snapshot)};
+  f.events.push(event);
+  return event;
 }
-module.exports={check,label,shuffle,log};
+module.exports={check,label,shuffle,log,snapshot};
