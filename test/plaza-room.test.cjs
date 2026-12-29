@@ -470,3 +470,19 @@ test('只接受同源且已入座的凭证，屏幕、其他对局、换机前�
   assert.equal(await restored.closed,4001);
   await until(a,w=>w.people.length===1);
 });
+
+test('森林广场随机分座后沿用玩家凭据，捕食开始自动断开语音',{timeout:15000},async t=>{
+  const {host,act,join,read,connect,tokens}=await table(t,6,undefined,false,'forest');
+  await host('settings',{capacity:14,prefs:{plaza:true}});
+  const p=await join(1);
+  for(let i=1;i<=6;i++)await act(i,'ready',{ready:true});
+  const start=await host('forest',{op:'start'});
+  assert.equal(start.plaza,true);
+  const me=await read(1);
+  const seat=me.players.find(player=>player.id===me.me).seat;
+  await until(p,w=>w.seat===seat&&w.zone==='square');
+  for(let i=1;i<=6;i++)await act(i,'forest',{op:'done',match:start.forest.match,step:1,done:true,nonce:'ready'});
+  await p.closed;
+  assert.equal((await read(1)).plaza,undefined);
+  await assert.rejects(connect(tokens.get(1)));
+});

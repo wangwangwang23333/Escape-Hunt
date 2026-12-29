@@ -1,5 +1,6 @@
+import {stageNames as forestStages} from './forest-rules.js';
 import {starStage} from './star-rules.js';
-import {getGame,STARWAR,SPORTS} from './games.js';
+import {getGame,STARWAR,SPORTS,FOREST} from './games.js';
 import {sportStages} from './sport-rules.js';
 import {forecastsLeft} from './role-limits.js';
 import {btn,icon,num,esc,stages,done,seat,publicJobs,publicJobTag,seatJob,hpTone} from './shared.js';
@@ -13,6 +14,7 @@ export function phoneTabs(s){
     ['home',s.phase==='lobby'?'座位':s.phase==='ended'?'排名':'行动','act'],
     ...(s.plaza?[['plaza','广场','people']]:[])
   ];
+  if(s.gameId===FOREST)return [...common,...(s.forest?[['forestNotes','笔记','notes'],['forestLog','战报','list']]:[]),['forestGuide','规则','book']];
   if(s.gameId===STARWAR)return [...common,...(s.star?.self?.notebook?[['starNotes','笔记','notes']]:[]),...(s.star?[['starLog','战况','list','查看全桌公开战况和控制权成交价，也可切换到我的记录']]:[]),['starGuide','规则','book']];
   if(s.gameId===SPORTS)return [...common,...(s.sport?[['sportLog','赛况','list']]:[]),['sportGuide','规则','book']];
   if(getGame(s.gameId).lobbyOnly)return common;
@@ -35,6 +37,7 @@ export function shortcuts(kind) {
 }
 export const prepOnly=s=>s.phase==='talk'&&s.skipDiscussion&&!s.initiative?.pending&&!s.checks?.openingPending;
 export function stage(s) {
+  if(s.forest)return forestStages[s.forest.stage];
   if(s.sport)return sportStages[s.sport.stage];
   if(s.star)return starStage(s.star);
   if(s.initiative?.pending)return '抽取顺位';

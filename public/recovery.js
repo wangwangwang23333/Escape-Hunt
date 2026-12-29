@@ -40,7 +40,8 @@ export function recoveryUI({query,esc,number,dialog,modal,request,notify,perform
     if(!p)return;
     dialog('找回原座','<div class="claim-name">'+seatName(p)+'</div><form id="claim" data-seat="'+seat+'"><label>个人回座码'+digits('code',6,'6 位数字')+
       '</label><button type="submit" class="primary">回到 '+number(seat)+' 号座</button></form>'+
-      '<button class="secondary" data-act="apply" data-seat="'+seat+'">忘记回座码？请房主核验</button>'+
+      (current.phase==='forest'?'<p>请用原设备查看回座码，按现在的座号回座。</p>':
+        '<button class="secondary" data-act="apply" data-seat="'+seat+'">忘记回座码？请房主核验</button>')+
       '<button class="flat wide" data-act="recover">重选座位</button>');
     modal.dataset.kind='claim';
   }
@@ -115,7 +116,7 @@ export function recoveryUI({query,esc,number,dialog,modal,request,notify,perform
     const s=room();
     if(!s?.recoveryCode||!s.players.some(p=>p.id===s.me))return;
     dialog('个人回座码','<p>换设备时，扫码选回原座，输入下方数字。请勿分享回座码。</p>'+
-      '<div class="return-code">'+esc(s.recoveryCode)+'</div><p>忘记回座码？请房主当面核验。</p><button class="secondary" data-act="close">收起</button>');
+      '<div class="return-code">'+esc(s.recoveryCode)+'</div><p>'+(s.gameId==='forest'?'请保存好回座码。对局中换设备只能凭码回座。':'忘记回座码？请房主当面核验。')+'</p><button class="secondary" data-act="close">收起</button>');
     modal.dataset.kind='pin';
   }
   async function submit(f,data){

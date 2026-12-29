@@ -16,13 +16,15 @@ const access = require('./access.cjs');
 const starwar = require('./starwar.cjs');
 const starSettings = require('./star-settings.cjs');
 const starNotes = require('./star-notes.cjs');
+const forestNotes = require('./forest-notes.cjs');
 const starBots = require('./star-bots.cjs');
+const forest = require('./forest.cjs');
 const sports = require('./sports.cjs');
 const { defaultSportRules, sportIntermissionSeconds } = require('../public/sport-rules.js');
 const { playbackMs } = require('../public/sport-timing.js');
 const { plazaEnabled } = require('./plaza.cjs');
 const { over, restoreDraws } = require('./stock.cjs');
-const { DEFAULT_GAME, ESCAPE_HUNT, STARWAR, SPORTS, getGame } = require('../public/games.js');
+const { DEFAULT_GAME, ESCAPE_HUNT, STARWAR, SPORTS, FOREST, getGame } = require('../public/games.js');
 const { DEMO_SEATS, recommendedJobs, jobsFor } = require('../public/seats.js');
 const LOBBY_ACTIONS = new Set(['avatar', 'seat', 'ready', 'leave', 'remove', 'recovery', 'settings', 'capacity', 'undo', 'redo']);
 const IDLE_LIMIT = 12 * 60 * 60 * 1000;
@@ -125,6 +127,11 @@ function project(room, me) {
       .map(({id, seat, expires}) => ({id, seat, expires})) } : {})
   };
   if (room.gameId === ESCAPE_HUNT) return projectEscapeHunt(room, me, base);
+  if (room.gameId === FOREST && room.phase !== 'lobby') {
+    const view = forest.project(room.game.forest, me);
+    if (view.self) view.self.notebook = room.personal.get(me)?.notebook ?? forestNotes.blank(view.match);
+    return {...base, round:room.round, rounds:4, deadline:room.deadline, remaining:room.remaining, forest:view};
+  }
   if (room.gameId === SPORTS) {
     if (room.phase === 'lobby') return {...base, sportRules:room.prefs?.sport ?? defaultSportRules};
     if (me === 'host') base.offlineSeats = offlineSportSeats(room);
@@ -361,7 +368,10 @@ function recover(room, data, change) {
   // in a separate list and can never receive credentials.
   const player = [...room.players.values()].find(p => p.seat === seat);
   check(player, '请选择已入座的真人座位', 403);
-  if (data.request === true) return requestSeat(room, player);
+  if (data.request === true) {
+    check(room.phase!=='forest','对局中请使用个人回座码',403);
+    return requestSeat(room, player);
+  }
   check(typeof code === 'string' && /^\d{6}$/.test(code), '请输入六位回座码');
   const attempts = checkAttempts(room, 'pin:' + seat);
   if (code !== room.pins.get(player.id)) {
@@ -864,21 +874,45 @@ function sportAction(room, me, data) {
   remember(room, before);
 }
 
-function applyAction(room, me, data) {
+function applyAction(room, me, data, receivedAt) {
   const type = data.type;
   const host = me === 'host';
   const game = getGame(room.gameId);
+  if (type === 'forest') {
+    check(game.id === FOREST, '当前房间不支持森林之战', 409);
+    if (data.op === 'start') {
+      requirePhase(room, 'lobby');
+      check(host, '仅房主可以开局', 403);
+      check(data.expectedVersion === room.version, '请核对最新座位后开局', 409);
+      clearSteps(room);
+      room.requests.clear();
+      return forest.start(room);
+    }
+    requirePhase(room, 'forest');
+    return forest.act(room, me, data, receivedAt);
+  }
+  if (type === 'forestNote' || type === 'starNote') {
+    const inForest = type === 'forestNote';
+    check(game.id === (inForest ? FOREST : STARWAR),
+      inForest ? '当前游戏不支持森林之战笔记' : '当前游戏不支持星际之战笔记', 409);
+    check(room.players.has(me), '只有玩家能修改本人的笔记', 403);
+    requirePhase(room, inForest ? 'forest' : 'starwar', 'ended');
+    const notes = inForest ? forestNotes : starNotes;
+    const previous = room.personal.get(me)?.notebook ?? notes.blank(room.game.forest?.match);
+    const notebook = notes.update(previous, data, room.game.forest, me);
+    room.personal.set(me, {job:'', notes:'', notebook});
+    return me;
+  }
+  if (game.id === FOREST && room.phase !== 'lobby' && type !== 'avatar' && !(type==='recovery' && room.phase==='ended')) {
+    if (host && room.phase === 'ended' && type === 'reset' && data.expectedVersion === room.version) {
+      clearSteps(room);
+      return reset(room);
+    }
+    check(false, '系统自动结算，只能由玩家提交本人的选择', 409);
+  }
   if (type === 'sport' || (game.id === SPORTS && type === 'reset')) {
     check(game.id === SPORTS, '当前游戏不支持比赛操作', 409);
     return sportAction(room, me, data);
-  }
-  if (type === 'starNote') {
-    check(game.id === STARWAR, '当前游戏不支持星际之战笔记', 409);
-    check(room.players.has(me), '只有玩家能修改本人的笔记', 403);
-    requirePhase(room, 'starwar', 'ended');
-    const previous = room.personal.get(me)?.notebook ?? starNotes.blank();
-    room.personal.set(me, {job:'', notes:'', notebook:starNotes.update(previous, data)});
-    return me;
   }
   if (independentBots(room) && (type === 'addBot' || type === 'fillBots' ||
       (type === 'remove' && room.examples.some(p => p.id === data.id)))) {
@@ -1510,6 +1544,10 @@ function createRooms({storage,plaza} = {}) {
 
   const automatic=flow.scheduler(inventoryBlocker,(room,type)=>{
     if (rooms.get(room.code)!==room) return;
+    if (type === 'forest') {
+      if (Date.now()<room.deadline) return automatic.sync(room);
+      return change(room, forest.timeout);
+    }
     if (type === 'star' || type === 'sport') {
       const op = type === 'sport' ? 'next' : 'advance';
       return change(room, draft=>applyAction(draft,'host',{type,op,expectedVersion:draft.version}));
@@ -1519,6 +1557,13 @@ function createRooms({storage,plaza} = {}) {
       expectedVersion:draft.version,showSteps:true
     }));
   });
+
+  // These games have no moderator to resume a checkpoint. Restore exactly the
+  // saved interval instead of letting downtime exhaust successive choices.
+  for (const room of rooms.values()) if (room.phase === 'forest') {
+    setClock(room, room.remaining);
+    automatic.sync(room);
+  }
 
   // Commit synchronously before publishing even a private update. A failed
   // write must leave the live room, its tokens and connected browsers intact.
@@ -1608,6 +1653,8 @@ function createRooms({storage,plaza} = {}) {
     const post = !code || ['action','join','recover','access','replay'].includes(mode);
     check(req.method === (post ? 'POST' : 'GET'), '请求方法无效', 405);
     const data = post ? await readBody(req, mode === 'action' ? 64 * 1024 : 4096) : null;
+    // The request counts once the entire action has arrived, before cloning the log.
+    const receivedAt = Date.now();
     if (!code) {
       const {gameId = DEFAULT_GAME} = data;
       check(getGame(gameId), '请选择支持的游戏');
@@ -1656,7 +1703,7 @@ function createRooms({storage,plaza} = {}) {
         applyAction(draft,me,data);
         draft.access=protection;
       });
-    } else change(room, draft => applyAction(draft, me, data));
+    } else change(room, draft => applyAction(draft, me, data, receivedAt));
     return send(res, 200, { state: project(room, data.type === 'leave' ? null : me) });
   }
 

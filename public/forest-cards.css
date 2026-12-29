@@ -1,0 +1,20 @@
+.fc-id,.fc-number{
+  display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;position:relative;
+  font:800 1em/1 var(--num);font-variant-numeric:tabular-nums;letter-spacing:.01em;
+  flex:none;border-radius:.32em;border:1px solid #fff5d7;color:#153732;
+  background:linear-gradient(135deg,#fffef5,#f6ecd2);box-shadow:inset 0 0 0 2px #fffdf2,0 2px 3px #03171940
+}
+.fc-id{min-width:3.2em;height:1.92em;gap:.26em}
+.fc-suit{display:inline-block;vertical-align:middle;flex:none;width:1.1em;height:1.1em}
+.fc-suit.fc-black{color:#e0edf0}
+.fc-suit.fc-red{color:#ff908f}
+.fc-id.fc-black,.fc-id .fc-black{color:#1f2d39}
+.fc-id.fc-red,.fc-id .fc-red{color:#bd2a3f}
+.fc-id.fc-joker{width:4.3em;color:#6a3982;letter-spacing:-.04em}
+.fc-joker i{color:#b57921;font-style:normal}
+.fc-number{width:2em;height:2.42em;background:linear-gradient(155deg,#fffced,#f0e1b9)}
+.fc-number::before{content:"";position:absolute;inset:2px;border-radius:.18em;border:1px solid #bbae7b99}
+.fc-number.fc-stack{box-shadow:2px -2px 0 #355351,3px -3px 0 #f1d599}
+.fc-number sup{position:absolute;top:-.46em;right:-.57em;line-height:1.45;min-width:1.56em;color:#083329;background:#8df4c7;border-radius:1em;font-weight:800;font-size:.75em;box-shadow:0 0 0 1px #15413c}
+.fc-number.fc-missing{background:#0f222b;border:1px dashed #839c9b;box-shadow:none;color:#a9bfbc}
+.fc-number.fc-missing::before{display:none}

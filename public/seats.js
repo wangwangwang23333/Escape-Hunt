@@ -12,3 +12,10 @@ export function jobsFor(prefs,seated){
   return prefs.guided===true&&seated===MAX_SEATS&&isProgram(prefs.jobs)
     ? [...prefs.jobs,extraJob] : prefs.jobs;
 }
+
+// The portrait sheet has nine faces plus one standalone illustration.
+const extraFaces=['toon-3','toon-5','toon-6','toon-7'];
+export function seatFace(seat){
+  if(!Number.isInteger(seat)||seat<1)return 'original-1';
+  return seat<=10?'original-'+seat:extraFaces[seat-11]??'original-1';
+}

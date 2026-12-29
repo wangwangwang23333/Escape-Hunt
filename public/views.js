@@ -1,10 +1,12 @@
+import {forestScreen} from './forest-screen.js';
+import {forestPhone} from './forest-phone.js';
 import {defaultStarRules} from './star-rules.js';
 import {starAudioButton} from './star-audio.js';
 import {sportAudioButton} from './sport-audio.js';
 import {passwordField,roomField} from './access.js';
 import {starDesk,starFinal} from './star-desk.js';
 import {starPhone,starPocket} from './star-phone.js';
-import {getGame,STARWAR,ESCAPE_HUNT,SPORTS} from './games.js';
+import {getGame,STARWAR,ESCAPE_HUNT,SPORTS,FOREST} from './games.js';
 import {sportSummary} from './sport-settings.js';
 import {sportsView} from './sports.js';
 import {cover,homePath} from './game-entry.js';
@@ -45,15 +47,15 @@ export function header(s,host,phone,selected){
   const tape=host&&s&&'undoLabel' in s?
     (s.undoLabel?btn('undo','撤销','nav undo','back','title="撤销'+esc(s.undoLabel)+'"'):'')+
     (s.redoLabel?btn('redo','重做','nav redo','back','title="重做'+esc(s.redoLabel)+'"'):''):'';
-  const help=game?.id===SPORTS?btn('sportGuide','规则','nav edged','book'):game?.id===STARWAR?btn('starGuide','规则','nav edged','book'):game?.id===ESCAPE_HUNT?btn('map','楼层图','nav','map')+btn('guide','说明书','nav edged','book'):'';
+  const help=game?.id===FOREST?btn('forestGuide','规则','nav edged','book'):game?.id===SPORTS?btn('sportGuide','规则','nav edged','book'):game?.id===STARWAR?btn('starGuide','规则','nav edged','book'):game?.id===ESCAPE_HUNT?btn('map','楼层图','nav','map')+btn('guide','说明书','nav edged','book'):'';
   const group=content=>content?'<div class="df-group">'+content+'</div>':'';
   const request=host&&s?.recoveryRequests?.length?btn('review','回座申请 '+s.recoveryRequests.length,'nav df-request','phone'):'';
   const items=s?group(request+tape+
-    (playing?btn('qr','回座','nav','qr')+btn(s.sport?'sportLog':s.star?'starLog':'history','记录','nav','history')+(host&&game.id===ESCAPE_HUNT&&s.phase!=='ended'?btn('publish','公示','nav','edit'):''):''))+
+    (playing?btn('qr','回座','nav','qr')+btn(s.forest?'forestLog':s.sport?'sportLog':s.star?'starLog':'history','记录','nav','history')+(host&&game.id===ESCAPE_HUNT&&s.phase!=='ended'?btn('publish','公示','nav','edit'):''):''))+
     group((host?'<a class="nav" href="/screen/'+s.code+'" target="_blank" rel="noopener">'+icon('screen')+'投屏</a>':'')+(game.id===SPORTS?sportAudioButton():game.id===STARWAR?starAudioButton():game.id!==ESCAPE_HUNT?'':btn('sound','开启语音','nav sound'))+
       btn('toggleCheers','','nav square','like','aria-label="开关点赞弹幕" title="开关点赞弹幕"')+
       btn('full','','nav square','full','aria-label="切换全屏" title="切换全屏"'))+
-    group(help+(!host?btn('leaveScreen','','nav square','back','title="退出大屏" aria-label="退出大屏"') :''))+(playing&&host?group(btn('reset','回大厅','nav df-return')):''):help;
+    group(help+(!host?btn('leaveScreen','','nav square','back','title="退出大屏" aria-label="退出大屏"') :''))+(playing&&host&&(!s.forest||s.phase==='ended')?group(btn('reset','回大厅','nav df-return')):''):help;
   const label=s?esc(game.name)+(playing?'<span>房间 '+esc(s.code)+'</span>':''):'客厅主持台';
   const brand='<img src="/logo.svg" width="42" height="42" alt="">'+label;
   const logo=phone?'<span class="brand">'+brand+'</span>':'<a class="brand" href="'+(s?homePath(game):'/')+'">'+brand+'</a>';
@@ -97,6 +99,17 @@ export function starLobbySummary(s){
 function lobbyControls(game,s,host,prefs,waiting,cap,cfg){
   const n=s.players.length;
   const playerLink=host?'<a class="text solo-link" href="/join/'+s.code+'" target="_blank" rel="noopener">'+icon('phone')+'在本机打开玩家页</a>':'';
+  if(game.id===FOREST){
+    const need=game.minPlayers-n;
+    const message=!cfg.playableGames?.includes(FOREST)?'请重启主持台以启用对局':
+      need>0?'再有 '+need+' 人就能开局':waiting?'等待 '+waiting+' 人准备':host?'':'等待房主开始';
+    return {
+      tools:host?'<div class="bot-tools">'+btn('settings','房间设置','secondary','settings')+'</div>':'',
+      settings:'',
+      action:(message?'<p>'+message+'</p>':btn('forestStart','随机分座并开局'+icon('next'),'primary jumbo'))+
+        (n<cap?playerLink:'')
+    };
+  }
   if(game.id===SPORTS){
     const enough=n>=game.minPlayers;
     const add=host&&n<cap?btn('addBot','添加人机','secondary','plus')+(cap-n>1?btn('fillBots','补满 '+(cap-n)+' 席','secondary','people'):''):'';
@@ -289,6 +302,7 @@ function endPage(s,host){
 }
 export function board(s,host,cfg,invite,prefs,options={}){
   if(s.phase==='lobby')return lobby(s,host,cfg,invite,prefs);
+  if(s.forest)return forestScreen(s,host);
   if(s.sport)return sportsView(s,host,false,options);
   if(s.star)return starDesk(s,host,options);
   if(s.phase==='ended')return endPage(s,host);
@@ -305,6 +319,7 @@ function swapReceipt(s){
   return '<p class="callout" role="status">与 '+other+' 号'+detail+'</p>';
 }
 export function phoneView(s,options={}){
+  if(s.forest)return forestPhone(s)+dock(s);
   if(s.sport)return sportsView(s,false,true,options)+dock(s);
   if(s.star)return (s.phase==='ended'?starFinal(s,options):starPhone(s))+dock(s);
   const p=s.players.find(x=>x.id===s.me);
@@ -317,7 +332,7 @@ export function phoneView(s,options={}){
     const game=getGame(s.gameId);
     const caption=p.ready?(game.lobbyOnly?'已准备':'等待开局'):s.players.length===game.maxSeats?'全员已入座':'点空座换位';
     const star=s.gameId===STARWAR&&starLobbySummary(s);
-    mid=(game.id===SPORTS?'<div class="game-caption">胡闹运动会 · 2–6 人竞速<small>'+sportSummary(s.sportRules)+'</small></div>':star?'<div class="game-caption">星际之战 · 4 轮领地争夺<small>'+star.resources+'<br>'+star.discussion+'</small></div>':game.lobbyOnly?'<div class="game-caption">'+esc(game.name)+' · 仅开放大厅</div>':'')+
+    mid=(game.id===FOREST?'<div class="game-caption">森林之战 · 6～14 人，开局随机分座<small>请先记好右上角的回座码，换设备时使用。</small></div>':game.id===SPORTS?'<div class="game-caption">胡闹运动会 · 2–6 人竞速<small>'+sportSummary(s.sportRules)+'</small></div>':star?'<div class="game-caption">星际之战 · 4 轮领地争夺<small>'+star.resources+'<br>'+star.discussion+'</small></div>':game.lobbyOnly?'<div class="game-caption">'+esc(game.name)+' · 仅开放大厅</div>':'')+
       '<div class="row"><h2>'+caption+'</h2><span class="pill">'+s.players.length+' / '+(s.capacity||game.maxSeats)+'</span></div><div class="chairs'+(star?' swp-chairs':'')+'">'+Array.from({length:game.maxSeats},(_,j)=>{
       const old=seat(s,j+1);
       return btn('seat',(old?avatar(j+1,false,old.avatar):'<span class="vacant">'+icon('plus')+'</span>')+'<span>'+num(j+1)+' · '+(old?(old===p?'我':esc(old.name)):'空座')+'</span>'+(old?.ready?icon('check'):''),old===p?'mine':'','','data-id="'+(j+1)+'" aria-label="'+num(j+1)+' 号'+(old?(old===p?'我的座位':esc(old.name))+(old.ready?' 已准备':''):'空座')+'" '+(old?'disabled':''));

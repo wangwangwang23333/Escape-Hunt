@@ -5,16 +5,18 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { serialize, deserialize } = require('node:v8');
-const { DEFAULT_GAME, ESCAPE_HUNT, STARWAR, SPORTS, getGame } = require('../public/games.js');
+const { DEFAULT_GAME, ESCAPE_HUNT, STARWAR, SPORTS, FOREST, getGame } = require('../public/games.js');
 const { DEMO_SEATS } = require('../public/seats.js');
 const { createHash, randomUUID } = require('node:crypto');
 
+const forest = require('./forest.cjs');
 const {validClock, restoreClock} = require('./clock.cjs');
 const {inRange, escapeTimeRange} = require('../public/match-clock.js');
 const access = require('./access.cjs');
 const starwar = require('./starwar.cjs');
 const starSettings = require('./star-settings.cjs');
 const starNotes = require('./star-notes.cjs');
+const forestNotes = require('./forest-notes.cjs');
 const sports = require('./sports.cjs');
 const MAIN = 'rooms.sqlite', BACKUP = 'rooms.backup.sqlite';
 const APP = 0x46444b31;
@@ -92,6 +94,7 @@ function digest(bytes) {
 
 function validateGameState(state, game, players) {
   requireValid(Number.isInteger(state.capacity) && state.capacity >= game.minPlayers && state.capacity <= game.maxSeats);
+  if (game.id !== FOREST) requireValid(!Object.hasOwn(state.game, 'forest'));
   if (game.id === ESCAPE_HUNT) {
     requireValid(['lobby','talk','turn','playback','rations','items','dice','review','ended'].includes(state.phase));
     requireValid(!Object.hasOwn(state.game, 'star') && !Object.hasOwn(state.game, 'sport'));
@@ -111,7 +114,13 @@ function validateGameState(state, game, players) {
   requireValid(state.prefs == null || (game.id === STARWAR ? starSettings.validPrefs(state.prefs) :
     game.id === SPORTS ? sports.validPrefs(state.prefs) :
     typeof state.prefs.plaza === 'boolean' && Object.keys(state.prefs).length === 1));
-  if (game.lobbyOnly) {
+  if (game.id === FOREST && state.phase !== 'lobby') {
+    requireValid(Object.keys(state.game).every(key => ['forest','avatarRevision'].includes(key)));
+    requireValid(state.rounds === 4 && validClock(state, state.phase === 'forest') &&
+      forest.valid(state.game.forest, players, state.phase, state.round));
+    return;
+  }
+  if (game.lobbyOnly || game.id === FOREST) {
     requireValid(state.phase === 'lobby' && state.round === 0 && state.rounds === 0 && validClock(state, false));
     requireValid(Object.keys(state.game).every(key => key === 'avatarRevision'));
     return;
@@ -154,7 +163,8 @@ function validatePersonal(room, entries) {
   for (const [id, p] of entries) {
     requireValid(room.players.has(id) && typeof p.notes === 'string' && typeof p.job === 'string');
     if (Object.hasOwn(p, 'notebook')) {
-      requireValid(room.gameId === STARWAR && starNotes.valid(p.notebook));
+      requireValid((room.gameId === STARWAR && starNotes.valid(p.notebook)) ||
+        (room.gameId === FOREST && room.phase !== 'lobby' && forestNotes.valid(p.notebook, room.game.forest, id)));
     }
   }
 }
@@ -247,6 +257,12 @@ function decode(row) {
   }
   if (!Object.hasOwn(room, 'game')) room.game = {};
   if (!Object.hasOwn(room, 'capacity')) room.capacity = 9;
+  // Early lobby-only previews allowed capacities below the six-player minimum.
+  if (room.gameId === FOREST && room.phase === 'lobby') {
+    for (const state of [room,...room.undo.map(s=>s.flow),...room.redo.map(s=>s.flow)]) {
+      if (Number.isInteger(state.capacity) && state.capacity>0 && state.capacity<6) state.capacity=6;
+    }
+  }
   validate(room, row.code);
   restoreClock(room);
   return Object.assign(room, {streams:new Set(), requests:new Map(), attempts:new Map()});

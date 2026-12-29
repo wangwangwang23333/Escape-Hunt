@@ -1,3 +1,5 @@
+import {seatFace} from './seats.js';
+export {seatFace} from './seats.js';
 // Original 24 × 32 pixel companions. The only persistent value is the same
 // face ID used for the portrait. Following the seat resolves it at render time.
 const designs=new Map();
@@ -76,12 +78,6 @@ function render({pal,draw},shadow){
     group('arm-a',arm)+scarf+head)+spirit+'</svg>';
 }
 
-// The portrait sheet has nine faces plus one standalone illustration.
-const extraFaces=['toon-3','toon-5','toon-6','toon-7'];
-export function seatFace(seat){
-  if(!Number.isInteger(seat)||seat<1)return 'original-1';
-  return seat<=10?'original-'+seat:extraFaces[seat-11]??'original-1';
-}
 export function sprite(seat,face,shadow=false){
   const id=designs.has(face)?face:seatFace(seat);
   const key=id+(shadow?'*':'');

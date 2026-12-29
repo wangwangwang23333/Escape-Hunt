@@ -1,0 +1,56 @@
+/* Private estimates share one pen symbol on the roster and target cards. */
+.fn-tag{display:inline-flex;gap:3px;align-items:center;max-width:100%;color:#e3c9ff;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden}
+.fn-tag b{font:inherit;font-variant-numeric:tabular-nums}
+.fn-tag .ico{width:1em;height:1em;flex:none}
+.fp-pick .fn-tag{display:flex;font-size:12px;gap:2px}
+.fp .fp-player>div{flex:1;min-width:0}
+.fp .fp-mark{color:#e3c9ff;background:#18263a;border:1px solid #515572;flex:none;min-width:44px;padding:5px 8px}
+.mobile #reference[data-kind=forestNotes] .dialog-body{padding:4px 12px 14px;background:linear-gradient(135deg,#102d37,#0b182b)}
+.fn-sheet{font-size:15px;line-height:1.4;min-width:0;color:#f2fffb}
+.fn-sheet [hidden]{display:none!important}
+.fn-sheet :is(.fn-info,.fn-hp,.fn-options,.fn-actions,.fn-who,.fn-row,button,summary,.fn-info>span,.fn-error){display:flex;align-items:center;gap:8px}
+.fn-sheet button,.fn-sheet summary{min-width:0;min-height:44px;font-weight:650;cursor:pointer;border-radius:11px}
+.fn-sheet :is(.fn-info,.fn-actions,.fn-hp,.fn-error){justify-content:space-between}
+.fn-sheet .fn-info{font-size:13px;color:#c1dcde;gap:4px}
+.fn-sheet .fn-info>span,.fn-sheet .text{gap:4px}
+.fn-sheet .ico{width:17px;height:17px;flex:none}
+.fn-sheet .text{padding:0 3px;font-size:14px;color:#98eaca}
+.fn-sheet .fn-error{background:#513225;color:#ffdebf;border-radius:10px;padding:3px 8px;flex-wrap:wrap}
+.fn-sheet .fn-error button{color:#ffdebf;text-decoration:underline}
+.fn-sheet .fn-rows,.fn-sheet .fn-editor{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+.fn-sheet .fn-rows{gap:6px;margin-top:6px}
+.fn-sheet .fn-row,.fn-sheet details,.fn-sheet .fn-option,.fn-sheet .fn-who{padding:8px 10px;background:#183541;border:1px solid #365b65;border-radius:12px}
+.fn-sheet .fn-row{width:100%;text-align:left;min-height:56px;gap:10px}
+.fn-sheet .fn-row:active,.fn-sheet .fn-option:active{background:#244d55}
+.fn-sheet .fn-row>.ico{color:#a5bbca}
+.fn-sheet .avatar{width:35px;flex:none}
+.fn-sheet :is(.fn-name,.fn-who strong){flex:1;min-width:0}
+.fn-sheet .fn-name,.fn-sheet .fn-name small,.fn-sheet .fn-who strong{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.fn-sheet .fn-name b,.fn-sheet .fn-who b{font:750 17px var(--num);margin-right:4px;color:#ffd780}
+.fn-sheet .fn-name small{font-weight:500;color:#a3ebce;font-size:13px}
+.fn-sheet .fn-name .fn-comment{color:#e3c9ff}
+.fn-sheet details{padding:0 10px;margin-bottom:6px}
+.fn-sheet .fn-profile details{display:inline-block;vertical-align:top;margin:5px 6px 0 0}
+.fn-sheet summary{list-style:none;color:#afe7ce;font-size:14px}
+.fn-sheet summary::-webkit-details-marker{display:none}
+.fn-sheet summary>.ico:last-child{margin-left:auto}
+.fn-sheet details[open] summary>.ico:last-child{transform:rotate(180deg)}
+.fn-sheet details p{margin:0 0 10px}
+.fn-sheet :is(input,textarea){width:100%;min-width:0;margin:0;background:#0d1f2c;padding:10px;line-height:1.4;font-size:16px;border:1px solid #456673;border-radius:10px}
+.fn-sheet :is(input,textarea):focus{border-color:#89eac7;outline:1px solid #89eac7}
+.fn-sheet details textarea{margin-bottom:6px}
+.fn-sheet .fn-hp label{flex:1;color:#ffc0b4;font-size:14px;font-weight:650}
+.fn-sheet .fn-hp input{width:76px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.fn-sheet .fn-option{flex:1;justify-content:center;font:750 18px var(--num);color:#e9f5f7;min-height:48px}
+.fn-sheet .fn-hp button{flex:0 0 48px;font-size:21px}
+.fn-sheet .fn-option .fc-suit{font-size:21px}
+.fn-sheet [aria-pressed=true]{border-color:#98eac0;background:#215a4b;box-shadow:inset 0 0 0 1px #98eac0;color:#fff3bf}
+.fn-sheet .fn-actions .text{width:25%;color:#ffbca8;justify-content:center}
+.fn-sheet .fn-done{flex:1;justify-content:center;background:linear-gradient(107deg,#ffd678,#ffae62);color:#271a0d}
+@media(max-width:360px){
+  .fn-sheet .fn-info,.fn-sheet .fn-info .text{font-size:12px}
+  .fn-sheet .fn-info .ico{width:14px}
+  .fn-sheet .fn-option{padding:6px 2px;font-size:16px}
+  .fn-sheet .fn-editor{gap:7px}
+  .fp-pick .fn-tag{font-size:11px;gap:1px}
+}

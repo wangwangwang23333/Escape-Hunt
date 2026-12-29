@@ -10,12 +10,12 @@ const catalog=[
   {id:ESCAPE_HUNT,name:'禁闭逃杀',label:'职业版',maxSeats:MAX_SEATS},
   {id:STARWAR,name:'星际之战',label:'StarWar',maxSeats:9},
   {id:SPORTS,name:'胡闹运动会',label:'欢乐竞速',minPlayers:2,maxSeats:6},
-  {id:FOREST,name:'森林之战',label:'森林进化论',maxSeats:14}
+  {id:FOREST,name:'森林之战',label:'森林进化论',minPlayers:6,maxSeats:14}
 ];
 
 // A new entry gets the common lobby.
 export const games=Object.freeze(catalog.map(game=>Object.freeze({
-  minPlayers:1,...game,lobbyOnly:![ESCAPE_HUNT,STARWAR,SPORTS].includes(game.id)
+  minPlayers:1,...game,lobbyOnly:![ESCAPE_HUNT,STARWAR,SPORTS,FOREST].includes(game.id)
 })));
 
 export function getGame(id=DEFAULT_GAME){

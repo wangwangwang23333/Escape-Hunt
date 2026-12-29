@@ -1,4 +1,4 @@
-import {getGame} from './games.js';
+import {getGame,FOREST} from './games.js';
 import {btn,esc,icon} from './shared.js';
 
 export function passwordField(kind,locked=false){
@@ -16,7 +16,7 @@ export function roomField(code=''){
     'autocomplete="off" required enterkeyhint="next" value="'+esc(code)+'"></label>';
 }
 export function createForm(game=getGame()){
-  const note=game.lobbyOnly?'<p>最多 '+game.maxSeats+' 人入座，目前仅开放大厅。</p>':'';
+  const note=game.id===FOREST?'<p>6～14 人全部准备后随机分座。房主也可以用手机扫码参战。</p>':game.lobbyOnly?'<p>最多 '+game.maxSeats+' 人入座，目前仅开放大厅。</p>':'';
   return '<form id="new-room" method="post"><input type="hidden" name="gameId" value="'+game.id+'">'+note+passwordField('create')+
     '<button class="primary">创建房间'+icon('next')+'</button></form>';
 }

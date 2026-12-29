@@ -59,7 +59,7 @@ function fixture(t, disk = false) {
       act(token, 'star', {expectedVersion:(await read(token)).version, op, ...fields}, status);
     return {code, host, state, read, call, act, run, star};
   }
-  return {request, create, restart(edit) { close(); edit?.(dir); open(); }};
+  return {request, create, checkpoint:()=>rooms.checkpoint(), restart(edit) { close(); edit?.(dir); open(); }};
 }
 
 test('同一服务按房号识别游戏，旧客户端默认禁闭逃杀，加入和推送都使用房主选定的游戏', async t => {
@@ -123,14 +123,15 @@ test('森林之战复用座位和语音设置，拒绝其他游戏的对局指�
   const {token} = await call('/join', {name:'甲', seat:14});
   await act(token, 'avatar', {avatar:'toon-3'});
   await act(token, 'ready', {ready:true});
-  const saved = await run('settings', {capacity:3, prefs:{plaza:true}});
+  await run('settings', {capacity:5,prefs:{plaza:true}},400);
+  const saved = await run('settings', {capacity:6, prefs:{plaza:true}});
   assert.equal(screen.at(-1).plaza, true);
   assert.equal(screen.at(-1).players[0].ready, true);
   assert.ok(screen.every(s => s.gameId === 'forest' && s.phase === 'lobby' && !s.recoveryCode));
   for (const type of ['start','demo','addBot','fillBots','star','sport','reset']) {
     await run(type, {op:'start'}, 409);
   }
-  await run('settings', {capacity:3, prefs:{plaza:true, sport:{}}}, 400);
+  await run('settings', {capacity:6, prefs:{plaza:true, sport:{}}}, 400);
   assert.deepEqual(await read(host), saved);
   restart(dir => {
     const storage = createStorage(dir);
@@ -143,7 +144,7 @@ test('森林之战复用座位和语音设置，拒绝其他游戏的对局指�
     } finally { storage.close(); }
   });
   const player = await read(token);
-  assert.deepEqual([player.gameId,player.capacity,player.plaza], ['forest',3,true]);
+  assert.deepEqual([player.gameId,player.capacity,player.plaza], ['forest',6,true]);
   assert.deepEqual([player.players[0].seat,player.players[0].avatar], [14,'toon-3']);
   assert.equal((await run('undo')).capacity, 14);
   assert.equal((await run('redo')).plaza, true);
@@ -1138,4 +1139,280 @@ test('同一服务两桌计时互不影响，星战讨论与禁闭逃杀行动�
   await hunt.act(token,'done',position);
   assert.equal((await hunt.run('advance',position)).phase,'review');
   assert.deepEqual(await star.read(),bid);
+});
+
+test('森林笔记允许只猜血量、花色或点数，身份范围和本局牌堆一致', () => {
+  const {parseMark, makeMark, validMark} = require('../public/forest-mark.js');
+  const {identities} = require('../public/forest-rules.js');
+  for (let count = 6; count <= 14; count++) {
+    const deck = identities(count);
+    for (const identity of ['', 'K', 'Q', 'J', 'Joker', '♠', '♥K', '♣', '♦Q', ...deck]) {
+      for (const hp of [null, 0, 16, 9999]) {
+        const mark = makeMark(hp, identity);
+        assert.deepEqual(parseMark(mark), {hp, identity});
+        assert.equal(validMark(mark, count), !identity || deck.some(card => card.includes(identity)));
+      }
+    }
+  }
+  assert.equal(makeMark(null, ''), '');
+  assert.equal(makeMark(0, ''), '0|');
+  assert.equal(makeMark(null, '♥'), '|♥');
+  assert.deepEqual(parseMark('0016|♥K'), {hp:16, identity:'♥K'});
+  for (const mark of [null, false, {}, [], '|', '16', '♥K', '1|J|', '1|K♥', '-1|K', '2.5|', '10000|',
+    '1e2|J', '1|♠Joker', '1|joker', '1|♠♠', '1|Q\n', '1|♥A', '1|o', '16|♥ K']) {
+    assert.equal(validMark(mark, 14), false);
+  }
+});
+
+test('森林笔记仅向本人推送，迁徙、回座、重启和终局保留，下一局清空', async t => {
+  t.mock.timers.enable({apis:['Date','setTimeout'], now:1740000000000});
+  const {create, restart} = fixture(t, true);
+  const {host, read, call, run, act} = await create({gameId:'forest'});
+  const people = [];
+  for (let i = 1; i <= 6; i++) {
+    const player = await call('/join', {name:'玩家' + i});
+    await act(player.token, 'ready', {ready:true});
+    people.push(player);
+  }
+  const [a, b] = people;
+  const book = state => state.forest.self.notebook;
+  const me = a.state.me, cell = b.state.me;
+  const seat = (state, id) => state.forest.people.find(p => p.id === id).seat;
+  await act(a.token, 'forestNote', {text:'未开始'}, 409);
+  const started = await run('forest', {op:'start'});
+  const id = started.forest.match;
+  const [self, other, owner, screen] = await Promise.all([a.token, b.token, host, null]
+    .map(token => call('/events', null, token)));
+  assert.deepEqual(book(self[0]), {id, revision:0, text:'', cells:{}});
+  const fields = {id, revision:0, text:'秘密推理', cell, mark:'16|♥K', comment:'私下交换过情报'};
+  await act(host, 'forestNote', fields, 403);
+  await act(null, 'forestNote', fields, 401);
+  await act(a.token, 'starNote', fields, 409);
+  for (const bad of [
+    {cell:me}, {cell:'__proto__'}, {cell:'不存在'}, {cell:2}, {cell:null}, {cell:[cell]},
+    {mark:'|Joker'}, {mark:'|♣'}, {mark:'|♦J'}, {mark:'10000|'}, {mark:'danger'}, {mark:null},
+    {mark:undefined}, {comment:undefined}, {comment:'备注'.repeat(41)}, {text:'长'.repeat(1001)},
+    {comment:'\u202e'}, {text:'\ud800'}, {owner:cell}
+  ]) await act(a.token, 'forestNote', {...fields, ...bad}, 400);
+  t.mock.timers.tick(7000);
+  const saved = await act(a.token, 'forestNote', fields);
+  const expected = {id, revision:1, text:fields.text, cells:{[cell]:{mark:fields.mark, text:fields.comment}}};
+  assert.deepEqual(book(saved), expected);
+  assert.equal(saved.version, started.version);
+  assert.equal(saved.deadline, started.deadline);
+  assert.equal(saved.forest.step, started.forest.step);
+  assert.deepEqual(self.at(-1), saved);
+  await act(a.token, 'forestNote', fields, 409);
+  assert.deepEqual([self.length, other.length, owner.length, screen.length], [2, 1, 1, 1]);
+  await act(a.token, 'forest', {match:id, step:started.forest.step, nonce:'done', op:'done', done:true});
+  assert.deepEqual(book(other.at(-1)), {id, revision:0, text:'', cells:{}});
+  assert.doesNotMatch(JSON.stringify([screen, owner, other]), /秘密推理|私下交换过情报|16\|♥K/);
+  assert.doesNotMatch(JSON.stringify([screen, owner]), /notebook/);
+  for (const frames of [screen, owner, other, self]) frames.close();
+
+  // One winning bid gives A a unique HP total and the right to swap seats.
+  async function until(stage) {
+    for (let i = 0; i < 200; i++) {
+      const state = await read();
+      if (state.forest.stage === stage) return state.forest;
+      assert.ok(state.deadline > Date.now());
+      t.mock.timers.tick(state.deadline - Date.now());
+    }
+    assert.fail('未进入 ' + stage);
+  }
+  const auction = await until('auction');
+  await act(a.token, 'forest', {match:id, step:auction.step, nonce:'bid', op:'bid', price:1});
+  const move = await until('move');
+  assert.equal(move.actor, me);
+  const moved = await act(a.token, 'forest', {match:id, step:move.step, nonce:'swap', op:'move', target:cell});
+  assert.equal(seat(moved, me), seat(started, cell));
+  assert.equal(seat(moved, cell), seat(started, me));
+  assert.deepEqual(book(moved), expected);
+  const back = await call('/recover', {seat:seat(moved, me), code:a.state.recoveryCode});
+  await read(a.token, 401);
+  assert.deepEqual(book(back.state), expected);
+  restart(dir => {
+    const db = createStorage(dir);
+    try {
+      const [room] = db.load();
+      const personal = room.personal.get(me);
+      assert.deepEqual(personal.notebook, expected);
+      for (const patch of [
+        {id:'不同局'}, {cells:{[me]:expected.cells[cell]}}, {cells:{unknown:expected.cells[cell]}},
+        {cells:{[cell]:{mark:'|Joker', text:''}}}, {cells:{[cell]:{mark:'|♦Q', text:''}}}
+      ]) {
+        personal.notebook = {...expected, ...patch};
+        assert.throws(() => db.save(room), {code:'FLOOR_STORAGE'});
+      }
+    } finally { db.close(); }
+  });
+  assert.deepEqual(book(await read(back.token)), expected);
+  await until('ended');
+  assert.deepEqual(book(await read(back.token)), expected);
+  const edit = await act(back.token, 'forestNote', {id, revision:1, cell, mark:'', comment:''});
+  assert.deepEqual(book(edit), {...expected, revision:2, cells:{}});
+  await act(back.token, 'forestNote', {id, revision:2, text:'终局推理'});
+  restart();
+  assert.equal(book(await read(back.token)).text, '终局推理');
+  assert.doesNotMatch(JSON.stringify([await read(), await read(host), await read(b.token)]), /终局推理/);
+  await run('reset');
+  for (const p of people) await act(p === a ? back.token : p.token, 'ready', {ready:true});
+  const fresh = await run('forest', {op:'start'});
+  assert.notEqual(fresh.forest.match, id);
+  await act(back.token, 'forestNote', fields, 409);
+  assert.deepEqual(book(await read(back.token)), {id:fresh.forest.match, revision:0, text:'', cells:{}});
+});
+
+test('森林之战房主没有裁决权限，14 人随机发牌，私密交易仅双方可见，重连和重启后继续当前计时',async t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:1740000000000});
+  const tick=ms=>t.mock.timers.tick(ms);
+  const {create,restart}=fixture(t,true);
+  const {host,read,call,run,act}=await create({gameId:'forest'});
+  const credentials=new Map();
+  for(let i=1;i<=14;i++){
+    const {state,token}=await call('/join',{name:'玩家'+i});
+    credentials.set(state.me,token);
+    if(i===14)await run('forest',{op:'start'},409);
+    await act(token,'ready',{ready:true});
+    if(i===5)await run('forest',{op:'start'},409);
+  }
+  const screen=await call('/events');
+  const started=await run('forest',{op:'start'});
+  assert.equal(started.deadline,Date.now()+300000);
+  for(const snapshot of [started,screen.at(-1),await read()]){
+    assert.equal(snapshot.forest.people.length,14);
+    assert.doesNotMatch(JSON.stringify(snapshot),/"(hp|identity|cards|self|insight|receipts|offers|recoveryCode)":/);
+  }
+  const [a,b,c]=started.players.map(p=>credentials.get(p.id));
+  const all=await Promise.all([...credentials.values()].map(token=>read(token)));
+  assert.equal(all.filter(p=>p.forest.self.identity==='Joker').length,2);
+  assert.ok(all.every(p=>p.forest.self.hp===20&&p.forest.self.cards.length===14));
+  await call('/join',{name:'迟到'},null,409);
+  await call('/recover',{seat:2,request:true},null,403);
+  for(const type of ['undo','redo','reset','extend','pause','advance','publish','seat','recovery'])await run(type,{},409);
+  await run('forest',{op:'skip'},403);
+  const {match,step}=started.forest;
+  const base={match,step,nonce:'01'};
+  await act(a,'forest',{...base,op:'offer',to:started.players[1].id,give:{hp:3,cards:[5]},want:{hp:2,cards:[4]}});
+  const offer=(await read(b)).forest.self.offers[0];
+  assert.ok(offer);
+  assert.deepEqual((await read(c)).forest.self.offers,[]);
+  assert.doesNotMatch(JSON.stringify(screen.at(-1)),/offers|receipts|cards/);
+  const confirm={...base,op:'confirm',id:offer.id,version:1,nonce:'02'};
+  await act(b,'forest',confirm);
+  await act(a,'forest',confirm);
+  await act(a,'forest',confirm,409);
+  const privateA=await read(a);
+  assert.equal(privateA.forest.self.hp,19);
+  tick(7000);
+  const back=await call('/recover',{seat:1,code:privateA.recoveryCode});
+  assert.equal(back.state.me,privateA.me);
+  await read(a,401);
+  restart(()=>tick(501000));
+  const resumed=await read(back.token);
+  assert.deepEqual(resumed.forest,privateA.forest);
+  assert.equal(resumed.deadline,Date.now()+293000);
+  tick(293000);
+  const current=await read();
+  assert.equal(current.forest.stage,'hunt');
+  assert.equal(current.deadline,Date.now()+30000);
+  assert.deepEqual(current.forest.order.length,14);
+  assert.equal((await read(host)).forest.self,undefined);
+  await act(back.token,'forest',{...base,op:'done',done:true,nonce:'03'},409);
+});
+
+test('森林之战无房主在线也自动推进，竞价按截止时刻结算，死亡终局亮牌且可重开',async t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:1740000000000});
+  const tick=ms=>t.mock.timers.tick(ms);
+  const {create}=fixture(t);
+  const {read,call,run,act}=await create({gameId:'forest'});
+  const tokens=[];
+  for(let i=1;i<=6;i++){
+    const {token}=await call('/join',{name:'玩家'+i});
+    await act(token,'ready',{ready:true});tokens.push(token);
+  }
+  const start=await run('forest',{op:'start'});
+  for(const [i,token] of tokens.entries())await act(token,'forest',{
+    match:start.forest.match,step:1,nonce:'n'+i,op:'done',done:true
+  });
+  assert.equal((await read()).forest.stage,'hunt');
+  for(let i=0;i<12;i++)tick(i<6?30000:15000);
+  const a=await read();
+  assert.equal(a.forest.stage,'auction');
+  const d={op:'bid',price:1,match:a.forest.match,step:a.forest.step,nonce:'bid'};
+  tick(9800);
+  const high=await act(tokens[0],'forest',d);
+  assert.equal(high.deadline,Date.now()+10000);
+  tick(5000);
+  await act(tokens[1],'forest',d,400);
+  assert.equal((await read()).deadline,high.deadline);
+  tick(5000);
+  await act(tokens[1],'forest',{...d,price:2},409);
+  const winner=await read(tokens[0]);
+  assert.equal(winner.forest.self.hp,17);
+  assert.equal(winner.forest.auction.index,1);
+  for(let i=0;i<200;i++){
+    const s=await read();
+    if(s.phase==='ended')break;
+    tick(s.deadline-Date.now());
+  }
+  const end=await read();
+  assert.equal(end.phase,'ended');
+  assert.ok(end.forest.people.every(p=>p.identity&&Number.isInteger(p.hp)));
+  assert.equal(end.deadline,null);
+  const lobby=await run('reset');
+  assert.equal(lobby.phase,'lobby');
+  assert.equal(lobby.forest,undefined);
+  assert.ok(lobby.players.every(p=>!p.ready));
+  await run('undo',{},409);
+});
+
+test('森林之战在断尾倒计时中重启，保留出牌和剩余时间，弃牌后再读档不重复结算',async t=>{
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:1740000000000});
+  const tick=ms=>t.mock.timers.tick(ms);
+  const {create,restart,checkpoint}=fixture(t,true);
+  const {read,call,run,act}=await create({gameId:'forest'});
+  const credentials=new Map();
+  for(let i=1;i<=9;i++){
+    const {state,token}=await call('/join',{name:'玩家'+i});
+    credentials.set(state.me,token);
+    await act(token,'ready',{ready:true});
+  }
+  await run('forest',{op:'start'});
+  const game=require('../server/forest.cjs');
+  let attacker,defender;
+  restart(dir=>{
+    const db=createStorage(dir);
+    try{
+      const [room]=db.load();
+      const f=room.game.forest;
+      while(f.round!==3||f.stage!=='hunt')game.timeout(room);
+      const a=f.people.find(p=>p.id===f.actor),b=f.people.find(p=>p.identity[1]===({K:'Q',Q:'J',J:'K'})[a.identity[1]]);
+      b.skills.push(17);
+      attacker=a.id;defender=b.id;
+      db.save(room);
+    }finally{db.close()}
+  });
+  const attack=credentials.get(attacker),defend=credentials.get(defender);
+  const {match,step}=(await read()).forest;
+  await act(attack,'forest',{op:'attack',match,step,nonce:'attack',targets:[defender]});
+  const pending=await read(defend);
+  assert.equal(pending.forest.stage,'tail');
+  assert.equal(pending.forest.self.reaction.loss,4);
+  assert.equal((await read(attack)).forest.self.cards.length,8);
+  tick(3000);
+  checkpoint();
+  restart(()=>tick(86000));
+  const after=await read(defend);
+  assert.deepEqual(after.forest,pending.forest);
+  assert.equal(after.deadline,Date.now()+5000);
+  const opts={op:'react',match,step:after.forest.step,nonce:'cut',yes:true};
+  const cut=await act(defend,'forest',opts);
+  assert.equal(cut.forest.self.cards.length,7);
+  assert.equal(cut.forest.self.hp,pending.forest.self.hp);
+  assert.doesNotMatch(JSON.stringify((await read()).forest),/弃掉号码卡|receipts|reaction/);
+  restart();
+  assert.deepEqual((await read(defend)).forest,cut.forest);
+  await act(defend,'forest',opts,409);
+  assert.equal((await read(attack)).forest.self.cards.length,8);
 });

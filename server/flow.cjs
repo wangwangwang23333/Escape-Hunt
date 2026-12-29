@@ -22,13 +22,13 @@ function discussion(room) {
   return {total:humans.length, confirmed:humans.filter(s=>s.plan.discussionDone).map(s=>s.seat)};
 }
 
-// Only an unstructured discussion or a presentation has a time-based exit.
-// No clock can submit another person's choice or use the host's force path.
+// Each game defines its own timeout defaults.
 function next(room, inventoryBlocker) {
   const {phase,game:g,deadline,current,round} = room;
   if (room.remaining!==null || deadline===null) return null;
   const ready = (key,delay=1200,type='advance') => ({key:[round,phase,current,key].join('/'),delay,type});
   const timed = (key=deadline,type='advance') => ready(key,remainingAt(room),type);
+  if (phase==='forest') return timed(g.forest.match+'/'+g.forest.step+'/'+deadline,'forest');
   if (phase==='sports') {
     return g.sport?.stage==='podium' && g.sport.autoNext ? timed(deadline,'sport') : null;
   }
