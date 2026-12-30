@@ -11,7 +11,7 @@ export function rankRule(ranks){
 }
 export const hpTone=value=>value<=3?'danger':value<=6?'warn':'safe';
 export const floors=['2F','1F','B1','B2','B3','B4','B5','B6','B7'];
-export const stages={forest:'森林之战',sports:'比赛中',starwar:'对局中',lobby:'等待入座',talk:'自由讨论',turn:'依次行动',playback:'结算播放',items:'道具确认',rations:'上交水粮',dice:'果汁投骰',review:'结算确认',ended:'本局结束'};
+export const stages={twins:'双塔逃生',forest:'森林之战',sports:'比赛中',starwar:'对局中',lobby:'等待入座',talk:'自由讨论',turn:'依次行动',playback:'结算播放',items:'道具确认',rations:'上交水粮',dice:'果汁投骰',review:'结算确认',ended:'本局结束'};
 const paths={
   act:'M4 5h16v16H4zM8 3v4m8-4v4M8 14l3 3 5-6',
   skill:'m14 2-11 12h8l-1 8 11-13h-8z',

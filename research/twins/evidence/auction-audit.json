@@ -1,0 +1,501 @@
+{
+  "N": 2000,
+  "offset": 6220001,
+  "protocol": [
+    "Ten bots, engineer off. All rounds use identical unmodified heart/coin settlement. Budget of three points, no end scoring. Once from R3 to R6, buy one step for two points when it unlocks a desired room. Cannot combine with grapple or adrenaline. Only bonus variant pays one point for first survived delivery.",
+    "Sealed bids during R2 and R4 with room choice. Spend only on winning, same-price ties by independent seeded draw. Live at submission. Apply next round only, even on death. No access to hidden enemy locations. No bids = no new effect.",
+    "Bridge bids target the level opening the most unpolluted facilities from the planned landing. Power bids target one reachable, currently unpowered facility. See heuristic for exact caps, tie noise, priority given to low HP, empty stock or power. High forces seat 1 to bid its entire balance if participating. Skip never bids for seat 1.",
+    "Impact counts how many living players switch targets comparing with and without the lot on that turn, holding each room preference fixed before any paid move. Charged buyers pay according to actual choices. Leader victory is total final champion share held by all players tied for highest HP after R2, paired across identical seeds.",
+    "Fine/max/pass are an alternate bridge auction with 10 starting points, step price 6, wider and less capped valuation (2x value plus uniform noise from -2 to 2). Max/pass use all-in or no bid for seat 1. Differences include a behavior change, not merely denominations.",
+    "Percentages except means and counts. These compare simulated policies, not human willingness to bid. First-buyer share is descriptive, not causal."
+  ],
+  "report": {
+    "base": {
+      "groups": {
+        "W22": 9.7639,
+        "W32": 9.5538,
+        "W72": 11.7866,
+        "E22": 10.007,
+        "E62": 9.62,
+        "E72": 9.2481,
+        "s3": 11.1512,
+        "s4": 8.7751,
+        "s5": 10.078
+      },
+      "seat1": 9.0833,
+      "topAfterR2WinShare": 68.5583,
+      "meanHP": 4.8555,
+      "shadow": 16.615,
+      "combat": 53.9297,
+      "boughtStep": null,
+      "neverPaid": 100,
+      "meanLeft": 3,
+      "auctions": 0,
+      "avgBids": null,
+      "multi": null,
+      "noBid": null,
+      "tie": null,
+      "price": null,
+      "changeNone": null,
+      "changeMultiple": null,
+      "changeWinner": null,
+      "meanChanged": null,
+      "bothLots": 0,
+      "firstBuyerWinShare": null,
+      "seat1Lots": null,
+      "leaderVsBase": {
+        "pp": 0,
+        "paired95": [
+          0,
+          0
+        ]
+      }
+    },
+    "cash": {
+      "groups": {
+        "W22": 9.4138,
+        "W32": 9.7285,
+        "W72": 11.4943,
+        "E22": 10.2282,
+        "E62": 9.4504,
+        "E72": 9.6714,
+        "s3": 12.5939,
+        "s4": 8.3109,
+        "s5": 9.1032
+      },
+      "seat1": 10.0083,
+      "topAfterR2WinShare": 66.6417,
+      "meanHP": 4.8668,
+      "shadow": 17.105,
+      "combat": 55.5995,
+      "boughtStep": 69.16,
+      "neverPaid": 30.84,
+      "meanLeft": 1.6168,
+      "auctions": 0,
+      "avgBids": null,
+      "multi": null,
+      "noBid": null,
+      "tie": null,
+      "price": null,
+      "changeNone": null,
+      "changeMultiple": null,
+      "changeWinner": null,
+      "meanChanged": null,
+      "bothLots": 0,
+      "firstBuyerWinShare": null,
+      "seat1Lots": null,
+      "leaderVsBase": {
+        "pp": -1.9167,
+        "paired95": [
+          -4.3974,
+          0.564
+        ]
+      }
+    },
+    "bridge": {
+      "groups": {
+        "W22": 10.3842,
+        "W32": 8.9598,
+        "W72": 12.5595,
+        "E22": 9.5446,
+        "E62": 8.8021,
+        "E72": 9.7268,
+        "s3": 12.7292,
+        "s4": 8.4906,
+        "s5": 8.7882
+      },
+      "seat1": 9.5167,
+      "topAfterR2WinShare": 67.1333,
+      "meanHP": 4.8544,
+      "shadow": 17.45,
+      "combat": 55.9223,
+      "boughtStep": 58.955,
+      "neverPaid": 22.34,
+      "meanLeft": 1.2732,
+      "auctions": 4000,
+      "avgBids": 5.5077,
+      "multi": 98.525,
+      "noBid": 0.175,
+      "tie": 69.3464,
+      "price": 2.7436,
+      "changeNone": 29.5517,
+      "changeMultiple": 33.9845,
+      "changeWinner": 44.4027,
+      "meanChanged": 1.2214,
+      "bothLots": 0.15,
+      "firstBuyerWinShare": 8.0831,
+      "seat1Lots": 9.575,
+      "leaderVsBase": {
+        "pp": -1.425,
+        "paired95": [
+          -3.9269,
+          1.0769
+        ]
+      },
+      "seatVsBridge": {
+        "pp": 0,
+        "paired95": [
+          0,
+          0
+        ]
+      }
+    },
+    "power": {
+      "groups": {
+        "W22": 9.1136,
+        "W32": 10.1977,
+        "W72": 12.1334,
+        "E22": 9.811,
+        "E62": 9.2908,
+        "E72": 9.4295,
+        "s3": 13.135,
+        "s4": 7.8017,
+        "s5": 9.0732
+      },
+      "seat1": 9.3167,
+      "topAfterR2WinShare": 67.0917,
+      "meanHP": 4.9596,
+      "shadow": 16.57,
+      "combat": 55.5686,
+      "boughtStep": 59.205,
+      "neverPaid": 22.27,
+      "meanLeft": 1.3924,
+      "auctions": 4000,
+      "avgBids": 8.334,
+      "multi": 99.95,
+      "noBid": 0,
+      "tie": 66.1,
+      "price": 2.1172,
+      "changeNone": 51.825,
+      "changeMultiple": 22.6,
+      "changeWinner": 21.375,
+      "meanChanged": 0.8652,
+      "bothLots": 1.85,
+      "firstBuyerWinShare": 8.0667,
+      "seat1Lots": 10.525,
+      "leaderVsBase": {
+        "pp": -1.4667,
+        "paired95": [
+          -3.9143,
+          0.981
+        ]
+      },
+      "seatVsBridge": {
+        "pp": -0.2,
+        "paired95": [
+          -1.7371,
+          1.3371
+        ]
+      }
+    },
+    "bonus": {
+      "groups": {
+        "W22": 10.3792,
+        "W32": 8.9198,
+        "W72": 12.391,
+        "E22": 9.8663,
+        "E62": 8.8819,
+        "E72": 9.5404,
+        "s3": 12.7893,
+        "s4": 8.5505,
+        "s5": 8.6683
+      },
+      "seat1": 9.3583,
+      "topAfterR2WinShare": 66.7,
+      "meanHP": 4.8507,
+      "shadow": 17.48,
+      "combat": 56.0059,
+      "boughtStep": 59.485,
+      "neverPaid": 22.435,
+      "meanLeft": 1.7395,
+      "auctions": 4000,
+      "avgBids": 5.6502,
+      "multi": 98.825,
+      "noBid": 0.125,
+      "tie": 62.7534,
+      "price": 2.8946,
+      "changeNone": 29.2365,
+      "changeMultiple": 34.2428,
+      "changeWinner": 44.5056,
+      "meanChanged": 1.229,
+      "bothLots": 0.65,
+      "firstBuyerWinShare": 8.1999,
+      "seat1Lots": 9.65,
+      "leaderVsBase": {
+        "pp": -1.8583,
+        "paired95": [
+          -4.3641,
+          0.6475
+        ]
+      },
+      "seatVsBridge": {
+        "pp": -0.1583,
+        "paired95": [
+          -0.5473,
+          0.2306
+        ]
+      }
+    },
+    "high": {
+      "groups": {
+        "W22": 10.2691,
+        "W32": 8.9148,
+        "W72": 12.718,
+        "E22": 9.7909,
+        "E62": 8.6974,
+        "E72": 9.5857,
+        "s3": 12.639,
+        "s4": 8.5654,
+        "s5": 8.8032
+      },
+      "seat1": 9.4167,
+      "topAfterR2WinShare": 67.2333,
+      "meanHP": 4.8689,
+      "shadow": 17.4,
+      "combat": 55.8922,
+      "boughtStep": 58.745,
+      "neverPaid": 22.395,
+      "meanLeft": 1.2682,
+      "auctions": 4000,
+      "avgBids": 5.5088,
+      "multi": 98.5,
+      "noBid": 0.175,
+      "tie": 72.3015,
+      "price": 2.7894,
+      "changeNone": 30.6787,
+      "changeMultiple": 33.6088,
+      "changeWinner": 42.8249,
+      "meanChanged": 1.2024,
+      "bothLots": 0.1,
+      "firstBuyerWinShare": 8.1081,
+      "seat1Lots": 17.65,
+      "leaderVsBase": {
+        "pp": -1.325,
+        "paired95": [
+          -3.8257,
+          1.1757
+        ]
+      },
+      "seatVsBridge": {
+        "pp": -0.1,
+        "paired95": [
+          -0.739,
+          0.539
+        ]
+      }
+    },
+    "skip": {
+      "groups": {
+        "W22": 10.4292,
+        "W32": 8.7451,
+        "W72": 12.6932,
+        "E22": 9.801,
+        "E62": 8.8171,
+        "E72": 9.49,
+        "s3": 12.6991,
+        "s4": 8.3258,
+        "s5": 8.9832
+      },
+      "seat1": 9.6583,
+      "topAfterR2WinShare": 67.2583,
+      "meanHP": 4.8429,
+      "shadow": 17.69,
+      "combat": 55.9141,
+      "boughtStep": 59.055,
+      "neverPaid": 22.48,
+      "meanLeft": 1.2784,
+      "auctions": 4000,
+      "avgBids": 4.9333,
+      "multi": 97.875,
+      "noBid": 0.325,
+      "tie": 64.9611,
+      "price": 2.7113,
+      "changeNone": 29.6213,
+      "changeMultiple": 33.9604,
+      "changeWinner": 44.0682,
+      "meanChanged": 1.2195,
+      "bothLots": 0.2,
+      "firstBuyerWinShare": 7.8245,
+      "seat1Lots": 0,
+      "leaderVsBase": {
+        "pp": -1.3,
+        "paired95": [
+          -3.7884,
+          1.1884
+        ]
+      },
+      "seatVsBridge": {
+        "pp": 0.1417,
+        "paired95": [
+          -0.4823,
+          0.7657
+        ]
+      }
+    },
+    "fine": {
+      "groups": {
+        "W22": 10.2691,
+        "W32": 9.0147,
+        "W72": 12.1581,
+        "E22": 10.0774,
+        "E62": 8.9168,
+        "E72": 9.5454,
+        "s3": 12.9847,
+        "s4": 8.2959,
+        "s5": 8.7283
+      },
+      "seat1": 9.7083,
+      "topAfterR2WinShare": 65.8667,
+      "meanHP": 4.8559,
+      "shadow": 17.595,
+      "combat": 56.0074,
+      "boughtStep": 60.29,
+      "neverPaid": 22.64,
+      "meanLeft": 4.7767,
+      "auctions": 4000,
+      "avgBids": 5.5762,
+      "multi": 98.5,
+      "noBid": 0.175,
+      "tie": 36.9396,
+      "price": 8.0436,
+      "changeNone": 28.575,
+      "changeMultiple": 34.31,
+      "changeWinner": 46.2059,
+      "meanChanged": 1.2364,
+      "bothLots": 0.9,
+      "firstBuyerWinShare": 9.6346,
+      "seat1Lots": 10.05,
+      "leaderVsBase": {
+        "pp": -2.6917,
+        "paired95": [
+          -5.159,
+          -0.2244
+        ]
+      },
+      "seatVsBridge": {
+        "pp": 0.1917,
+        "paired95": [
+          -0.7563,
+          1.1396
+        ]
+      },
+      "seatVsFine": {
+        "pp": 0,
+        "paired95": [
+          0,
+          0
+        ]
+      }
+    },
+    "max": {
+      "groups": {
+        "W22": 9.939,
+        "W32": 8.8799,
+        "W72": 12.1284,
+        "E22": 10.188,
+        "E62": 9.2659,
+        "E72": 9.5807,
+        "s3": 12.609,
+        "s4": 8.206,
+        "s5": 9.1932
+      },
+      "seat1": 9.2833,
+      "topAfterR2WinShare": 66.4833,
+      "meanHP": 4.8658,
+      "shadow": 17.57,
+      "combat": 55.8538,
+      "boughtStep": 59.635,
+      "neverPaid": 22.835,
+      "meanLeft": 4.7221,
+      "auctions": 4000,
+      "avgBids": 5.5435,
+      "multi": 98.6,
+      "noBid": 0.15,
+      "tie": 43.4151,
+      "price": 8.512,
+      "changeNone": 30.02,
+      "changeMultiple": 32.7742,
+      "changeWinner": 43.0896,
+      "meanChanged": 1.2003,
+      "bothLots": 0.35,
+      "firstBuyerWinShare": 9.1425,
+      "seat1Lots": 27.1,
+      "leaderVsBase": {
+        "pp": -2.075,
+        "paired95": [
+          -4.5551,
+          0.4051
+        ]
+      },
+      "seatVsBridge": {
+        "pp": -0.2333,
+        "paired95": [
+          -1.3428,
+          0.8761
+        ]
+      },
+      "seatVsFine": {
+        "pp": -0.425,
+        "paired95": [
+          -1.3072,
+          0.4572
+        ]
+      }
+    },
+    "pass": {
+      "groups": {
+        "W22": 10.089,
+        "W32": 8.9198,
+        "W72": 12.1581,
+        "E22": 10.2583,
+        "E62": 8.7822,
+        "E72": 9.7772,
+        "s3": 13.1199,
+        "s4": 8.1911,
+        "s5": 8.6983
+      },
+      "seat1": 9.7917,
+      "topAfterR2WinShare": 65.7417,
+      "meanHP": 4.8585,
+      "shadow": 17.57,
+      "combat": 55.9821,
+      "boughtStep": 60.46,
+      "neverPaid": 22.865,
+      "meanLeft": 4.8046,
+      "auctions": 4000,
+      "avgBids": 5.007,
+      "multi": 97.95,
+      "noBid": 0.3,
+      "tie": 33.8766,
+      "price": 7.8623,
+      "changeNone": 28.7864,
+      "changeMultiple": 33.9017,
+      "changeWinner": 44.8094,
+      "meanChanged": 1.2249,
+      "bothLots": 1.3,
+      "firstBuyerWinShare": 9.2926,
+      "seat1Lots": 0,
+      "leaderVsBase": {
+        "pp": -2.8167,
+        "paired95": [
+          -5.3186,
+          -0.3148
+        ]
+      },
+      "seatVsBridge": {
+        "pp": 0.275,
+        "paired95": [
+          -0.7303,
+          1.2803
+        ]
+      },
+      "seatVsFine": {
+        "pp": 0.0833,
+        "paired95": [
+          -0.4952,
+          0.6619
+        ]
+      }
+    }
+  }
+}

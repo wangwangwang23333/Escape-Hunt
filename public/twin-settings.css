@@ -1,0 +1,28 @@
+#settings[data-map=classic] [data-twin],
+#settings[data-map=twins] [data-classic],
+#settings .twin-settings [hidden],
+#settings .escape-map [hidden]{display:none}
+#settings .escape-map{--options:2}
+#settings .escape-map small{color:#ffc09a}
+#settings[data-map=twins] .match-basics{
+  grid-template-columns:minmax(98px,1fr) minmax(0,2fr);
+  align-items:center
+}
+#settings[data-map=twins] .match-basics small{
+  color:#bfd2e9;font-size:14px;line-height:1.6
+}
+#settings .twin-settings h3{
+  margin:12px 0 0;padding-top:8px;border-top:1px solid var(--line);font-size:16px
+}
+#settings .twin-settings h3 button{
+  min-height:44px;font-size:14px;color:#aadcf7;font-weight:500
+}
+#settings .twin-settings .plaza-setting label{padding:8px 0;font-size:15px}
+#settings .twin-settings .plaza-setting label+label{border-top:1px solid #34466080}
+#settings .twin-coins{padding-top:8px}
+#settings .twin-coins details{background:#0d1c30;border-radius:10px;padding:0 12px}
+#settings .twin-coins summary{
+  cursor:pointer;color:var(--cyan);font-size:15px;line-height:1.5;
+  font-weight:600;padding:11px 0
+}
+dialog[data-kind=settings]:has(.escape-map){scroll-padding-block:72px 95px}

@@ -5,7 +5,7 @@ export function turnAlert() {
   return (s,device,visible=true)=>{
     const seat=s?.players?.find(p=>p.id===s.me)?.seat;
     const g=s?.star;
-    const mine=s?.forest?s.forest.actor===s.me:s?.sport?s.sport.current===seat||s.sport.stage==='pick'&&!s.sport.ready.includes(seat):
+    const mine=s?.twins?s.twins.stage==='move'&&s.twins.current===s.twins.self:s?.forest?s.forest.actor===s.me:s?.sport?s.sport.current===seat||s.sport.stage==='pick'&&!s.sport.ready.includes(seat):
       g?g.current===seat||g.stage==='bid'&&g.eligible.includes(seat)&&g.self?.bid===null:
       s?.phase==='turn'&&seat===s.current&&!s.finished.includes(seat);
     if(!seat||!mine){

@@ -49,23 +49,27 @@ export function miniMap(s) {
 export function startMap(s,selected='',choosing=false) {
   const options={...publicOptions(s),focus:selected};
   const clicks=picture(options,true).replaceAll('data-map-room=','data-start-room=');
-  return '<div class="start-chart" data-start-view="'+esc(JSON.stringify(publicOptions(s)))+'">'+
-    '<div class="row"><strong>'+icon('map')+(choosing?'选择出生房':'九层通路')+'</strong>'+
-    (choosing?'<small>点红色房间或下方房号</small>':'<button type="button" data-act="map">'+icon('full')+' 放大查房</button>')+'</div>'+
-    clicks+(choosing?'':legend(s))+'</div>';
+  return startChart(clicks,choosing,'九层通路','map',legend(s),publicOptions(s));
 }
-export function spawnChoice(id) {
-  if(!spawn.includes(id))return;
+export function startChart(map,choosing,title,act,key='',options={}){
+  return '<div class="start-chart" data-start-view="'+esc(JSON.stringify(options))+'">'+
+    '<div class="row"><strong>'+icon('map')+(choosing?'选择出生房':title)+'</strong>'+
+    (choosing?'<small>点红色房间或下方房号</small>':'<button type="button" data-act="'+act+'">'+icon('full')+' 放大查房</button>')+'</div>'+
+    map+(choosing?'':key)+'</div>';
+}
+export function spawnChoice(id,custom){
+  if(!(custom?.locations??spawn).includes(id))return;
   const form=document.querySelector('#build');
   if(!form)return;
   form.elements.location.value=id;
   const map=form.querySelector('.start-chart');
-  map.querySelector('.am-ink').innerHTML=overlay({...JSON.parse(map.dataset.startView),focus:id});
+  if(custom)custom.draw(map,id);
+  else map.querySelector('.am-ink').innerHTML=overlay({...JSON.parse(map.dataset.startView),focus:id});
   for(const b of form.querySelectorAll('[data-start-room],[data-birth]')){
     b.setAttribute('aria-pressed',String((b.dataset.startRoom||b.dataset.birth)===id));
   }
-  form.querySelector('.primary').textContent='确认出生 · '+id;
-  form.querySelector('.spawn-info').textContent=id+' 无固定物资，可直达 '+neighbors(id,{basic:true}).map(label).join('、');
+  form.querySelector('.primary').textContent='确认出生 · '+form.querySelector('[data-birth][aria-pressed=true]').textContent;
+  form.querySelector('.spawn-info').textContent=custom?custom.hint(id):id+' 无固定物资，可直达 '+neighbors(id,{basic:true}).map(label).join('、');
 }
 function controls() {
   return '<div class="am-tools"><button type="button" data-am-zoom="out" aria-label="缩小地图">'+icon('minus')+'</button>'+

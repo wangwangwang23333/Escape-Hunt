@@ -1,0 +1,231 @@
+/* Let the map take the space between the status row and the thumb controls.
+   On short displays preserve room labels and allow natural page scrolling. */
+.mobile main.phone.has-dock.tw-phone{
+  --action-space:0px;--room-min:316px;
+  --available:calc(100dvh - var(--tab-top) - var(--dock) - var(--action-space) - 16px);
+  width:min(100% - 16px,510px);padding:7px 0 calc(var(--dock) + var(--action-space) + 8px)
+}
+@media(min-height:495px){
+  .mobile main.phone.has-dock.tw-phone:has(.turn-action){--action-space:64px}
+  .mobile .tw-phone .turn-action{padding:7px 10px;margin:0}
+}
+.mobile .tw-phone .personal{padding:9px 10px;border-radius:15px}
+.mobile .tw-phone .phone-phase{padding:0 1px 6px;min-height:36px;flex:none}
+.mobile .tw-phone .phone-phase strong{font-size:17px}
+.mobile .tw-phone .phone-phase .countdown{font-size:29px}
+.tw-phone .phone-phase .timing:not(:empty){display:inline-block;padding:1px 5px;margin:0 0 0 7px}
+.tw-phone .turn-action>.primary,.tw-phone .turn-action>.secondary,[data-tw-detail] button{width:100%;min-height:50px}
+.tw-phone .turn-action .primary:disabled{opacity:1;background:#304560;color:#bdcee3;box-shadow:none}
+.tw-phone .skill-intro,.tw-phone .row,.tw-phone .hl-rank{min-width:0}
+.tw-phone .tw-foot{margin:4px 0;min-height:26px;color:var(--dim);font-size:14px}
+.tw-phone .tw-foot small{font-size:13px}
+.tw-tip,.tw-forecast{color:#c2d4ea;font-size:14px;line-height:1.45;margin:0;overflow-wrap:anywhere}
+.tw-tip:empty,.tw-gear [hidden],.tw-phone [hidden],.tw-fields:empty,[data-tw-balance]:empty,[data-tw-use]:empty,[data-tw-scout]:empty,
+.tw-actions:has([data-tw-use]:empty):has(.tw-more[hidden]){display:none}
+.tw-phone .personal:has(.tw-map),.tw-phone :is(.tw-arrival,.tw-overview,.is-opening,.start-chart,#tw-move,.tw-route){
+  display:flex;flex-direction:column;gap:6px;min-width:0
+}
+.tw-phone .personal:has(.tw-map){min-height:min(var(--available),900px)}
+.mobile .tw-phone .personal :is(.tw-arrival,.tw-overview,.is-opening,.start-chart,#tw-move,.tw-route){
+  flex:1 0 auto;margin:0;padding:0
+}
+.tw-phone .tw-map.tw-compact{flex:1 0 var(--room-min);height:auto;min-height:var(--room-min)}
+.tw-phone .tw-arrival .tw-map.tw-compact{min-height:clamp(308px,48dvh,422px)}
+.tw-phone .skill-intro{padding:7px 10px;font-size:14px}
+.tw-phone .skill-intro b{font-size:17px}
+.tw-phone .skill-intro>span:first-child{margin-bottom:2px}
+.tw-phone .start-chart .row,.tw-phone .start-chart .row button{min-height:32px}
+.tw-phone .start-chart .row strong{font-size:14px}
+.tw-phone .tw-forecast,#reference .tw-forecast{
+  display:flex;gap:9px;align-items:baseline;color:#b5cbe5;font-size:13px;
+  line-height:1.5;padding:5px 2px 0;border-top:1px solid #39516a
+}
+.tw-forecast b{color:var(--cyan);white-space:nowrap}
+.tw-status{display:grid;gap:1px;min-width:0}
+.mobile .tw-status .metrics{gap:3px;display:flex}
+.mobile .tw-status .metrics span{
+  flex:1 1 auto;display:flex;flex-direction:row;align-items:center;justify-content:center;
+  gap:4px;line-height:1;min-height:32px;padding:4px 2px;border-radius:7px;font-size:12px
+}
+.mobile .tw-status .metrics b{font-size:18px;white-space:nowrap}
+.mobile .tw-status .metrics.armed b{font-size:16px}
+.tw-status .metrics .pa-fight b{color:#ffcd82}
+.tw-pack{display:flex;align-items:center;gap:5px;min-height:35px;text-align:left;font-size:14px;color:#c9daed}
+.tw-pack b{color:#f1f6ff;white-space:nowrap}
+.tw-pack span{margin-left:auto;text-align:right;font-size:13px}
+.tw-pack .ico{color:var(--cyan);width:16px}
+.tw-phone .ord-badge{padding:6px 9px;margin:0;gap:9px;border-radius:9px}
+.tw-phone .ord-badge>b{font-size:21px;padding:4px}
+.tw-phone .ord-badge strong{font-size:14px}
+.tw-phone .ord-badge .ord-line:has(i:nth-child(8)){display:grid;grid-template-columns:repeat(7,1fr);max-width:none}
+.tw-phone .ord-badge .ord-line i{min-width:21px;padding:2px;line-height:1.35}
+.tw-phone .ord-grid button{max-height:clamp(69px,12dvh,120px)}
+.tw-phone .ord-deck{margin:9px 0}
+.tw-phone .ord-grid{margin:8px auto}
+.tw-phone .player-card{grid-template-columns:minmax(0,1fr)}
+.tw-phone #tw-move{gap:6px}
+.tw-birth{display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px;margin-top:8px}
+.tw-birth strong{color:var(--cyan);font-size:14px}
+.tw-birth .tw-tip{grid-column:1/-1}
+.tw-choice{display:grid;gap:3px;min-width:0}
+.tw-target{border-left:3px solid var(--cyan);padding:1px 0 1px 9px;line-height:1.35}
+.tw-target>div{display:flex;gap:2px 8px;align-items:center;flex-wrap:wrap}
+.tw-target span,.tw-target small{font-size:14px;color:var(--cyan)}
+.tw-target small{margin-left:auto;font-weight:600}
+.tw-target strong{color:#ffb293;font-size:13px}
+.tw-target .tw-tip{margin-top:2px}
+.tw-effect{display:flex;align-items:center;gap:6px;text-align:left;font-size:14px;color:#c1def7;line-height:1.45;padding:3px 0}
+.tw-effect .ico{color:var(--cyan);margin-left:auto}
+.tw-actions{display:flex;align-items:stretch;gap:7px}
+.tw-use,.tw-more{
+  display:flex;align-items:center;min-height:44px;justify-content:center;gap:6px;line-height:1.25;
+  font-weight:600;cursor:pointer;font-size:14px;border:1px solid #3f5f82;background:#1b3250;
+  border-radius:10px;padding:5px 8px;color:#dfebfa
+}
+.tw-use{height:100%}
+.tw-use input{flex:none;accent-color:var(--cyan);width:19px;height:19px;margin:0}
+.tw-use .fd-thumb{width:28px}
+.tw-use:has(:checked),.tw-more.is-set{border-color:#4dbdb2;background:#163d47;color:#abfff1}
+.tw-more,.tw-actions:has([hidden]) [data-tw-use]{flex:1}
+.tw-more .ico{color:#9ed5ff;width:15px}
+.tw-more.is-set .ico{color:var(--cyan)}
+.tw-phone .tw-field,.tw-fund>label{display:flex;align-items:center;gap:8px;font-size:14px}
+.tw-phone .tw-field select{flex:1;min-width:0;max-width:62%;margin:0 0 0 auto;min-height:44px;padding:8px;text-overflow:ellipsis}
+.tw-fields,.tw-fund,.tw-gear,.tw-log{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+.tw-options .tw-fund{padding-top:12px;border-top:1px solid var(--line)}
+.tw-fund input{width:62%;margin:0 0 0 auto;font-size:16px}
+.tw-options [data-tw-balance]{font-size:14px;color:var(--cyan)}
+.tw-options [data-act=twinSaveOptions]{background:var(--cyan);color:#0c2534;position:sticky;bottom:8px}
+.tw-gear .pa-gene-head small{color:var(--dim);font-size:13px}
+.tw-gear .tw-tip{min-height:2.9em}
+.tw-gear .tw-skip{display:flex;align-items:center;gap:6px;min-height:44px;color:var(--dim)}
+.tw-skip input{width:20px;height:20px;margin:0;accent-color:var(--cyan)}
+.tw-ballot{background:linear-gradient(120deg,#332e55,#1f2d4c);border:1px solid #69588e;border-radius:11px;padding:8px 11px}
+.tw-ballot>div,.tw-ballot b,.tw-arrived b,.tw-standing{display:flex;align-items:center;gap:6px}
+.tw-ballot b{color:#f0d7ff;font-size:17px}
+.tw-ballot>div span{margin-left:auto;color:#ffbe96;font-size:14px}
+.tw-ballot .tw-tip{margin-top:2px;color:#e4e2f9}
+.tw-arrived{padding:3px 4px}
+.tw-arrived b{color:var(--cyan);font-size:15px}
+.tw-arrived .tw-tip{margin-top:2px;font-size:13px}
+.tw-log details summary{cursor:pointer;padding:12px 0;color:var(--cyan)}
+.tw-log h3,.tw-phone h3{font-size:16px;margin:8px 0}
+.tw-phone .report,.tw-log .report{margin:0;font-size:15px}
+.mobile #modal[data-kind=twinReceipt] .dialog-body{gap:7px;padding:9px 12px max(12px,var(--safe))}
+.mobile #modal[data-kind=twinReceipt] .report{gap:3px}
+.mobile #modal[data-kind=twinReceipt] .report li{padding:6px 8px;font-size:14px}
+#reference[data-kind=twinMap] .tw-map{--tw-map-height:clamp(306px,calc(100dvh - 346px - var(--top-safe) - var(--safe)),670px);flex:none}
+#reference[data-kind=twinMap] .tw-voting{--tw-map-height:clamp(285px,calc(100dvh - var(--tab-top) - var(--dock) - 120px),700px)}
+#reference[data-kind=twinMap] .dialog-body{padding:8px;gap:7px}
+[data-tw-detail]{display:grid;gap:7px}
+.tw-trip,.tw-standing{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tw-trip{background:linear-gradient(115deg,#203f61,#1b2d48);border-radius:12px;border:1px solid #365474;margin-top:9px;padding:10px 12px}
+.tw-trip small{display:block;color:#bbcce3;font-size:13px}
+.tw-trip b{font-size:17px}
+.tw-trip .tw-hp{white-space:nowrap;text-align:right}
+.tw-hp b{font:700 24px/1.2 var(--num)}
+.tw-summary .text,.tw-standing .text{color:var(--cyan);font-size:14px;gap:3px}
+.tw-summary .text .ico,.tw-standing .ico{width:16px}
+.tw-results{padding:3px 10px;background:#0d1c31;border-radius:10px}
+.tw-event{display:flex;gap:9px;align-items:flex-start;font-size:14px;padding:6px 0;color:#dfedff}
+.tw-event+.tw-event{border-top:1px solid #223957}
+.tw-event .ico{width:17px;height:17px;margin-top:2px;color:var(--cyan)}
+.tw-phone .gain{color:#89f4ce}
+.tw-phone .loss,.tw-event.loss .ico{color:#ffad96}
+.tw-summary .tw-status{margin-top:10px}
+.tw-summary>.tw-tip{text-align:center;margin:7px 0 2px;color:#aec0d6;font-size:13px}
+.tw-phone .tw-end .secondary{width:auto;min-height:44px}
+.tw-standing{color:#ffca96}
+.mobile :is(.tw-phone,.tw-log) .hl-rank{
+  grid-template-columns:30px auto minmax(0,1fr) auto auto;grid-template-rows:1fr;min-height:0;
+  font-size:14px;padding:3px 5px;gap:7px;line-height:1.35
+}
+.mobile :is(.tw-phone,.tw-log) .hl-rank[data-self]{box-shadow:inset 3px 0 var(--cyan);background-color:#1a4050}
+.mobile :is(.tw-phone,.tw-log) .hl-rank>.avatar{width:clamp(23px,3.6dvh,32px)}
+.mobile :is(.tw-phone,.tw-log) .hl-who{display:flex;align-items:center;gap:5px}
+.mobile :is(.tw-phone,.tw-log) .hl-who small{font-size:12px;white-space:nowrap}
+.mobile :is(.tw-phone,.tw-log) .hl-rank>:is(.hl-hp,b){grid-area:auto;align-self:center;white-space:nowrap;font-size:14px}
+.tw-phone .hl-board+.tw-tip{margin-top:7px;font-size:13px}
+@media(max-width:370px){
+  .tw-phone .ord-badge .ord-line i{min-width:18px}
+  .tw-phone .ord-badge{gap:5px;padding-inline:5px}
+  .tw-use .fd-thumb{display:none}
+  .tw-phone .tw-status .metrics.armed span{flex-direction:column;font-size:11px;gap:2px}
+  .tw-actions{gap:4px}
+  .tw-more,.tw-use{font-size:13px;padding-inline:5px}
+}
+@media(max-height:749px){
+  .mobile main.phone.has-dock.tw-phone{--room-min:282px}
+  .mobile #root:has(.tw-phone){--dock:calc(56px + var(--safe))}
+  .mobile .tw-phone .personal{padding:5px 7px}
+  .mobile .tw-phone .phone-phase{padding-bottom:3px;min-height:30px}
+  .mobile .tw-phone .phone-phase .countdown{font-size:25px}
+  .mobile .tw-phone .tw-status .metrics span{min-height:25px}
+  .tw-phone .tw-status .tw-pack{min-height:30px}
+  .tw-phone .personal:has(.tw-map),.mobile .tw-phone .personal :is(.tw-arrival,.tw-overview,.is-opening,.start-chart,#tw-move,.tw-route){gap:4px}
+  .tw-phone .tw-event{padding-block:4px}
+  .tw-phone .tw-trip{padding:6px 8px}
+  .tw-phone .ord-grid button{min-height:56px}
+  .mobile #modal[data-kind=twinBuild] #build{gap:5px}
+  .mobile #modal[data-kind=twinBuild] .dialog-body{padding-block:6px 10px}
+  .mobile #modal[data-kind=twinBuild] .birth-choices button{min-height:42px}
+  .mobile #modal[data-kind=twinBuild] .pa-gene-head{padding-top:4px}
+  .mobile #modal[data-kind=twinBuild] .tw-gear{gap:4px}
+  .mobile #modal[data-kind=twinBuild] .tw-tip{min-height:0}
+  .mobile #modal[data-kind=twinBuild] .tw-gear .fd-keep label>span{min-height:44px;padding:4px}
+  .mobile #modal[data-kind=twinBuild]{max-height:100dvh}
+  .mobile #modal[data-kind=twinBuild] .dialog-head{padding-block:2px;min-height:48px}
+  .mobile #modal[data-kind=twinBuild] .birth-map summary{min-height:36px}
+  .mobile #modal[data-kind=twinBuild] .gene-line :is(input,button){height:42px;min-height:42px}
+  .mobile #modal[data-kind=twinBuild] #build>.primary{position:sticky;bottom:5px}
+  .mobile :is(.tw-phone,.tw-log) .hl-rank{padding-block:2px}
+}
+@media(max-height:705px){
+  .mobile main.phone.has-dock.tw-phone{--room-min:278px;padding-block:3px calc(var(--dock) + var(--action-space) + 3px)}
+  .mobile main.phone.has-dock.tw-phone:has(.turn-action){--action-space:52px}
+  .mobile .tw-phone .turn-action{padding-block:4px}
+  .mobile .tw-phone .turn-action :is(.primary,.secondary){min-height:44px;padding-block:8px}
+  .tw-phone .tw-arrival .tw-map.tw-compact{min-height:288px}
+  .tw-phone .tw-ballot{padding-block:5px}
+  .tw-phone .ord-badge{padding-block:3px}
+  .tw-phone .ord-badge .ord-line i{line-height:1.1}
+  .tw-phone .tw-forecast{font-size:12px;padding-top:2px}
+  .tw-phone .tw-pack{font-size:13px}
+  .tw-phone .tw-target .tw-tip,.tw-phone .tw-effect{font-size:13px}
+  .tw-phone .tw-birth{margin-top:4px}
+  .tw-phone .ord-deck{padding:8px;margin-block:6px}
+  .mobile .tw-phone .tw-status .metrics.armed span{font-size:11px;flex-direction:row;gap:2px}
+}
+@media(min-height:495px) and (max-height:630px){
+  .mobile #root:has(.tw-phone){--tab-top:calc(45px + var(--top-safe));--dock:calc(47px + var(--safe))}
+  .mobile #root:has(.tw-phone) header.pocket-bar{padding-block:var(--top-safe) 0}
+  .mobile #root:has(.tw-phone) .phone-dock{padding-block:1px calc(var(--safe) + 1px)}
+  .mobile #root:has(.tw-phone) .dock-key{flex-direction:row;font-size:12px}
+  .mobile #root:has(.tw-phone) .dock-key .ico{width:17px}
+  .mobile main.phone.has-dock.tw-phone{--room-min:248px}
+  .tw-phone .tw-arrival .tw-map.tw-compact{min-height:248px}
+  .tw-phone .tw-ballot .tw-tip,.tw-phone .tw-arrived .tw-tip{font-size:12px}
+  .tw-phone .tw-ballot,.tw-phone .tw-arrived{padding:2px 4px}
+  .tw-phone .tw-forecast{display:none}
+  .tw-phone .ord-badge .ord-line{gap:2px}
+  .tw-phone .ord-badge .ord-line i{padding:0;min-width:17px}
+  .mobile .tw-phone .personal{padding-block:3px}
+  .mobile .tw-phone .personal:has(.tw-map),.mobile .tw-phone .personal #tw-move{gap:2px}
+  .tw-phone .tw-summary :is(h3,.tw-status,.tw-trip){margin-block:4px}
+  .tw-phone .tw-summary .tw-event{padding-block:3px}
+  .tw-phone .tw-status{display:flex;gap:4px}
+  .tw-phone .tw-status .metrics{flex:1}
+  .tw-phone .tw-pack :is(span,b){display:none}
+  .tw-phone .tw-pack::before{content:'背包'}
+  .tw-phone .tw-pack{gap:0}
+  .mobile .tw-phone .tw-status .metrics span{font-size:11px;gap:2px}
+  .mobile .tw-phone .tw-status .metrics b{font-size:14px}
+  .mobile :is(.tw-phone,.tw-log) .hl-rank{padding-block:0}
+  .mobile #modal[data-kind=twinBuild] :is(#build,.gene-set,.birth-choices,.fd-keep){gap:3px}
+  .mobile #modal[data-kind=twinBuild] .dialog-body{padding-block:3px 5px}
+  .mobile #modal[data-kind=twinBuild] .birth-map summary{min-height:30px}
+  .mobile #modal[data-kind=twinBuild] .pa-gene-head{padding-top:2px}
+  .mobile #modal[data-kind=twinBuild] #build>.primary{margin-top:0;min-height:43px;padding-block:7px}
+  .mobile #modal[data-kind=twinBuild] .tw-gear .tw-tip{font-size:13px;line-height:1.3}
+  #reference[data-kind=twinMap] .tw-map:not(.tw-voting){--tw-map-height:264px}
+}

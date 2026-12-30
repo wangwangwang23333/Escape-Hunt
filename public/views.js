@@ -38,12 +38,12 @@ import {avatar,isShadow,orderSeat,statusBadges,faceTrigger,joinFace} from './ava
 const pin=(n)=>btn('pin','回座码','nav','lock');
 export function header(s,host,phone,selected){
   const game=s?getGame(s.gameId):selected;
-  const playing=s&&s.phase!=='lobby';
-  const audio=game?.id===ESCAPE_HUNT?escapeAudioButton:game?.id===FOREST?forestAudioButton:game?.id===SPORTS?sportAudioButton:game?.id===STARWAR?starAudioButton:null;
+  const playing=s&&s.phase!=='lobby', twins=s?.map==='twins';
+  const audio=twins?null:game?.id===ESCAPE_HUNT?escapeAudioButton:game?.id===FOREST?forestAudioButton:game?.id===SPORTS?sportAudioButton:game?.id===STARWAR?starAudioButton:null;
   if(phone&&s){
     const p=s.players.find(x=>x.id===s.me);
-    const shadow=isShadow(s,p.seat);
-    const tools=s.star?.self&&s.phase!=='ended'?starPocket(s):
+    const shadow=twins?s.twins?.me?.shadow:isShadow(s,p.seat);
+    const tools=twins?btn('cheer','点赞','like-key','like')+pin():s.star?.self&&s.phase!=='ended'?starPocket(s):
       (audio?audio(true):'')+btn('cheer','点赞','like-key','like')+pin()+(s.sheet?btn('guide','说明书','nav'):'');
     return '<header class="pocket-bar"><div class="identity">'+faceTrigger(p.seat,shadow,p.avatar)+'<div><small><span class="pocket-room">房间 '+s.code+'</span><span data-compact-clock hidden></span>'+(shadow?'<em class="sh-label">暗影</em>':'')+'</small>'+
       '<h2>'+num(p.seat)+' 号 · '+esc(p.name)+'</h2></div></div><nav>'+
@@ -52,16 +52,16 @@ export function header(s,host,phone,selected){
   const tape=host&&s&&'undoLabel' in s?
     (s.undoLabel?btn('undo','撤销','nav undo','back','title="撤销'+esc(s.undoLabel)+'"'):'')+
     (s.redoLabel?btn('redo','重做','nav redo','back','title="重做'+esc(s.redoLabel)+'"'):''):'';
-  const help=game?.id===FOREST?btn('forestGuide','规则','nav edged','book'):game?.id===SPORTS?btn('sportGuide','规则','nav edged','book'):game?.id===STARWAR?btn('starGuide','规则','nav edged','book'):game?.id===ESCAPE_HUNT?btn('map','楼层图','nav','map')+btn('guide','说明书','nav edged','book'):'';
+  const help=twins?btn('twinGuide','规则','nav edged','book'):game?.id===FOREST?btn('forestGuide','规则','nav edged','book'):game?.id===SPORTS?btn('sportGuide','规则','nav edged','book'):game?.id===STARWAR?btn('starGuide','规则','nav edged','book'):game?.id===ESCAPE_HUNT?btn('map','楼层图','nav','map')+btn('guide','说明书','nav edged','book'):'';
   const group=content=>content?'<div class="df-group">'+content+'</div>':'';
   const request=host&&s?.recoveryRequests?.length?btn('review','回座申请 '+s.recoveryRequests.length,'nav df-request','phone'):'';
   const items=s?group(request+tape+
-    (playing?btn('qr','回座','nav','qr')+btn(s.forest?'forestLog':s.sport?'sportLog':s.star?'starLog':'history','记录','nav','history')+(host&&game.id===ESCAPE_HUNT&&s.phase!=='ended'?btn('publish','公示','nav','edit'):''):''))+
-    group((host?'<a class="nav" href="/screen/'+s.code+'" target="_blank" rel="noopener">'+icon('screen')+'投屏</a>':'')+(game.id===ESCAPE_HUNT?btn('sound','开启语音','nav sound'):'')+(audio?audio():'')+
+    (playing?btn('qr','回座','nav','qr')+(twins?btn('twinLog','记录','nav','history'):btn(s.forest?'forestLog':s.sport?'sportLog':s.star?'starLog':'history','记录','nav','history'))+(host&&!twins&&game.id===ESCAPE_HUNT&&s.phase!=='ended'?btn('publish','公示','nav','edit'):''):''))+
+    group((host?'<a class="nav" href="/screen/'+s.code+'" target="_blank" rel="noopener">'+icon('screen')+'投屏</a>':'')+(!twins&&game.id===ESCAPE_HUNT?btn('sound','开启语音','nav sound'):'')+(audio?audio():'')+
       btn('toggleCheers','','nav square','like','aria-label="开关点赞弹幕" title="开关点赞弹幕"')+
       btn('full','','nav square','full','aria-label="切换全屏" title="切换全屏"'))+
     group(help+(!host?btn('leaveScreen','','nav square','back','title="退出大屏" aria-label="退出大屏"') :''))+(playing&&host&&(!s.forest||s.phase==='ended')?group(btn('reset','回大厅','nav df-return')):''):help;
-  const label=s?esc(game.name)+(playing?'<span>房间 '+esc(s.code)+'</span>':''):'客厅主持台';
+  const label=s?(twins?'双塔逃生':esc(game.name))+(playing?'<span>房间 '+esc(s.code)+'</span>':''):'客厅主持台';
   const brand='<img src="/logo.svg" width="42" height="42" alt="">'+label;
   const logo=phone?'<span class="brand">'+brand+'</span>':'<a class="brand" href="'+(s?homePath(game):'/')+'">'+brand+'</a>';
   return '<header'+(s?' class="desk-tools"':'')+'>'+logo+(items?'<nav>'+items+'</nav>':'')+'</header>';
@@ -102,7 +102,7 @@ export function starLobbySummary(s){
 }
 
 function lobbySeats(game,s,cap){
-  const limit=game.id===FOREST?cap:game.maxSeats;
+  const limit=game.id===FOREST||s.map==='twins'?cap:game.maxSeats;
   // Preserve occupied high numbers in older saves, then fill low vacancies.
   const seats=new Set(s.players.map(p=>p.seat));
   for(let i=1;seats.size<limit;i++)seats.add(i);
@@ -116,8 +116,17 @@ function lobbyControls(game,s,host,prefs,waiting,cap,cfg){
   const addBots=n<cap?btn('addBot','添加人机','secondary','plus')+
     (cap-n>1?btn('fillBots','补满 '+(cap-n)+' 席','secondary','people'):''):'';
   const roomTools=host?'<div class="bot-tools">'+
-    (game.independentBots&&(available||game.id===SPORTS)?addBots:'')+
+    (s.map==='twins'||game.independentBots&&(available||game.id===SPORTS)?addBots:'')+
     btn('settings','房间设置','secondary','settings')+'</div>':'';
+  if(s.map==='twins'){
+    const r=s.twinRules,bridge=r.auction?'金币集资':r.engineer?'工程师':'不加桥';
+    const action=!host?'<p>等待房主开局</p>':n===0?btn('demo','体验 '+cap+' 人演示','secondary jumbo','play'):
+      n===1?'<p>再加 1 人即可开始</p>':btn('start',s.players.every(p=>p.bot)?'开始人机演示':'开始游戏','primary jumbo','play');
+    return {tools:roomTools,
+      settings:'<div class="settings-line"><span>'+icon('map')+'双塔逃生 · 6 轮</span><span>'+bridge+'</span>'+
+        (host?'<span>行动 '+time(prefs.turn)+'</span><span>'+(prefs.autoAdvance?'自动推进':'房主推进')+'</span>':'')+'</div>',
+      action:action+(n<cap?playerLink:'')};
+  }
   if(game.id===FOREST){
     const rules=s.forestRules??defaultForestRules;
     const need=game.minPlayers-n,auto=n>0&&s.players.every(p=>p.bot);
@@ -160,9 +169,9 @@ function lobbyControls(game,s,host,prefs,waiting,cap,cfg){
     action:'<p>仅开放大厅，暂不能开局。</p>'+(n<cap?playerLink:'')
   };
   if(!host)return {tools:'',settings:'',action:'<p>'+(waiting?'等待玩家准备':n?'等待房主开局':'等待玩家入座')+'</p>'};
-  const tools='<div class="bot-tools">'+btn('settings','对局设置','secondary','settings')+
+  const tools='<div class="bot-tools">'+btn('settings','房间设置','secondary','settings')+
     (n&&prefs.guided?addBots:'')+'</div>';
-  const settings='<div class="settings-line"><span>'+icon('clock')+prefs.rounds+' 轮</span>'+
+  const settings='<div class="settings-line"><span>'+icon('map')+'经典地图</span><span>'+icon('clock')+prefs.rounds+' 轮</span>'+
     (prefs.guided?'<span>开局 '+time(prefs.opening)+'</span>':'')+
     (prefs.guided&&prefs.autoAdvance?'<span>自动推进</span>':'')+
     (prefs.guided&&prefs.skipDiscussion?'<span>跳过讨论</span>':'<span>讨论 '+time(prefs.talk)+'</span>')+
@@ -181,7 +190,7 @@ function lobby(s,host,cfg,invite,prefs){
   const n=s.players.length,cap=s.capacity??game.defaultCapacity,waiting=s.players.filter(p=>!p.ready).length;
   const slots=lobbySeats(game,s,cap).map(id=>{
     const p=seat(s,id),number=num(id);
-    const bot=p?.bot&&(game.id===STARWAR||game.id===FOREST);
+    const bot=p?.bot&&(s.map==='twins'||game.id===STARWAR||game.id===FOREST);
     const state=!p?'':p.bot?'人机':p.ready?'已准备':'待准备';
     const inside=(p?avatar(id,false,p.avatar):'')+'<b>'+number+'</b><span class="df-name">'+(p?lobbyName(p):'空座')+'</span>'+
       (p?'<em class="'+(bot?'sa-bot':p.ready?'df-ready':'df-wait')+'">'+(bot?icon('screen'):p.ready?icon('check'):'')+state+'</em>':'');
@@ -191,8 +200,8 @@ function lobby(s,host,cfg,invite,prefs){
   const {tools,settings,action}=lobbyControls(game,s,host,prefs,waiting,cap,cfg);
   const status=waiting?'<span class="df-wait">'+waiting+' 人未准备</span>':n?'<span class="df-ready">全员就绪</span>':'';
   const full=n===cap;
-  const columns=game.id===FOREST?' style="--seat-columns:'+Math.ceil(cap/2)+'"':'';
-  return '<main class="lobby df-lobby" data-game="'+game.id+'"><div class="left">'+cover(game)+
+  const columns=game.id===FOREST||s.map==='twins'?' style="--seat-columns:'+Math.ceil(cap/2)+'"':'';
+  return '<main class="lobby df-lobby" data-game="'+game.id+'"'+(s.map==='twins'?' data-map="twins"':'')+'><div class="left">'+cover(game)+
     '<section class="box crew"><div class="row"><h2>'+icon('people')+'入座 <em>'+n+' / '+cap+'</em></h2>'+status+tools+'</div>'+
     '<div class="slots"'+columns+'>'+slots+'</div>'+settings+'</section></div>'+
     '<aside class="box ticket"><div class="ticket-head">'+tag('房间号')+'<strong>'+s.code+'</strong></div>'+
@@ -349,10 +358,10 @@ export function phoneView(s,options={}){
     const seats=lobbySeats(game,s,cap);
     const caption=p.ready?(game.lobbyOnly?'已准备':'等待开局'):s.players.length===seats.length?'全员已入座':'点空座换位';
     const star=s.gameId===STARWAR&&starLobbySummary(s);
-    const forest=game.id===FOREST;
-    mid=(forest?'<div class="game-caption">森林之战 · 开局随机分座<small>换设备前，先记下右上角的回座码。</small></div>':game.id===SPORTS?'<div class="game-caption">胡闹运动会 · 2–6 人竞速<small>'+sportSummary(s.sportRules)+'</small></div>':star?'<div class="game-caption">星际之战 · 4 轮领地争夺<small>'+star.resources+'<br>'+star.discussion+'</small></div>':game.lobbyOnly?'<div class="game-caption">'+esc(game.name)+' · 仅开放大厅</div>':'')+
-      '<div class="row"><h2>'+caption+'</h2><span class="pill">'+s.players.length+' / '+cap+'</span></div><div class="chairs'+(star?' swp-chairs':forest?' forest-chairs':'')+'">'+seats.map(id=>{
-      const old=seat(s,id),bot=forest&&old?.bot;
+    const forest=game.id===FOREST,twins=s.map==='twins';
+    mid=(twins?'<div class="game-caption">双塔逃生 · 6 轮<small>开局后分配 10 点属性，选择出生房。</small></div>':forest?'<div class="game-caption">森林之战 · 开局随机分座<small>换设备前，先记下右上角的回座码。</small></div>':game.id===SPORTS?'<div class="game-caption">胡闹运动会 · 2–6 人竞速<small>'+sportSummary(s.sportRules)+'</small></div>':star?'<div class="game-caption">星际之战 · 4 轮领地争夺<small>'+star.resources+'<br>'+star.discussion+'</small></div>':game.lobbyOnly?'<div class="game-caption">'+esc(game.name)+' · 仅开放大厅</div>':'')+
+      '<div class="row"><h2>'+caption+'</h2><span class="pill">'+s.players.length+' / '+cap+'</span></div><div class="chairs'+(star?' swp-chairs':forest||twins?' forest-chairs':'')+'">'+seats.map(id=>{
+      const old=seat(s,id),bot=(forest||twins)&&old?.bot;
       const name=!old?'空座':old===p?'我':bot?lobbyName(old):esc(old.name);
       const status=bot?'<small>人机</small>':old?.ready?icon('check'):'';
       return btn('seat',(old?avatar(id,false,old.avatar):'<span class="vacant">'+icon('plus')+'</span>')+'<span>'+num(id)+' · '+name+'</span>'+status,old===p?'mine':'','','data-id="'+id+'" aria-label="'+num(id)+' 号'+(old?(old===p?'我的座位':esc(old.name))+(old.ready?' 已准备':''):'空座')+'" '+(old?'disabled':''));

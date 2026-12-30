@@ -1,0 +1,362 @@
+{
+  "N": 1000,
+  "offset": 810001,
+  "n": 10,
+  "engineer": false,
+  "unlimited": false,
+  "repeatSync": false,
+  "results": [
+    {
+      "label": "西补给合作",
+      "start": "W72",
+      "speed": 3,
+      "fixed": "W81 W73 W81 W73 W81 W73",
+      "win": 2.22,
+      "matchedBot": 13.38,
+      "delta": -11.17,
+      "paired95": [
+        -13.37,
+        -8.97
+      ],
+      "hp": 3.548,
+      "meanRank": 6.333,
+      "shadowControl": 4.3
+    },
+    {
+      "label": "西合作起手",
+      "start": "W72",
+      "speed": 3,
+      "fixed": "W73 W81 W73 W81 W73 W81",
+      "win": 1.55,
+      "matchedBot": 13.38,
+      "delta": -11.83,
+      "paired95": [
+        -14,
+        -9.66
+      ],
+      "hp": 2.795,
+      "meanRank": 6.813,
+      "shadowControl": 3.8
+    },
+    {
+      "label": "东药房往返",
+      "start": "E22",
+      "speed": 3,
+      "fixed": "E23 E21 E23 E21 E23 E21",
+      "win": 1.53,
+      "matchedBot": 10.12,
+      "delta": -8.58,
+      "paired95": [
+        -10.48,
+        -6.68
+      ],
+      "hp": 2.216,
+      "meanRank": 7.031,
+      "shadowControl": 31.5
+    },
+    {
+      "label": "东先武器",
+      "start": "E22",
+      "speed": 3,
+      "fixed": "E13 E21 E23 E21 E23 E21",
+      "win": 1.58,
+      "matchedBot": 10.12,
+      "delta": -8.53,
+      "paired95": [
+        -10.45,
+        -6.62
+      ],
+      "hp": 1.934,
+      "meanRank": 7.164,
+      "shadowControl": 26.4
+    },
+    {
+      "label": "东武器配餐",
+      "start": "E22",
+      "speed": 4,
+      "fixed": "E13 E23 E43 E21 E23 E21",
+      "win": 2.78,
+      "matchedBot": 9.17,
+      "delta": -6.38,
+      "paired95": [
+        -8.3,
+        -4.46
+      ],
+      "hp": 2.585,
+      "meanRank": 6.985,
+      "shadowControl": 18.1
+    },
+    {
+      "label": "西先武器",
+      "start": "W22",
+      "speed": 3,
+      "fixed": "W31 W33 W23 W33 W31 W41",
+      "win": 1.15,
+      "matchedBot": 10.32,
+      "delta": -9.17,
+      "paired95": [
+        -11.12,
+        -7.21
+      ],
+      "hp": 1.791,
+      "meanRank": 7.119,
+      "shadowControl": 28.1
+    },
+    {
+      "label": "西水与药房",
+      "start": "W22",
+      "speed": 3,
+      "fixed": "W33 W23 W33 W23 W33 W23",
+      "win": 0.4,
+      "matchedBot": 10.32,
+      "delta": -9.92,
+      "paired95": [
+        -11.76,
+        -8.08
+      ],
+      "hp": 1.643,
+      "meanRank": 7.587,
+      "shadowControl": 23.3
+    },
+    {
+      "label": "东金库补给",
+      "start": "E72",
+      "speed": 3,
+      "fixed": "E71 E73 E71 E73 E71 E73",
+      "win": 1.17,
+      "matchedBot": 11.63,
+      "delta": -10.47,
+      "paired95": [
+        -12.41,
+        -8.52
+      ],
+      "hp": 2.298,
+      "meanRank": 7.072,
+      "shadowControl": 33.1
+    },
+    {
+      "label": "西高层跨桥",
+      "start": "W72",
+      "speed": 3,
+      "fixed": "W81 E81 W81 E81 W81 E81",
+      "win": 1.32,
+      "matchedBot": 13.38,
+      "delta": -12.07,
+      "paired95": [
+        -14.19,
+        -9.95
+      ],
+      "hp": 3.079,
+      "meanRank": 6.736,
+      "shadowControl": 6.2
+    },
+    {
+      "label": "西高层转场",
+      "start": "W72",
+      "speed": 3,
+      "fixed": "W81 E81 E71 E73 E71 E73",
+      "win": 2.08,
+      "matchedBot": 13.38,
+      "delta": -11.3,
+      "paired95": [
+        -13.46,
+        -9.14
+      ],
+      "hp": 2.497,
+      "meanRank": 6.904,
+      "shadowControl": 26.8
+    },
+    {
+      "label": "东高层转场",
+      "start": "E72",
+      "speed": 3,
+      "fixed": "E81 W81 W73 W81 W73 W81",
+      "win": 2.8,
+      "matchedBot": 11.63,
+      "delta": -8.83,
+      "paired95": [
+        -10.93,
+        -6.73
+      ],
+      "hp": 2.922,
+      "meanRank": 6.633,
+      "shadowControl": 2.8
+    },
+    {
+      "label": "西高层混合",
+      "start": "W72",
+      "speed": 3,
+      "fixed": "W81 W73 W81 E81 W81 W73",
+      "win": 4.88,
+      "matchedBot": 13.38,
+      "delta": -8.5,
+      "paired95": [
+        -10.89,
+        -6.11
+      ],
+      "hp": 4.079,
+      "meanRank": 5.936,
+      "shadowControl": 3.5
+    },
+    {
+      "label": "西药房武器",
+      "start": "W32",
+      "speed": 3,
+      "fixed": "W23 W31 W23 W31 W23 W31",
+      "win": 0.4,
+      "matchedBot": 11.37,
+      "delta": -10.97,
+      "paired95": [
+        -12.92,
+        -9.01
+      ],
+      "hp": 1.309,
+      "meanRank": 7.608,
+      "shadowControl": 30.9
+    },
+    {
+      "label": "西药房配餐",
+      "start": "W32",
+      "speed": 4,
+      "fixed": "W23 W41 W23 W41 W23 W41",
+      "win": 0,
+      "matchedBot": 7.27,
+      "delta": -7.27,
+      "paired95": [
+        -8.81,
+        -5.74
+      ],
+      "hp": 0.658,
+      "meanRank": 8.502,
+      "shadowControl": 49.3
+    },
+    {
+      "label": "东药房配餐",
+      "start": "E22",
+      "speed": 4,
+      "fixed": "E23 E43 E23 E43 E23 E43",
+      "win": 0.35,
+      "matchedBot": 9.17,
+      "delta": -8.82,
+      "paired95": [
+        -10.59,
+        -7.04
+      ],
+      "hp": 1.5,
+      "meanRank": 8.015,
+      "shadowControl": 21.9
+    },
+    {
+      "label": "西铸币补给",
+      "start": "W72",
+      "speed": 4,
+      "fixed": "W61 W81 W73 W81 W73 W81",
+      "win": 5.35,
+      "matchedBot": 7.4,
+      "delta": -2.05,
+      "paired95": [
+        -4.15,
+        0.05
+      ],
+      "hp": 3.513,
+      "meanRank": 6.513,
+      "shadowControl": 6.9
+    },
+    {
+      "label": "引航抢粮",
+      "start": "W72",
+      "speed": 3,
+      "fixed": "W83 E81 W83 E81 W83 E81",
+      "win": 0.5,
+      "matchedBot": 13.38,
+      "delta": -12.88,
+      "paired95": [
+        -14.94,
+        -10.83
+      ],
+      "hp": 2.428,
+      "meanRank": 7.277,
+      "shadowControl": 15.8
+    },
+    {
+      "label": "西快递冲顶",
+      "start": "W72",
+      "speed": 4,
+      "fixed": "W63 W73 W81 E81 W81 W73",
+      "win": 0.38,
+      "matchedBot": 7.4,
+      "delta": -7.02,
+      "paired95": [
+        -8.63,
+        -5.4
+      ],
+      "hp": 2.473,
+      "meanRank": 7.529,
+      "shadowControl": 9.4
+    },
+    {
+      "label": "西引航转场",
+      "start": "E72",
+      "speed": 4,
+      "fixed": "E81 W83 W81 W83 E81 E71",
+      "win": 0.97,
+      "matchedBot": 7.25,
+      "delta": -6.28,
+      "paired95": [
+        -7.93,
+        -4.62
+      ],
+      "hp": 2.125,
+      "meanRank": 7.721,
+      "shadowControl": 23.1
+    },
+    {
+      "label": "东引航转场",
+      "start": "E22",
+      "speed": 4,
+      "fixed": "E11 W13 E11 E23 E21 E23",
+      "win": 0.8,
+      "matchedBot": 9.17,
+      "delta": -8.37,
+      "paired95": [
+        -10.16,
+        -6.58
+      ],
+      "hp": 1.59,
+      "meanRank": 8.124,
+      "shadowControl": 21.2
+    },
+    {
+      "label": "五速西侧收割",
+      "start": "W32",
+      "speed": 5,
+      "fixed": "W23 W41 W33 W31 W23 W41",
+      "win": 0,
+      "matchedBot": 8.68,
+      "delta": -8.68,
+      "paired95": [
+        -10.36,
+        -7
+      ],
+      "hp": 1.021,
+      "meanRank": 8.791,
+      "shadowControl": 22.1
+    },
+    {
+      "label": "五速东侧收割",
+      "start": "E22",
+      "speed": 5,
+      "fixed": "E23 E43 E73 E71 E73 E71",
+      "win": 2.93,
+      "matchedBot": 8.7,
+      "delta": -5.77,
+      "paired95": [
+        -7.69,
+        -3.84
+      ],
+      "hp": 2.855,
+      "meanRank": 7.394,
+      "shadowControl": 25.7
+    }
+  ]
+}

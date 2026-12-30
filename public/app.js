@@ -1,3 +1,7 @@
+import {twinPhone,refreshTwinPhone,twinAction,twinInput,twinSubmission,twinRoster} from './twin-ui.js';
+import {twinDesk} from './twin-desk.js';
+import {twinGuide} from './twin-guide.js';
+import {roomText as twinRoomText} from './twin-rooms.js';
 import {forestPhoneAction,concealForest} from './forest-phone.js';
 import {forestGuide,forestStage,forestSkill,updatePair} from './forest-guide.js';
 import {skillNames,forestAutoStage} from './forest-rules.js';
@@ -108,9 +112,9 @@ const playback=createReview({
 let plaza;
 function dialog(title,body,kind='',hub=''){
   if(phone&&state?.star?.review&&kind!=='starAudio')playback.pause();
-  const tools=phone&&state?.me&&['plaza','map','floor','public','personal','guide','book','history','starLog','starGuide','starNotes','sportLog','sportGuide','forestGuide','forestLog','forestNotes'].includes(kind);
+  const tools=phone&&state?.me&&['twinGuide','twinLog','twinMap','plaza','map','floor','public','personal','guide','book','history','starLog','starGuide','starNotes','sportLog','sportGuide','forestGuide','forestLog','forestNotes'].includes(kind);
   const el=tools?reference:modal;
-  const hubs={forestNotes:'forestNotes',forestLog:'forestLog',forestGuide:'forestGuide',sportLog:'sportLog',sportGuide:'sportGuide',starNotes:'starNotes',starLog:'starLog',starGuide:'starGuide',plaza:'plaza',map:'map',floor:'map',personal:'private',public:'public',guide:'guide',book:'guide'};
+  const hubs={twinGuide:'twinGuide',twinLog:'twinLog',twinMap:'twinMap',forestNotes:'forestNotes',forestLog:'forestLog',forestGuide:'forestGuide',sportLog:'sportLog',sportGuide:'sportGuide',starNotes:'starNotes',starLog:'starLog',starGuide:'starGuide',plaza:'plaza',map:'map',floor:'map',personal:'private',public:'public',guide:'guide',book:'guide'};
   const backToForm=tools&&modal.open&&!modal.dataset.hub;
   const active=phone&&state?.me&&!backToForm&&(hub||tools&&hubs[kind])||'';
   el.dataset.hub=active||'';
@@ -118,7 +122,7 @@ function dialog(title,body,kind='',hub=''){
   if(!tools)editVersion=state?.version;
   el.dataset.kind=kind;
   delete el.dataset.page;
-  const timed=phone&&state?.me&&(active||['sheet','draw','order','confirm','starBag','forestSkill'].includes(kind)||kind==='records'&&state.phase!=='ended');
+  const timed=phone&&state?.me&&(active||['twinBuild','twinEnd','sheet','draw','order','confirm','starBag','forestSkill'].includes(kind)||kind==='records'&&state.phase!=='ended');
   const clock=timed?'<span class="panel-time" data-panel-time></span>':'';
   // Primary tabs already have a way out. A reference opened in a form must return to that form.
   const dismiss=body.includes('data-act="close"')||kind==='draw'&&body.includes('data-act="collect"');
@@ -233,9 +237,13 @@ function accept(room,result){
   localStorage.floorName=result.state.players.find(p=>p.id===result.state.me).name;
   location.replace('/join/'+room);
 }
-const expectedTypes=['forest','sport','starBot','star','initiative','settings','addBot','fillBots','botAct','roll','start','demo','remove','order','advance','pause','resume','extend','publish','undo','redo','reset'];
+const expectedTypes=['twin','forest','sport','starBot','star','initiative','settings','addBot','fillBots','botAct','roll','start','demo','remove','order','advance','pause','resume','extend','publish','undo','redo','reset'];
 async function perform(type,data={}){
   const used=token,before=state;
+  if(type==='twin'){
+    if(!state.twins)throw Error('当前对局已结束');
+    data={expectedVersion:state.version,match:state.twins.match,step:state.twins.step,...data};
+  }
   if(host&&type==='advance'&&state.guided&&!state.demo){
     data.showSteps=true;data.settlementMode='confirm';data.itemStage=true;data.initiative=true;data.waitForSettlement=true;
     if(data.force&&state.phase==='rations')data.fallbackRations='available';
@@ -246,6 +254,8 @@ async function perform(type,data={}){
   let r;
   try{r=await request(api+'/action',{type,...expected,...data},token)}
   catch(e){
+    if(type==='twin')e.message=twinRoomText(e.message);
+    if(e.status===409&&state?.twins)await connectSnapshot();
     if(!e.status){await connectSnapshot();throw Error('连接中断，请先确认刚才的操作是否生效。')}
     throw e;
   }
@@ -253,7 +263,7 @@ async function perform(type,data={}){
   if(type==='leave'){erase();location.replace('/join');return}
   if(modal.open&&!['starAudio','sportAudio','forestAudio','escapeAudio'].includes(modal.dataset.kind))modal.close();
   paint(r.state);
-  if(phone&&before?.gameId===ESCAPE_HUNT)escapeSound.confirm(type,data,before,r.state);
+  if(phone&&before?.gameId===ESCAPE_HUNT&&before.map!=='twins')escapeSound.confirm(type,data,before,r.state);
 }
 // A temporary seat-picker grant cannot read a private hand or play a turn.
 async function guestRequest(url,data){
@@ -413,7 +423,7 @@ function paintNow(s,restoring=false){
   const old=state;
   // HTTP and the live feed can deliver the same action. Keep the existing
   // animation and any open roster, but still repaint local control changes.
-  if((s.sport&&old?.sport||s.forest&&old?.forest)&&old!==s&&old.version===s.version&&JSON.stringify(old)===JSON.stringify(s)){
+  if((s.twins&&old?.twins||s.sport&&old?.sport||s.forest&&old?.forest)&&old!==s&&old.version===s.version&&JSON.stringify(old)===JSON.stringify(s)){
     if(s.forest?.result)huntMotion.sync(s,old);
     if(host)scheduleBot(old);
     return;
@@ -426,7 +436,7 @@ function paintNow(s,restoring=false){
     const faces=new Map(old.players.map(p=>[p.id,p.avatar]));
     s={...s,avatarRevision:old.avatarRevision,players:s.players.map(p=>({...p,avatar:faces.get(p.id)}))};
   }
-  const changed=old&&(s.star?.stage!==old.star?.stage||s.star?.current!==old.star?.current||s.star?.bidRound!==old.star?.bidRound||s.swapPending!==old.swapPending||s.sheet?.swapUse!==old.sheet?.swapUse||(s.phase==='turn'&&done(s)!==done(old))||s.initiative?.pending!==old.initiative?.pending||s.checks?.openingPending!==old.checks?.openingPending||s.checks?.dice?.id!==old.checks?.dice?.id||s.phase!==old.phase||s.current!==old.current||s.round!==old.round);
+  const changed=old&&(s.twins?.step!==old.twins?.step||s.star?.stage!==old.star?.stage||s.star?.current!==old.star?.current||s.star?.bidRound!==old.star?.bidRound||s.swapPending!==old.swapPending||s.sheet?.swapUse!==old.sheet?.swapUse||(s.phase==='turn'&&done(s)!==done(old))||s.initiative?.pending!==old.initiative?.pending||s.checks?.openingPending!==old.checks?.openingPending||s.checks?.dice?.id!==old.checks?.dice?.id||s.phase!==old.phase||s.current!==old.current||s.round!==old.round);
   const review=JSON.stringify(old?.recoveryRequests)!==JSON.stringify(s.recoveryRequests);
   state=s;
   const pendingSwap=ui.needsSwapReply(s);
@@ -475,6 +485,10 @@ function paintNow(s,restoring=false){
   if(phone&&modal.open&&modal.dataset.kind==='advice'&&
     (!s.checks?.openingPending||s.sheet?.ready||s.sheet?.job!==old?.sheet?.job))modal.close();
   if(host&&s.swapPending&&s.checks?.warning!==old?.checks?.warning&&modal.open&&modal.dataset.kind==='confirm')modal.close();
+  if(old&&s.map!==old.map){
+    reference.close();
+    if(modal.open&&['map','guide','floor','twinGuide','confirm'].includes(modal.dataset.kind))modal.close();
+  }
   if(phone)updateReference(s,old);
   if(s.gameId===SPORTS){
     if(!s.sport){sportUI.paused=false;if(old?.sport)sportSound.dispose()}
@@ -507,6 +521,17 @@ function paintNow(s,restoring=false){
     }
   }
   const guide=topPanel();
+  if(s.twins||old?.twins||s.twinRules){
+    if(modal.open&&modal.dataset.kind==='twinEnd'&&editVersion!==s.version)modal.close();
+    for(const panel of [modal,reference]){
+      if(!panel.open||!panel.dataset.kind?.startsWith('twin'))continue;
+      if(panel.dataset.kind==='twinGuide'&&s.map==='twins'){
+        if(s.phase==='lobby')panel.querySelector('.dialog-body').innerHTML=twinGuide(s);
+      }else if(changed||!s.twins)panel.close();
+      else if(panel.dataset.kind==='twinLog'&&s.twins.ready.length!==old?.twins?.ready.length)
+        panel.querySelector('.tw-log .hl-board').outerHTML=twinRoster(s.twins);
+    }
+  }
   if(guide.open&&guide.dataset.kind==='starGuide'&&JSON.stringify(s.starRules)!==JSON.stringify(old?.starRules)){
     guide.querySelector('.dialog-body').innerHTML=starGuide(s);
   }
@@ -518,7 +543,7 @@ function paintNow(s,restoring=false){
     if(!s.star?.self||s.phase==='ended')modal.close();
     else if(s.version!==old?.version)modal.querySelector('.dialog-body').innerHTML=starBag(s);
   }
-  if(phone&&s.gameId===FOREST&&s.phase==='lobby'&&old?.phase==='lobby'&&old.me===s.me){
+  if(phone&&(s.gameId===FOREST||s.map==='twins'||old?.map==='twins')&&s.phase==='lobby'&&old?.phase==='lobby'&&old.me===s.me){
     const seat=s.players.find(p=>p.id===s.me)?.seat;
     if(seat&&old.players.find(p=>p.id===s.me)?.seat!==seat)notify('你现在是 '+num(seat)+' 号');
   }
@@ -557,6 +582,7 @@ function paintNow(s,restoring=false){
       (pendingSwap||s.sheet?.swapUse||s.autoAdvance&&s.phase==='playback'&&old?.phase==='turn'))reference.close();
   if(modal.open&&modal.dataset.kind==='confirm'&&['items','rations'].includes(s.phase)&&s.version!==editVersion)modal.close();
   if(phone)refreshTrade(s,old);
+  if(phone&&s.twins&&changed&&$('#toast').textContent==='下一位是你，请准备')$('#toast').className='';
   if(phone&&alertTurn(s,navigator,!document.hidden)){
     itemRule.close();jobInfo.close();
     if(modal.open && !['personal','waiting','pin'].includes(modal.dataset.kind))modal.close();
@@ -568,10 +594,14 @@ function paintNow(s,restoring=false){
   }
   if(s.gameId===STARWAR&&s.phase==='lobby')starUI.paused=false;
   starUI.review=playback.sync(s);
-  const escape=getGame(s.gameId).id===ESCAPE_HUNT;
-  const withEffects=escape&&escapeSound.live(s,old,restoring);
+  const escape=getGame(s.gameId).id===ESCAPE_HUNT&&s.map!=='twins';
+  const previousClassic=old?.map==='twins'?null:old;
+  const withEffects=escape&&escapeSound.live(s,previousClassic,restoring);
   const options=s.sport?sportUI:starUI;
-  render(phone?view.phoneView(s,options):view.board(s,host,cfg,invite(),prefs,options));
+  if(s.twins){
+    if(!phone)render(twinDesk(s,host));
+    else if(!refreshTwinPhone(root,s,old))render(twinPhone(s));
+  }else render(phone?view.phoneView(s,options):view.board(s,host,cfg,invite(),prefs,options));
   if(phone){
     if(s.plaza){
       plaza??=createPlazaUI({notify,reference});
@@ -584,15 +614,16 @@ function paintNow(s,restoring=false){
   }
   const flipped=phone&&old&&myCard(s)&&(!myCard(old)||s.round!==old.round);
   root.classList.toggle('ord-fresh',!!flipped);
-  if(flipped){
+  if(flipped&&!s.twins){
     notify('你抽到第 '+myCard(s).rank+' 位');
   }else if(phone&&s.phase==='talk'&&s.sheet&&old?.round===s.round&&!s.initiative?.pending&&
     !s.checks?.openingPending&&old.sheet&&!old.initiative?.pending&&!s.sheet.plan.tradeReply&&s.order.indexOf(s.sheet.seat)!==old.order.indexOf(s.sheet.seat)){
     notify('顺位已调整，你现在是第 '+(s.order.indexOf(s.sheet.seat)+1)+' 位');
-  }else if(phone&&changed&&!s.swapPending&&s.phase==='turn'&&s.sheet&&s.order[s.finished.length+1]===s.sheet.seat)notify('下一位是你，请准备');
+  }else if(phone&&changed&&s.twins?.stage==='move'&&s.twins.turnOrder?.[s.twins.ready.length+1]===s.twins.self)notify('下一位是你，请准备');
+  else if(phone&&changed&&!s.swapPending&&s.phase==='turn'&&s.sheet&&s.order[s.finished.length+1]===s.sheet.seat)notify('下一位是你，请准备');
   if(phone||host||path==='screen')showRoll(s,old);
   if(!phone)ui.showCheers();
-  if((host||watching)&&escape)sound.cue(s,restoring?null:old,withEffects);
+  if((host||watching)&&escape)sound.cue(s,restoring?null:previousClassic,withEffects);
   if(s.gameId===FOREST){
     forestSound.live(s,old);
     huntMotion.sync(s,old);
@@ -696,7 +727,7 @@ function tick(){
     const action=host&&$('[data-after-clock]');
     if(action)action.disabled=!expired;
   }
-  else if((host||watching)&&s.gameId===ESCAPE_HUNT){
+  else if((host||watching)&&s.gameId===ESCAPE_HUNT&&s.map!=='twins'){
     escapeSound.timer(s,left);
     sound.timeout(s,left);
   }
@@ -716,7 +747,7 @@ function tick(){
       compact.classList.toggle('due',due);
     }
   }
-  if(phone&&(modal.open||reference.open||itemRule.open)){
+  if(phone&&(modal.open||reference.open||itemRule.open||s.twins&&root.querySelector('.tw-options[open]'))){
     for(const timer of document.querySelectorAll('dialog[open] [data-panel-time]')){
       if(timer.textContent!==compactText)timer.textContent=compactText;
       timer.classList.toggle('due',due);
@@ -732,7 +763,7 @@ function tick(){
 }
 function referenceAction(s){
   if(reference.open){
-    const mine=s.phase==='turn'&&!done(s)&&me()?.seat===s.current;
+    const mine=s.twins?s.twins.current===s.twins.self:s.phase==='turn'&&!done(s)&&me()?.seat===s.current;
     const ration=s.phase==='rations'&&s.checks.rations.required.includes(me()?.seat)&&!s.checks.rations.confirmed.includes(me()?.seat);
     const dice=s.phase==='dice'&&me()?.seat===s.current&&!s.checks.dice.result;
     const call=reference.querySelector('.ref-turn');
@@ -1043,6 +1074,8 @@ async function click(dataset){
     forestNotes.draw(s);
     return;
   }
+  if(act==='twinGuide'&&s?.map==='twins')return dialog('双塔逃生 · 本局规则',twinGuide(s),'twinGuide');
+  if(s?.twins&&act.startsWith('twin'))return twinAction(s,{...dataset,act},{root,modal,reference,phone,confirm,perform,dialog,notify,drafts});
   if(act==='forestGuide')return dialog('森林之战 · 规则',forestGuide(s),'forestGuide');
   if(act==='forestSkill'&&skillNames[+id])return dialog(skillNames[+id],forestSkill(+id),'forestSkill');
   if(act==='forestReplay'&&s?.forest)return huntMotion.replay(s,+id);
@@ -1138,6 +1171,7 @@ async function click(dataset){
     case 'drawHistory':if(s.sheet?.lastDraw)return dialog('本轮抽取结果',reveal(s),'draw');return;
     case 'drawSeat':{
       if(!s.initiative?.pending||myCard(s))return;
+      if(s.twins)return perform('twin',{op:'draw',back:Number(id)});
       return perform('initiative',{back:Number(id),round:s.round,expectedVersion:s.version});
     }
     case 'fillOrder':{
@@ -1190,8 +1224,9 @@ async function click(dataset){
       topPanel().dataset.section=id||'';
       return;
     case 'plusGene':case 'minusGene':{
-      const el=modal.querySelector('[name="'+id+'"]');
-      if(act==='plusGene')el.stepUp();else el.stepDown();play.tally();return;
+      const el=modal.querySelector('.gene-set [name="'+id+'"]');
+      if(act==='plusGene')el.stepUp();else el.stepDown();
+      el.dispatchEvent(new Event('input',{bubbles:true}));return;
     }
     case 'cast':return sheet({op:'vote',level:id});
     case 'clearJuice':
@@ -1428,10 +1463,10 @@ async function click(dataset){
     case 'starSkipOK':return perform('star',{op:'skip'});
     case 'history':return dialog('回合记录',view.history(s,true),'history');
     case 'settings':
-      dialog(getGame(s.gameId).id!==ESCAPE_HUNT?'房间设置':'对局设置',settings(prefs,s),'settings');
+      dialog('房间设置',settings(prefs,s),'settings');
       refreshSeats=bindSettings(modal.querySelector('#settings'));return;
     case 'start':case 'demo':{
-      return dialog(act==='demo'?'体验主持流程':'确认开局',startSummary(prefs,s.players,act==='demo'),'confirm');
+      return dialog(act==='demo'?'体验主持流程':'确认开局',startSummary(prefs,s.players,act==='demo',s.capacity),'confirm');
     }
     case 'begin':return perform(id,startOptions(prefs,id==='demo',s.players.length));
     case 'publish':return dialog('编辑公示',view.publish(s),'publish');
@@ -1494,6 +1529,7 @@ async function click(dataset){
       return perform('advance',{...pos,force:s.demo});
     case 'force':case 'advanceOK':return perform('advance',{...confirmPos,force:act==='force'});
     case 'reset':
+      if(s.twins)return confirm('返回大厅','保留地图设置和真人座位。移除人机并清空本局进度和回放，返回后不能撤销。','resetOK','确认返回');
       if(s.forest){
         const seats=s.players.some(p=>p.bot)?'保留真人座位，移除所有人机。':'保留当前座位。';
         return confirm('返回大厅',seats+'本局身份、排名、笔记和战报将清空，返回后不能撤销。','resetOK','确认返回');
@@ -1508,17 +1544,30 @@ document.addEventListener('click',e=>{
   const start=e.target.closest('[data-birth],[data-start-room]');
   if(start){
     const id=start.dataset.birth||start.dataset.startRoom;
-    if(start.closest('#build')&&spawn.includes(id)){spawnChoice(id);play.tally()}
+    if(state?.twins)lock(()=>click({act:'twinRoom',room:id}));
+    else if(start.closest('#build')&&spawn.includes(id)){spawnChoice(id);play.tally()}
     else lock(()=>click({act:!start.closest('#build')&&spawn.includes(id)?'build':'map',id}));
     return;
   }
   const b=e.target.closest('[data-act]');
   if(b&&!b.disabled)lock(()=>click(b.dataset));
 });
+// Scouting can reduce the budget after the player closes the options sheet.
+document.addEventListener('invalid',e=>{
+  const sheet=e.target.closest('.tw-options');
+  if(sheet&&!sheet.open)sheet.showModal();
+},true);
 document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target,fd=new FormData(f),d=Object.fromEntries(fd);
   if(state?.gameId===ESCAPE_HUNT)escapeSound.prime();
   lock(async()=>{
+    if(f.matches('[data-twin-form]')){
+      if(!state?.twins||f.dataset.step!==String(state.twins.step)||f.querySelector('button.primary').disabled)return;
+      const options=f.querySelector('.tw-options[open]');
+      if(options){options.close();return}
+      await perform('twin',twinSubmission(f,d));
+      window.scrollTo(0,0);return;
+    }
     if((f.dataset.sheet!==undefined||f.id==='move')&&f.querySelector('button.primary')?.disabled)return;
     if(f.id==='juice'&&state.phase==='items'){
       drafts.clear();items.changeDrink(state,play.sheetData(f,fd));modal.close();paint(state);
@@ -1576,7 +1625,7 @@ document.addEventListener('submit',e=>{
       const data=readSettings(f,state.players);
       if(data.capacity<state.players.length)throw Error('已有 '+state.players.length+' 人入座，请提高人数上限。');
       await perform('settings',data);
-      notify(getGame(state.gameId).id!==ESCAPE_HUNT?'房间设置已保存':'对局设置已保存');
+      notify('房间设置已保存');
     }else if(f.id==='publish'){
       await perform('publish',{...locationFields(state),notice:d.notice,flags:fd.getAll('flag'),scores:state.guided?[]:state.players.map(p=>({seat:p.seat,score:Number(d['score'+p.seat])}))});
       notify('已公示');
@@ -1584,16 +1633,24 @@ document.addEventListener('submit',e=>{
   });
 });
 document.addEventListener('change',e=>{
+  if(state?.twins&&e.target.form?.hasAttribute('data-twin-form')){
+    if(e.target.form.id==='build')play.tally();
+    twinInput(state,e.target);
+  }
   if(e.target.matches('.fg-pair select'))updatePair(e.target.closest('.fg-pair'));
   if(e.target.matches('.sp-setup input:is([name=rounds],[name=circuit])'))updateCircuit(e.target.form);
   if(e.target.matches('[data-sr-range]'))playback.action('srSeek',e.target.value);
 });
 document.addEventListener('input',e=>{
+  if(state?.twins&&e.target.name==='bid'&&e.target.form?.id==='tw-move')twinInput(state,e.target);
   if(e.target.dataset.volume)return (state?.gameId===ESCAPE_HUNT?escapeSound:state?.gameId===FOREST?forestSound:state?.gameId===SPORTS?sportSound:starSound).input(e.target);
   if(e.target.matches('[data-sr-range]'))return playback.action('srScrub',e.target.value);
   if(phone&&e.target.dataset.fn)return forestNotes.input(e.target);
   if(phone&&e.target.dataset.sn)return notes.input(e.target);
-  if(e.target.closest('.gene-set'))play.tally();
+  if(e.target.closest('.gene-set')){
+    play.tally();
+    if(state?.twins)twinInput(state,e.target);
+  }
   if(e.target.name==='code'&&['watch','join'].includes(e.target.form?.id)){
     const input=e.target.form.elements.password;
     if(input){
@@ -1653,7 +1710,7 @@ function shield(){
   itemRule.close();jobInfo.close();picker.close();reference.close();
   if(phone)drafts.hold();
   if(phone&&state?.forest){concealForest();paint(state)}
-  if(['draw','sheet','order','confirm','starBag'].includes(modal.dataset.kind)&&phone){modal.replaceChildren();modal.close()}
+  if(['twinBuild','draw','sheet','order','confirm','starBag'].includes(modal.dataset.kind)&&phone){modal.replaceChildren();modal.close()}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)shield();else if(code)connect()});
 window.addEventListener('pagehide',shield);

@@ -1,0 +1,913 @@
+{
+  "games": 1200,
+  "start": 1162000,
+  "playersPerGame": 10,
+  "engineer": false,
+  "decisions": 70283,
+  "method": [
+    "Only living decisions. Each test changes one condition for this choice and its preview, holding past state fixed. The real default-policy game advances normally.",
+    "Each room retains its original random preference. Newly reachable cells use a second deterministic stream. Every real target is checked against the engine.",
+    "FixedBridge uses 1,3,6,8. Disabling a room function makes it an ordinary corridor. NoGear removes the held item and markets. NoMarket leaves the held item alone.",
+    "Forced counts original destinations no longer reachable. Voluntary counts changes while the original destination remains reachable. PlayersPct counts seats affected at least once divided by all starting seats.",
+    "Item-specific results remove the held item while leaving night markets open. Denominator for changedPct is decisions with that item. This can cause a market visit.",
+    "Activation means boarding, taking a market item, simultaneous duet including redundant ones, spotting a crossing, forging, taking a parcel while alive, sheltering in a gas zone, or having exactly two living hospital visitors.",
+    "ExtraBridge and extraPower add a single uniformly selected eligible public upgrade now only. Auctions summarizes the number of changed destinations on rounds 2 through 5. No bids, advance notice, player selection or coin costs simulated here.",
+    "Changes are policy sensitivity, not fun scores or full-game causal effects. Past parcels, speed boosts, spent tickets, etc. are retained. Reported visit outcomes are observational."
+  ],
+  "stats": {
+    "extraBridge": {
+      "eligible": 70283,
+      "changed": 5197,
+      "forced": 0,
+      "switchedTower": 3060,
+      "players": 4254,
+      "rounds": [
+        {
+          "eligible": 12000,
+          "changed": 877,
+          "changedPct": 7.308
+        },
+        {
+          "eligible": 12000,
+          "changed": 1128,
+          "changedPct": 9.4
+        },
+        {
+          "eligible": 11952,
+          "changed": 904,
+          "changedPct": 7.564
+        },
+        {
+          "eligible": 11849,
+          "changed": 821,
+          "changedPct": 6.929
+        },
+        {
+          "eligible": 11560,
+          "changed": 762,
+          "changedPct": 6.592
+        },
+        {
+          "eligible": 10922,
+          "changed": 705,
+          "changedPct": 6.455
+        }
+      ],
+      "changedPct": 7.394,
+      "forcedPct": 0,
+      "voluntaryPct": 7.394,
+      "switchedTowerPct": 4.354,
+      "playersPct": 35.45
+    },
+    "extraPower": {
+      "eligible": 70283,
+      "changed": 4248,
+      "forced": 0,
+      "switchedTower": 1603,
+      "players": 3654,
+      "rounds": [
+        {
+          "eligible": 12000,
+          "changed": 600,
+          "changedPct": 5
+        },
+        {
+          "eligible": 12000,
+          "changed": 414,
+          "changedPct": 3.45
+        },
+        {
+          "eligible": 11952,
+          "changed": 561,
+          "changedPct": 4.694
+        },
+        {
+          "eligible": 11849,
+          "changed": 766,
+          "changedPct": 6.465
+        },
+        {
+          "eligible": 11560,
+          "changed": 884,
+          "changedPct": 7.647
+        },
+        {
+          "eligible": 10922,
+          "changed": 1023,
+          "changedPct": 9.366
+        }
+      ],
+      "changedPct": 6.044,
+      "forcedPct": 0,
+      "voluntaryPct": 6.044,
+      "switchedTowerPct": 2.281,
+      "playersPct": 30.45
+    },
+    "fixedBridge": {
+      "eligible": 70283,
+      "changed": 14263,
+      "forced": 3959,
+      "switchedTower": 8201,
+      "players": 8973,
+      "rounds": [
+        {
+          "eligible": 12000,
+          "changed": 3142,
+          "changedPct": 26.183
+        },
+        {
+          "eligible": 12000,
+          "changed": 2789,
+          "changedPct": 23.242
+        },
+        {
+          "eligible": 11952,
+          "changed": 2217,
+          "changedPct": 18.549
+        },
+        {
+          "eligible": 11849,
+          "changed": 2255,
+          "changedPct": 19.031
+        },
+        {
+          "eligible": 11560,
+          "changed": 2281,
+          "changedPct": 19.732
+        },
+        {
+          "eligible": 10922,
+          "changed": 1579,
+          "changedPct": 14.457
+        }
+      ],
+      "changedPct": 20.294,
+      "forcedPct": 5.633,
+      "voluntaryPct": 14.661,
+      "switchedTowerPct": 11.669,
+      "playersPct": 74.775
+    },
+    "noFerry": {
+      "eligible": 70283,
+      "changed": 4289,
+      "forced": 0,
+      "switchedTower": 1429,
+      "players": 3972,
+      "rounds": [
+        {
+          "eligible": 12000,
+          "changed": 173,
+          "changedPct": 1.442
+        },
+        {
+          "eligible": 12000,
+          "changed": 749,
+          "changedPct": 6.242
+        },
+        {
+          "eligible": 11952,
+          "changed": 1131,
+          "changedPct": 9.463
+        },
+        {
+          "eligible": 11849,
+          "changed": 1094,
+          "changedPct": 9.233
+        },
+        {
+          "eligible": 11560,
+          "changed": 1131,
+          "changedPct": 9.784
+        },
+        {
+          "eligible": 10922,
+          "changed": 11,
+          "changedPct": 0.101
+        }
+      ],
+      "changedPct": 6.102,
+      "forcedPct": 0,
+      "voluntaryPct": 6.102,
+      "switchedTowerPct": 2.033,
+      "playersPct": 33.1
+    },
+    "noGear": {
+      "eligible": 70283,
+      "changed": 4831,
+      "forced": 2911,
+      "switchedTower": 2213,
+      "players": 4055,
+      "rounds": [
+        {
+          "eligible": 12000,
+          "changed": 329,
+          "changedPct": 2.742
+        },
+        {
+          "eligible": 12000,
+          "changed": 1656,
+          "changedPct": 13.8
+        },
+        {
+          "eligible": 11952,
+          "changed": 1064,
+          "changedPct": 8.902
+        },
+        {
+          "eligible": 11849,
+          "changed": 853,
+          "changedPct": 7.199
+        },
+        {
+          "eligible": 11560,
+          "changed": 769,
+          "changedPct": 6.652
+        },
+        {
+          "eligible": 10922,
+          "changed": 160,
+          "changedPct": 1.465
+        }
+      ],
+      "changedPct": 6.874,
+      "forcedPct": 4.142,
+      "voluntaryPct": 2.732,
+      "switchedTowerPct": 3.149,
+      "playersPct": 33.792
+    },
+    "noMarket": {
+      "eligible": 70283,
+      "changed": 1740,
+      "forced": 0,
+      "switchedTower": 505,
+      "players": 1739,
+      "rounds": [
+        {
+          "eligible": 12000,
+          "changed": 0,
+          "changedPct": 0
+        },
+        {
+          "eligible": 12000,
+          "changed": 88,
+          "changedPct": 0.733
+        },
+        {
+          "eligible": 11952,
+          "changed": 444,
+          "changedPct": 3.715
+        },
+        {
+          "eligible": 11849,
+          "changed": 576,
+          "changedPct": 4.861
+        },
+        {
+          "eligible": 11560,
+          "changed": 630,
+          "changedPct": 5.45
+        },
+        {
+          "eligible": 10922,
+          "changed": 2,
+          "changedPct": 0.018
+        }
+      ],
+      "changedPct": 2.476,
+      "forcedPct": 0,
+      "voluntaryPct": 2.476,
+      "switchedTowerPct": 0.719,
+      "playersPct": 14.492
+    },
+    "noPower": {
+      "eligible": 70283,
+      "changed": 14182,
+      "forced": 0,
+      "switchedTower": 5335,
+      "players": 8746,
+      "rounds": [
+        {
+          "eligible": 12000,
+          "changed": 2442,
+          "changedPct": 20.35
+        },
+        {
+          "eligible": 12000,
+          "changed": 2012,
+          "changedPct": 16.767
+        },
+        {
+          "eligible": 11952,
+          "changed": 2070,
+          "changedPct": 17.319
+        },
+        {
+          "eligible": 11849,
+          "changed": 2433,
+          "changedPct": 20.533
+        },
+        {
+          "eligible": 11560,
+          "changed": 2686,
+          "changedPct": 23.235
+        },
+        {
+          "eligible": 10922,
+          "changed": 2539,
+          "changedPct": 23.247
+        }
+      ],
+      "changedPct": 20.178,
+      "forcedPct": 0,
+      "voluntaryPct": 20.178,
+      "switchedTowerPct": 7.591,
+      "playersPct": 72.883
+    },
+    "noSync": {
+      "eligible": 70283,
+      "changed": 2076,
+      "forced": 0,
+      "switchedTower": 870,
+      "players": 2021,
+      "rounds": [
+        {
+          "eligible": 12000,
+          "changed": 3,
+          "changedPct": 0.025
+        },
+        {
+          "eligible": 12000,
+          "changed": 147,
+          "changedPct": 1.225
+        },
+        {
+          "eligible": 11952,
+          "changed": 345,
+          "changedPct": 2.887
+        },
+        {
+          "eligible": 11849,
+          "changed": 363,
+          "changedPct": 3.064
+        },
+        {
+          "eligible": 11560,
+          "changed": 417,
+          "changedPct": 3.607
+        },
+        {
+          "eligible": 10922,
+          "changed": 801,
+          "changedPct": 7.334
+        }
+      ],
+      "changedPct": 2.954,
+      "forcedPct": 0,
+      "voluntaryPct": 2.954,
+      "switchedTowerPct": 1.238,
+      "playersPct": 16.842
+    },
+    "noPilot": {
+      "eligible": 70283,
+      "changed": 6532,
+      "forced": 0,
+      "switchedTower": 2891,
+      "players": 5559,
+      "rounds": [
+        {
+          "eligible": 12000,
+          "changed": 297,
+          "changedPct": 2.475
+        },
+        {
+          "eligible": 12000,
+          "changed": 1594,
+          "changedPct": 13.283
+        },
+        {
+          "eligible": 11952,
+          "changed": 1572,
+          "changedPct": 13.153
+        },
+        {
+          "eligible": 11849,
+          "changed": 1366,
+          "changedPct": 11.528
+        },
+        {
+          "eligible": 11560,
+          "changed": 1239,
+          "changedPct": 10.718
+        },
+        {
+          "eligible": 10922,
+          "changed": 464,
+          "changedPct": 4.248
+        }
+      ],
+      "changedPct": 9.294,
+      "forcedPct": 0,
+      "voluntaryPct": 9.294,
+      "switchedTowerPct": 4.113,
+      "playersPct": 46.325
+    },
+    "noParcel": {
+      "eligible": 70283,
+      "changed": 8102,
+      "forced": 0,
+      "switchedTower": 2947,
+      "players": 6480,
+      "rounds": [
+        {
+          "eligible": 12000,
+          "changed": 3425,
+          "changedPct": 28.542
+        },
+        {
+          "eligible": 12000,
+          "changed": 1169,
+          "changedPct": 9.742
+        },
+        {
+          "eligible": 11952,
+          "changed": 1164,
+          "changedPct": 9.739
+        },
+        {
+          "eligible": 11849,
+          "changed": 1200,
+          "changedPct": 10.127
+        },
+        {
+          "eligible": 11560,
+          "changed": 1136,
+          "changedPct": 9.827
+        },
+        {
+          "eligible": 10922,
+          "changed": 8,
+          "changedPct": 0.073
+        }
+      ],
+      "changedPct": 11.528,
+      "forcedPct": 0,
+      "voluntaryPct": 11.528,
+      "switchedTowerPct": 4.193,
+      "playersPct": 54
+    },
+    "noForge": {
+      "eligible": 70283,
+      "changed": 1823,
+      "forced": 0,
+      "switchedTower": 492,
+      "players": 1823,
+      "rounds": [
+        {
+          "eligible": 12000,
+          "changed": 759,
+          "changedPct": 6.325
+        },
+        {
+          "eligible": 12000,
+          "changed": 199,
+          "changedPct": 1.658
+        },
+        {
+          "eligible": 11952,
+          "changed": 164,
+          "changedPct": 1.372
+        },
+        {
+          "eligible": 11849,
+          "changed": 163,
+          "changedPct": 1.376
+        },
+        {
+          "eligible": 11560,
+          "changed": 109,
+          "changedPct": 0.943
+        },
+        {
+          "eligible": 10922,
+          "changed": 429,
+          "changedPct": 3.928
+        }
+      ],
+      "changedPct": 2.594,
+      "forcedPct": 0,
+      "voluntaryPct": 2.594,
+      "switchedTowerPct": 0.7,
+      "playersPct": 15.192
+    },
+    "noShelter": {
+      "eligible": 70283,
+      "changed": 1491,
+      "forced": 0,
+      "switchedTower": 417,
+      "players": 1393,
+      "rounds": [
+        {
+          "eligible": 12000,
+          "changed": 3,
+          "changedPct": 0.025
+        },
+        {
+          "eligible": 12000,
+          "changed": 89,
+          "changedPct": 0.742
+        },
+        {
+          "eligible": 11952,
+          "changed": 127,
+          "changedPct": 1.063
+        },
+        {
+          "eligible": 11849,
+          "changed": 232,
+          "changedPct": 1.958
+        },
+        {
+          "eligible": 11560,
+          "changed": 294,
+          "changedPct": 2.543
+        },
+        {
+          "eligible": 10922,
+          "changed": 746,
+          "changedPct": 6.83
+        }
+      ],
+      "changedPct": 2.121,
+      "forcedPct": 0,
+      "voluntaryPct": 2.121,
+      "switchedTowerPct": 0.593,
+      "playersPct": 11.608
+    }
+  },
+  "auctions": {
+    "extraBridge": {
+      "turns": 4800,
+      "changed": 3615,
+      "counts": [
+        2525,
+        1338,
+        645,
+        203,
+        71,
+        14,
+        4,
+        0,
+        0,
+        0,
+        0
+      ],
+      "changedPerTurn": 0.753,
+      "nonePct": 52.604,
+      "twoOrMorePct": 19.521
+    },
+    "extraPower": {
+      "turns": 4800,
+      "changed": 2625,
+      "counts": [
+        3008,
+        1198,
+        414,
+        136,
+        31,
+        11,
+        2,
+        0,
+        0,
+        0,
+        0
+      ],
+      "changedPerTurn": 0.547,
+      "nonePct": 62.667,
+      "twoOrMorePct": 12.375
+    }
+  },
+  "items": {
+    "item_rope": {
+      "eligible": 7472,
+      "changed": 3708,
+      "forced": 2911,
+      "switchedTower": 1959,
+      "players": 2925,
+      "rounds": [
+        {
+          "eligible": 2978,
+          "changed": 1011,
+          "changedPct": 33.949
+        },
+        {
+          "eligible": 2649,
+          "changed": 1610,
+          "changedPct": 60.778
+        },
+        {
+          "eligible": 1096,
+          "changed": 654,
+          "changedPct": 59.672
+        },
+        {
+          "eligible": 473,
+          "changed": 275,
+          "changedPct": 58.14
+        },
+        {
+          "eligible": 202,
+          "changed": 121,
+          "changedPct": 59.901
+        },
+        {
+          "eligible": 74,
+          "changed": 37,
+          "changedPct": 50
+        }
+      ],
+      "changedPct": 49.625,
+      "forcedPct": 38.959,
+      "voluntaryPct": 10.666,
+      "switchedTowerPct": 26.218,
+      "playersPct": 24.375
+    },
+    "item_cloak": {
+      "eligible": 13722,
+      "changed": 1903,
+      "forced": 0,
+      "switchedTower": 550,
+      "players": 1411,
+      "rounds": [
+        {
+          "eligible": 2972,
+          "changed": 850,
+          "changedPct": 28.6
+        },
+        {
+          "eligible": 2575,
+          "changed": 323,
+          "changedPct": 12.544
+        },
+        {
+          "eligible": 2246,
+          "changed": 297,
+          "changedPct": 13.224
+        },
+        {
+          "eligible": 2080,
+          "changed": 234,
+          "changedPct": 11.25
+        },
+        {
+          "eligible": 1981,
+          "changed": 199,
+          "changedPct": 10.045
+        },
+        {
+          "eligible": 1868,
+          "changed": 0,
+          "changedPct": 0
+        }
+      ],
+      "changedPct": 13.868,
+      "forcedPct": 0,
+      "voluntaryPct": 13.868,
+      "switchedTowerPct": 4.008,
+      "playersPct": 11.758
+    },
+    "item_whistle": {
+      "eligible": 13185,
+      "changed": 1917,
+      "forced": 0,
+      "switchedTower": 502,
+      "players": 1450,
+      "rounds": [
+        {
+          "eligible": 3030,
+          "changed": 825,
+          "changedPct": 27.228
+        },
+        {
+          "eligible": 3030,
+          "changed": 352,
+          "changedPct": 11.617
+        },
+        {
+          "eligible": 2702,
+          "changed": 367,
+          "changedPct": 13.583
+        },
+        {
+          "eligible": 2106,
+          "changed": 217,
+          "changedPct": 10.304
+        },
+        {
+          "eligible": 1496,
+          "changed": 156,
+          "changedPct": 10.428
+        },
+        {
+          "eligible": 821,
+          "changed": 0,
+          "changedPct": 0
+        }
+      ],
+      "changedPct": 14.539,
+      "forcedPct": 0,
+      "voluntaryPct": 14.539,
+      "switchedTowerPct": 3.807,
+      "playersPct": 12.083
+    },
+    "item_flask": {
+      "eligible": 13724,
+      "changed": 2030,
+      "forced": 0,
+      "switchedTower": 583,
+      "players": 1512,
+      "rounds": [
+        {
+          "eligible": 3020,
+          "changed": 821,
+          "changedPct": 27.185
+        },
+        {
+          "eligible": 3020,
+          "changed": 363,
+          "changedPct": 12.02
+        },
+        {
+          "eligible": 2386,
+          "changed": 352,
+          "changedPct": 14.753
+        },
+        {
+          "eligible": 2064,
+          "changed": 212,
+          "changedPct": 10.271
+        },
+        {
+          "eligible": 1802,
+          "changed": 161,
+          "changedPct": 8.935
+        },
+        {
+          "eligible": 1432,
+          "changed": 121,
+          "changedPct": 8.45
+        }
+      ],
+      "changedPct": 14.792,
+      "forcedPct": 0,
+      "voluntaryPct": 14.792,
+      "switchedTowerPct": 4.248,
+      "playersPct": 12.6
+    }
+  },
+  "facilities": {
+    "food": {
+      "visits": 4100,
+      "fights": 2411,
+      "deaths": 21,
+      "viaGun": 24,
+      "fightPct": 58.805,
+      "deathPct": 0.512
+    },
+    "armory": {
+      "visits": 4583,
+      "fights": 1970,
+      "deaths": 70,
+      "viaGun": 466,
+      "fightPct": 42.985,
+      "deathPct": 1.527
+    },
+    "pharmacy": {
+      "visits": 9760,
+      "fights": 6901,
+      "deaths": 375,
+      "viaGun": 968,
+      "fightPct": 70.707,
+      "deathPct": 3.842
+    },
+    "parcel": {
+      "visits": 8188,
+      "fights": 5623,
+      "deaths": 223,
+      "viaGun": 312,
+      "activated": 7918,
+      "fightPct": 68.674,
+      "deathPct": 2.723,
+      "activationPct": 96.702
+    },
+    "depot": {
+      "visits": 7852,
+      "fights": 4837,
+      "deaths": 179,
+      "viaGun": 184,
+      "fightPct": 61.602,
+      "deathPct": 2.28
+    },
+    "canteen": {
+      "visits": 7182,
+      "fights": 3816,
+      "deaths": 232,
+      "viaGun": 573,
+      "fightPct": 53.133,
+      "deathPct": 3.23
+    },
+    "water": {
+      "visits": 3202,
+      "fights": 1441,
+      "deaths": 161,
+      "viaGun": 166,
+      "fightPct": 45.003,
+      "deathPct": 5.028
+    },
+    "empty": {
+      "visits": 1161,
+      "fights": 110,
+      "deaths": 77,
+      "viaGun": 13,
+      "fightPct": 9.475,
+      "deathPct": 6.632
+    },
+    "vault": {
+      "visits": 1766,
+      "fights": 603,
+      "deaths": 62,
+      "viaGun": 23,
+      "fightPct": 34.145,
+      "deathPct": 3.511
+    },
+    "pilot": {
+      "visits": 6625,
+      "fights": 3294,
+      "deaths": 141,
+      "viaGun": 198,
+      "activated": 4118,
+      "fightPct": 49.721,
+      "deathPct": 2.128,
+      "activationPct": 62.158
+    },
+    "forge": {
+      "visits": 1840,
+      "fights": 736,
+      "deaths": 35,
+      "viaGun": 18,
+      "activated": 1833,
+      "fightPct": 40,
+      "deathPct": 1.902,
+      "activationPct": 99.62
+    },
+    "market": {
+      "visits": 1804,
+      "fights": 610,
+      "deaths": 94,
+      "viaGun": 49,
+      "activated": 1662,
+      "fightPct": 33.814,
+      "deathPct": 5.211,
+      "activationPct": 92.129
+    },
+    "sync": {
+      "visits": 2143,
+      "fights": 720,
+      "deaths": 97,
+      "viaGun": 64,
+      "activated": 359,
+      "fightPct": 33.598,
+      "deathPct": 4.526,
+      "activationPct": 16.752
+    },
+    "dock": {
+      "visits": 4456,
+      "fights": 2589,
+      "deaths": 110,
+      "viaGun": 252,
+      "activated": 4188,
+      "fightPct": 58.101,
+      "deathPct": 2.469,
+      "activationPct": 93.986
+    },
+    "surgery": {
+      "visits": 3566,
+      "fights": 1395,
+      "deaths": 434,
+      "viaGun": 249,
+      "activated": 940,
+      "fightPct": 39.119,
+      "deathPct": 12.17,
+      "activationPct": 26.36
+    },
+    "shelter": {
+      "visits": 2055,
+      "fights": 834,
+      "deaths": 74,
+      "viaGun": 89,
+      "activated": 866,
+      "fightPct": 40.584,
+      "deathPct": 3.601,
+      "activationPct": 42.141
+    }
+  }
+}

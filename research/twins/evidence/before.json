@@ -1,0 +1,58 @@
+{
+  "N": 3000,
+  "offset": 820001,
+  "n": 10,
+  "engineer": false,
+  "unlimited": true,
+  "repeatSync": true,
+  "results": [
+    {
+      "label": "西补给合作",
+      "start": "W72",
+      "speed": 3,
+      "fixed": "W81 W73 W81 W73 W81 W73",
+      "win": 9.54,
+      "matchedBot": 12.3,
+      "delta": -2.76,
+      "paired95": [
+        -4.24,
+        -1.29
+      ],
+      "hp": 5.001,
+      "meanRank": 5.114,
+      "shadowControl": 1.87
+    },
+    {
+      "label": "东药房往返",
+      "start": "E22",
+      "speed": 3,
+      "fixed": "E23 E21 E23 E21 E23 E21",
+      "win": 5.03,
+      "matchedBot": 11.49,
+      "delta": -6.45,
+      "paired95": [
+        -7.76,
+        -5.15
+      ],
+      "hp": 3.056,
+      "meanRank": 6.338,
+      "shadowControl": 26.9
+    },
+    {
+      "label": "西铸币补给",
+      "start": "W72",
+      "speed": 4,
+      "fixed": "W61 W81 W73 W81 W73 W81",
+      "win": 10.13,
+      "matchedBot": 7.58,
+      "delta": 2.56,
+      "paired95": [
+        1.19,
+        3.92
+      ],
+      "hp": 4.028,
+      "meanRank": 6.156,
+      "shadowControl": 4.27
+    }
+  ]
+}

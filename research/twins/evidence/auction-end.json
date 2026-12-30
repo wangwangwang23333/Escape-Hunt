@@ -1,0 +1,166 @@
+{
+  "N": 2000,
+  "offset": 6220001,
+  "protocol": [
+    "Ten bots, engineer off. All rounds use identical unmodified heart/coin settlement. Budget of three points, no end scoring. Once from R3 to R6, buy one step for two points when it unlocks a desired room. Cannot combine with grapple or adrenaline. Only bonus variant pays one point for first survived delivery.",
+    "Sealed bids during R2 and R4 with room choice. Spend only on winning, same-price ties by independent seeded draw. Live at submission. Apply next round only, even on death. No access to hidden enemy locations. No bids = no new effect.",
+    "Bridge bids target the level opening the most unpolluted facilities from the planned landing. Power bids target one reachable, currently unpowered facility. See heuristic for exact caps, tie noise, priority given to low HP, empty stock or power. High forces seat 1 to bid its entire balance if participating. Skip never bids for seat 1.",
+    "Impact counts how many living players switch targets comparing with and without the lot on that turn, holding each room preference fixed before any paid move. Charged buyers pay according to actual choices. Leader victory is total final champion share held by all players tied for highest HP after R2, paired across identical seeds.",
+    "Fine/max/pass are an alternate bridge auction with 10 starting points, step price 6, wider and less capped valuation (2x value plus uniform noise from -2 to 2). Max/pass use all-in or no bid for seat 1. Differences include a behavior change, not merely denominations.",
+    "bidOnly/pureMax/purePass: same bidding as fine/max/pass; no movement purchases. Slot 1 may always spend its entire balance when bidding (pureMax), or abstain (purePass).",
+    "endMax: as bidOnly, but everyone choosing a lot in R4 spends their entire remaining budget if they win.",
+    "levelTieR4 and multipleLevelsR4 count ties in highest sum by bridge level and contests with at least two levels from the very same R4 bids, divided by sold lots. This does not resimulate strategies or award a different lot.",
+    "Percentages except means and counts. These compare simulated policies, not human willingness to bid. First-buyer share is descriptive, not causal."
+  ],
+  "report": {
+    "base": {
+      "groups": {
+        "W22": 9.7639,
+        "W32": 9.5538,
+        "W72": 11.7866,
+        "E22": 10.007,
+        "E62": 9.62,
+        "E72": 9.2481,
+        "s3": 11.1512,
+        "s4": 8.7751,
+        "s5": 10.078
+      },
+      "seat1": 9.0833,
+      "topAfterR2WinShare": 68.5583,
+      "meanHP": 4.8555,
+      "shadow": 16.615,
+      "combat": 53.9297,
+      "boughtStep": null,
+      "neverPaid": 100,
+      "meanLeft": 3,
+      "auctions": 0,
+      "avgBids": null,
+      "multi": null,
+      "noBid": null,
+      "tie": null,
+      "tieR2": null,
+      "tieR4": null,
+      "levelTieR4": null,
+      "multipleLevelsR4": null,
+      "price": null,
+      "changeNone": null,
+      "changeMultiple": null,
+      "changeWinner": null,
+      "meanChanged": null,
+      "bothLots": 0,
+      "firstBuyerWinShare": null,
+      "seat1Lots": null,
+      "leaderVsBase": {
+        "pp": 0,
+        "paired95": [
+          0,
+          0
+        ]
+      }
+    },
+    "bidOnly": {
+      "groups": {
+        "W22": 9.2937,
+        "W32": 9.2493,
+        "W72": 12.287,
+        "E22": 9.7809,
+        "E62": 9.9242,
+        "E72": 9.4396,
+        "s3": 11.3015,
+        "s4": 8.4606,
+        "s5": 10.243
+      },
+      "seat1": 10.0458,
+      "topAfterR2WinShare": 68.9625,
+      "meanHP": 4.8585,
+      "shadow": 16.84,
+      "combat": 54.3545,
+      "boughtStep": null,
+      "neverPaid": 80.15,
+      "meanLeft": 8.288,
+      "auctions": 4000,
+      "avgBids": 5.5728,
+      "multi": 98.475,
+      "noBid": 0.35,
+      "tie": 36.7536,
+      "tieR2": 43.3934,
+      "tieR4": 30.0805,
+      "levelTieR4": 4.7787,
+      "multipleLevelsR4": 90.5433,
+      "price": 8.5901,
+      "changeNone": 27.4962,
+      "changeMultiple": 34.4706,
+      "changeWinner": 48.3442,
+      "meanChanged": 1.2356,
+      "bothLots": 0.8,
+      "firstBuyerWinShare": 10.8567,
+      "seat1Lots": 9.825,
+      "leaderVsBase": {
+        "pp": 0.4042,
+        "paired95": [
+          -1.5716,
+          2.3799
+        ]
+      },
+      "seatVsAuctionOnly": {
+        "pp": 0,
+        "paired95": [
+          0,
+          0
+        ]
+      }
+    },
+    "endMax": {
+      "groups": {
+        "W22": 9.0636,
+        "W32": 9.1994,
+        "W72": 12.1235,
+        "E22": 9.6452,
+        "E62": 10.2932,
+        "E72": 9.6512,
+        "s3": 11.5419,
+        "s4": 8.2959,
+        "s5": 10.168
+      },
+      "seat1": 9.5083,
+      "topAfterR2WinShare": 69.2083,
+      "meanHP": 4.8727,
+      "shadow": 16.69,
+      "combat": 54.3089,
+      "boughtStep": null,
+      "neverPaid": 80.085,
+      "meanLeft": 8.1048,
+      "auctions": 4000,
+      "avgBids": 5.5728,
+      "multi": 98.475,
+      "noBid": 0.35,
+      "tie": 70.5218,
+      "tieR2": 43.3934,
+      "tieR4": 97.7867,
+      "levelTieR4": 18.9135,
+      "multipleLevelsR4": 90.5433,
+      "price": 9.5093,
+      "changeNone": 30.6824,
+      "changeMultiple": 32.4385,
+      "changeWinner": 41.6458,
+      "meanChanged": 1.1754,
+      "bothLots": 0.15,
+      "firstBuyerWinShare": 11.0694,
+      "seat1Lots": 10.05,
+      "leaderVsBase": {
+        "pp": 0.65,
+        "paired95": [
+          -1.3711,
+          2.6711
+        ]
+      },
+      "seatVsAuctionOnly": {
+        "pp": -0.5375,
+        "paired95": [
+          -1.2391,
+          0.1641
+        ]
+      }
+    }
+  }
+}

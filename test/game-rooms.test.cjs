@@ -2134,3 +2134,598 @@ test('森林全人机演示 · 服务器从开局推进至终局，逐次竞价�
   await run('fillBots');
   assert.notEqual((await run('forest',{op:'start'})).forest.match,start.forest.match);
 });
+
+const {defaults:classicSettings} = require('../public/match-settings.js');
+const {defaultTwinRules} = require('../public/twin-rules.js');
+const twinPrefs = { ...classicSettings, map:'twins', twins:defaultTwinRules, autoAdvance:false };
+const twinBuild = {strength:4,speed:4,load:2,start:'W32',item:'cloak'};
+const twinRequest = (state,op,fields={}) => ({
+  match:state.twins.match, step:state.twins.step, expectedVersion:state.version, op, ...fields
+});
+
+function checkTwinOrder(state) {
+  const {seats,turnOrder} = state.twins;
+  const {revealed,pending} = state.initiative;
+  assert.equal(pending,false);
+  assert.deepEqual(revealed.map(r=>r.back).sort((a,b)=>a-b),seats.map((_,i)=>i));
+  const order = revealed.slice().sort((a,b)=>a.rank-b.rank);
+  assert.deepEqual(order.map(r=>r.rank),seats.map(p=>p.id));
+  assert.deepEqual(order.map(r=>r.seat),turnOrder.map(id=>seats[id-1].seat));
+}
+
+test('双塔在禁闭逃杀大厅选图，经典默认不变，切图和缩容撤销后仍能回到 14 号座位', async t => {
+  const {create,restart} = fixture(t,true);
+  const {state,run,read,call,act,host} = await create({});
+  assert.equal(state.gameId,'escape-hunt');
+  assert.equal(state.map ?? 'classic','classic');
+  assert.equal(state.twins,undefined);
+  await run('capacity',{capacity:14},400);
+  await run('demo',{map:'twins'},409);
+  for (const patch of [
+    {map:'unknown'}, {guided:false}, {rounds:5}, {turn:0}, {talk:0}, {autoAdvance:1}, {skipDiscussion:1},
+    {twins:undefined}, {twins:{...defaultTwinRules,auction:true}},
+    {twins:{...defaultTwinRules,mask:0}}, {twins:{...defaultTwinRules,extra:true}}
+  ]) await run('settings',{capacity:10,prefs:{...twinPrefs,...patch}},400);
+  for (const capacity of [1,2.5,15]) await run('settings',{capacity,prefs:twinPrefs},400);
+  const switched = await run('settings',{capacity:14,prefs:twinPrefs});
+  assert.deepEqual(switched.twinRules,defaultTwinRules);
+  assert.equal(switched.twinRules.gas,false);
+  assert.equal(switched.map,'twins');
+  assert.equal((await read()).gameId,'escape-hunt');
+  await run('start',{},409);
+  await run('start',{map:'twins'},409);
+  await call('/join',{name:'越界',seat:15},null,400);
+  const a = await call('/join',{name:'青梅',seat:14});
+  await act(a.token,'ready',{ready:true});
+  await run('start',{map:'twins'},409);
+  await run('addBot',{seat:13});
+  await run('demo',{map:'twins'},409);
+  const small = await run('capacity',{capacity:2});
+  assert.deepEqual(small.players.map(p=>p.seat),[1,2]);
+  assert.ok(small.players.every(p=>p.ready));
+  await act(a.token,'seat',{seat:3},400);
+  restart();
+  const undo = await run('undo');
+  assert.deepEqual(undo.players.map(p=>p.seat),[13,14]);
+  assert.equal(undo.capacity,14);
+  assert.equal((await run('redo')).capacity,2);
+  await run('undo');
+  const back = await call('/recover',{seat:14,code:a.state.recoveryCode});
+  assert.equal(back.state.me,a.state.me);
+  await read(a.token,401);
+  const classic = await run('settings',{capacity:10,prefs:classicSettings});
+  assert.equal(classic.map ?? 'classic','classic');
+  assert.ok(classic.players.every(p=>p.seat<=10));
+  assert.equal(classic.twinRules,undefined);
+  restart();
+  assert.deepEqual((await run('undo')).players.map(p=>p.seat),[13,14]);
+  assert.equal((await read(host)).prefs.map,'twins');
+  assert.equal((await run('redo')).capacity,10);
+  await run('start',{map:'twins'},409);
+});
+
+test('双塔空房可开 2 至 14 人演示或补满人机，手动模式逐轮结算并可同房重开', async t => {
+  const {create} = fixture(t);
+  const {run,call} = await create({});
+  for (let capacity=2; capacity<=14; capacity++) {
+    await run('settings',{capacity,prefs:twinPrefs});
+    if (capacity%2) await run('fillBots');
+    let state = await run(capacity%2?'start':'demo',{map:'twins'});
+    const {match} = state.twins;
+    assert.equal(state.twins.stage,'build');
+    assert.equal(state.players.length,capacity);
+    assert.ok(state.players.every(p=>p.bot && p.ready && !p.name.includes('undefined')));
+    assert.equal(new Set(state.players.map(p=>p.name)).size,capacity);
+    await call('/recover',{seat:capacity,request:true},null,403);
+    for (let i=0; i<6*(capacity+2) && state.phase!=='ended'; i++) {
+      const {stage,ready,current,turnOrder} = state.twins;
+      assert.ok(['build','move','report'].includes(stage));
+      if (stage==='build') assert.equal(ready.length,capacity);
+      if (stage==='move') {
+        assert.deepEqual(turnOrder.slice().sort((a,b)=>a-b),state.twins.seats.map(p=>p.id));
+        assert.deepEqual(ready,turnOrder.slice(0,ready.length));
+        assert.equal(current,turnOrder[ready.length]??0);
+      }
+      const next = await run('twin',twinRequest(state,'advance'));
+      assert.equal(next.twins.step,state.twins.step+1);
+      assert.equal(next.twins.match,match);
+      assert.equal(next.twins.results.length,state.twins.results.length+Number(stage==='move'&&!current));
+      if (stage==='move' && current) assert.deepEqual(next.twins.ready,[...ready,current]);
+      state = next;
+    }
+    assert.equal(state.phase,'ended');
+    assert.equal(state.deadline,null);
+    assert.equal(state.twins.replay.length,state.round);
+    assert.equal(state.twins.ranks.length,capacity);
+    assert.ok(state.twins.replay.every(r=>r.turns.length===capacity));
+    const lobby = await run('reset');
+    assert.equal(lobby.map,'twins');
+    assert.equal(lobby.capacity,capacity);
+    assert.deepEqual(lobby.players,[]);
+    assert.equal(lobby.twins,undefined);
+    assert.equal(lobby.undoLabel,'');
+  }
+});
+
+test('双塔两部手机并行加点，每轮抽顺位再逐人行动，查货、改票和待结算行动能读档，六轮结束才公布路线', async t => {
+  const {create,restart} = fixture(t,true);
+  const {run,read,call,act,host} = await create({});
+  const twins = {...defaultTwinRules, gas:true, engineer:false, auction:true, power:false, dynamic:false, bounty:false};
+  await run('settings',{capacity:14,prefs:{...twinPrefs,twins}});
+  const b = await call('/join',{name:'乙',seat:14});
+  const a = await call('/join',{name:'甲',seat:2});
+  let screen,owner,phone;
+  const publicFrames = [];
+  async function connect() {
+    screen = await call('/events');
+    owner = await call('/events',null,host);
+    phone = await call('/events',null,a.token);
+    publicFrames.push(screen,owner);
+  }
+  await connect();
+  const start = await run('start',{map:'twins'});
+  assert.equal(start.twins.self,0);
+  assert.deepEqual(start.twins.seats.map(({id,seat})=>[id,seat]),[[1,2],[2,14]]);
+  assert.equal(start.twins.engineer,0);
+  const build = (token,fields) => act(token,'twin',twinRequest(start,'build',{build:{...twinBuild,...fields}}));
+  await Promise.all([build(a.token,{}),build(b.token,{strength:3,speed:5,start:'E22',item:'flask'})]);
+  const prepared = await read(host);
+  assert.deepEqual([...prepared.twins.ready].sort(),[1,2]);
+  assert.deepEqual(prepared.twins,screen.at(-1).twins);
+  assert.equal(phone.at(-1).twins.me.item,'cloak');
+  assert.equal((await read(b.token)).twins.me.item,'flask');
+  await run('twin',twinRequest(start,'advance'),409);
+  let state = await run('twin',twinRequest(prepared,'advance'));
+  assert.deepEqual(state.twins.opening,{sites:[]});
+  const paths = [['W22','W32','W22','W41','W22','W32'], ['E32','E22','E32','E43','E22','E32']];
+  const votes = ['W8','E8','W7','E7','W6','E6'];
+  const tokens = [a.token,b.token];
+  for (let r=0; r<6; r++) {
+    assert.equal(state.twins.stage,'deal');
+    assert.equal(state.round,r+1);
+    assert.equal(state.twins.current,0);
+    assert.deepEqual(state.twins.turnOrder,[]);
+    assert.deepEqual(state.initiative,{pending:true,revealed:[]});
+    const first = await act(a.token,'twin',twinRequest(state,'draw',{back:1}));
+    assert.equal(first.twins.stage,'deal');
+    assert.equal(first.initiative.revealed.length,1);
+    assert.equal(first.initiative.revealed[0].seat,2);
+    assert.equal(first.initiative.revealed[0].back,1);
+    await act(b.token,'twin',twinRequest(first,'draw',{back:1}),409);
+    await act(a.token,'twin',twinRequest(first,'draw',{back:0}),409);
+    const talk = await act(b.token,'twin',twinRequest(state,'draw',{back:0}));
+    assert.equal(talk.twins.stage,'talk');
+    checkTwinOrder(talk);
+    state = await run('twin',twinRequest(talk,'advance'));
+    assert.deepEqual(state.twins.turnOrder,talk.twins.turnOrder);
+    for (const id of talk.twins.turnOrder) {
+      assert.equal(state.twins.stage,'move');
+      assert.equal(state.twins.current,id);
+      const index = id-1, token = tokens[index], otherToken = tokens[1-index];
+      const other = await read(otherToken);
+      const move = {to:paths[index][r], ...(index===1&&r===1?{bid:2,level:4}:{})};
+      const request = twinRequest(state,'move',{move});
+      await act(otherToken,'twin',request,409);
+      if (r===2 && index===0) {
+        const counts = [screen.length,owner.length,phone.length];
+        const scout = twinRequest(state,'scout',{to:'W23'});
+        const privateView = await act(token,'twin',scout);
+        assert.equal(privateView.twins.me.cash,3);
+        assert.equal(privateView.twins.me.scout.cards.length,2);
+        assert.equal(privateView.version,state.version);
+        assert.deepEqual([screen.length,owner.length,phone.length],[counts[0],counts[1],counts[2]+1]);
+        assert.deepEqual((await read(otherToken)).twins,other.twins);
+        await act(token,'twin',scout,400);
+        restart();
+        await connect();
+        assert.deepEqual((await read(token)).twins,privateView.twins);
+      }
+      const arrived = await act(token,'twin',request);
+      assert.equal(arrived.version,state.version+1);
+      assert.equal(arrived.twins.step,state.twins.step);
+      assert.equal(arrived.twins.plan.to,move.to);
+      assert.equal(arrived.twins.current,id);
+      await act(token,'twin',request,409);
+      await act(token,'twin',twinRequest(arrived,'done'),409);
+      if (r>0) await act(token,'twin',twinRequest(arrived,'vote',{vote:votes[r-1]}),400);
+      const voted = await act(token,'twin',twinRequest(arrived,'vote',{vote:'W5'}));
+      assert.equal(voted.version,arrived.version+1);
+      assert.equal(voted.twins.plan.vote,'W5');
+      assert.equal(voted.twins.current,id);
+      const changed = await act(token,'twin',twinRequest(voted,'vote',{vote:votes[r]}));
+      assert.equal(changed.version,voted.version+1);
+      assert.equal(changed.twins.plan.vote,votes[r]);
+      assert.equal(changed.twins.step,state.twins.step);
+      for (const viewer of [host,undefined,otherToken]) {
+        const visible = (await read(viewer)).twins;
+        assert.deepEqual(visible.plan,viewer===otherToken?other.twins.plan:undefined);
+      }
+      if (r===2 && index===0) {
+        restart();
+        await connect();
+        assert.deepEqual((await read(token)).twins,changed.twins);
+        assert.equal((await read(token)).twins.me.cash,3);
+      }
+      state = await act(token,'twin',twinRequest(changed,'done'));
+      assert.equal(state.twins.step,changed.twins.step+1);
+      assert.equal(state.twins.ready.at(-1),id);
+      if (r===2 && state.twins.ready.length===1) {
+        restart();
+        await connect();
+        assert.deepEqual((await read()).twins.ready,[id]);
+      }
+    }
+    const committed = await read(host);
+    assert.equal(committed.twins.current,0);
+    assert.deepEqual(committed.twins.ready,committed.twins.turnOrder);
+    assert.deepEqual(committed.twins, (await read()).twins);
+    assert.deepEqual(committed.twins.replay,[]);
+    assert.equal(committed.twins.results.length,r);
+    state = await run('twin',twinRequest(committed,'advance'));
+    assert.equal(state.twins.stage,r===5?'ended':'report');
+    assert.deepEqual(state.twins.gas,votes.slice(0,r+1));
+    assert.deepEqual(Object.keys(state.twins.results.at(-1)).sort(),['gas','news','now','round']);
+    for (const [i,token] of [a.token,b.token].entries()) {
+      const mine = (await read(token)).twins;
+      assert.equal(mine.self,i+1);
+      assert.equal(mine.results.at(-1).loc,paths[i][r]);
+      if (r<5) assert.deepEqual(mine.replay,[]);
+    }
+    if (r<5) state = await run('twin',twinRequest(state,'advance'));
+  }
+  for (const frame of publicFrames.flat()) if (frame.twins && frame.phase!=='ended') {
+    assert.doesNotMatch(JSON.stringify(frame.twins), /"(me|seed|pending|plan|vote|stock|turns|decisions|path|ledger|cash|item|origin|bag|load|speed|strength)":/);
+  }
+  assert.equal(state.phase,'ended');
+  assert.equal(state.twins.replay.length,6);
+  for (let i=0;i<2;i++) assert.deepEqual(state.twins.replay.map(r=>r.turns[i].loc),paths[i]);
+  assert.equal(state.twins.replay[1].turns[1].stats.paid,2);
+  assert.equal(state.twins.replay[2].turns[0].stats.inspected,'W23');
+  restart();
+  assert.deepEqual((await read()).twins,state.twins);
+  const lobby = await run('reset');
+  assert.equal(lobby.players.length,2);
+  assert.ok(lobby.players.every(p=>!p.ready));
+  assert.equal(lobby.twins,undefined);
+  const again = await run('start',{map:'twins'});
+  assert.notEqual(again.twins.match,start.twins.match);
+  await act(a.token,'twin',twinRequest(again,'build',{match:start.twins.match,build:twinBuild}),409);
+});
+
+test('双塔同房出生按武力差扣血，禁止代选与越权，抵达后独立投票，整层受毒后首轮可决出胜者', async t => {
+  const {create} = fixture(t);
+  const {run,call,act,host,read} = await create({});
+  await run('settings',{capacity:2,prefs:{...twinPrefs,skipDiscussion:true}});
+  const a = await call('/join',{name:'甲'});
+  const b = await call('/join',{name:'乙'});
+  await act(a.token,'start',{map:'twins',expectedVersion:b.state.version},403);
+  const start = await run('start',{map:'twins'});
+  await call('/join',{name:'迟到'},null,409);
+  await run('settings',{capacity:3,prefs:twinPrefs},409);
+  await act(host,'pause',{phase:'twins',round:1},409);
+  await run('twin',twinRequest(start,'auto'),403);
+  await run('twin',twinRequest(start,'advance'),409);
+  await run('twin',twinRequest(start,'advance',{force:true}),409);
+  await act(a.token,'twin',twinRequest(start,'auto'),409);
+  await act(b.token,'twin',twinRequest(start,'advance',{force:true}),403);
+  await act(a.token,'twin',twinRequest(start,'move',{move:{to:'W22'}}),409);
+  for (const patch of [{start:'W23'}, {speed:0,load:6}, {load:4}, {item:'knife'}]) {
+    await act(a.token,'twin',twinRequest(start,'build',{build:{...twinBuild,...patch}}),400);
+  }
+  assert.equal((await read()).version,start.version);
+  const request = twinRequest(start,'build',{build:{...twinBuild,strength:9,speed:1,load:0}});
+  const first = await act(a.token,'twin',request);
+  await act(a.token,'twin',request,409);
+  const edited = await act(a.token,'twin',twinRequest(first,'build',{build:{...twinBuild,start:'E22'}}));
+  assert.equal(edited.twins.me.loc,'E22');
+  assert.equal(edited.twins.me.power,twinBuild.strength);
+  assert.deepEqual(edited.twins.ready,[1]);
+  assert.equal((await read(host)).twins.me,undefined);
+  await act(a.token,'twin',twinRequest(edited,'build',{build:request.build}));
+  const built = await act(b.token,'twin',twinRequest(start,'build',{build:{
+    ...twinBuild,strength:0,speed:1,load:9,item:'flask'
+  }}));
+  const deal = await run('twin',twinRequest(built,'advance'));
+  assert.equal(deal.twins.stage,'deal');
+  assert.deepEqual(deal.twins.opening.sites,['W32']);
+  assert.deepEqual(deal.twins.players.map(p=>p.hp),[10,1]);
+  assert.equal(deal.twins.players.filter(p=>p.slots).length,0);
+  await act(a.token,'twin',request,409);
+  await run('twin',twinRequest(deal,'draw',{back:0}),403);
+  await run('twin',twinRequest(deal,'advance',{force:true}),409);
+  for (const back of [-1,0.5,2,'1']) await act(a.token,'twin',twinRequest(deal,'draw',{back}),400);
+  const partial = await act(a.token,'twin',twinRequest(deal,'draw',{back:0}));
+  const moving = await act(b.token,'twin',twinRequest(partial,'draw',{back:1}));
+  assert.equal(moving.twins.stage,'move');
+  checkTwinOrder(moving);
+  let all = moving;
+  for (const id of moving.twins.turnOrder) {
+    const [token,other] = id===1?[a.token,b.token]:[b.token,a.token];
+    const choose = twinRequest(all,'move',{move:{to:'W22'}});
+    assert.equal(all.twins.current,id);
+    await run('twin',twinRequest(all,'advance'),409);
+    await run('twin',twinRequest(all,'advance',{force:true}),409);
+    await act(token,'twin',twinRequest(all,'auto'),409);
+    await act(token,'twin',twinRequest(all,'vote',{vote:'W2'}),409);
+    await act(token,'twin',twinRequest(all,'done'),409);
+    await act(other,'twin',choose,409);
+    for (const fields of [{step:1},{match:'old'},{expectedVersion:start.version},{expectedVersion:all.version+1}]) {
+      await act(token,'twin',{...choose,...fields},409);
+    }
+    for (const extra of [{to:'W32'},{to:'E22'},{use:true},{vote:'W2'},{service:'rush'},{bid:1,level:2}]) {
+      await act(token,'twin',twinRequest(all,'move',{move:{to:'W22',...extra}}),400);
+    }
+    await act(token,'twin',twinRequest(all,'scout',{to:'W23'}),400);
+    assert.equal((await read(host)).version,all.version);
+    const arrived = await act(token,'twin',choose);
+    await act(other,'twin',twinRequest(arrived,'vote',{vote:'W2'}),409);
+    await act(token,'twin',twinRequest(arrived,'vote',{vote:'E9'}),400);
+    await act(token,'twin',twinRequest(arrived,'done'),409);
+    const voted = await act(token,'twin',twinRequest(arrived,'vote',{vote:'W2'}));
+    await act(other,'twin',twinRequest(voted,'done'),409);
+    all = await act(token,'twin',twinRequest(voted,'done'));
+    await act(token,'twin',twinRequest(voted,'done'),409);
+  }
+  assert.equal(all.twins.current,0);
+  await run('twin',twinRequest(moving,'advance'),409);
+  const done = await run('twin',twinRequest(all,'advance'));
+  assert.equal(done.phase,'ended');
+  assert.equal(done.round,1);
+  assert.equal(done.deadline,null);
+  assert.equal(done.twins.replay.length,1);
+  assert.deepEqual(done.twins.gas,['W2','E2']);
+  assert.deepEqual(done.twins.ranks.map(({id,hp,rank})=>[id,hp,rank]),[[1,9,1],[2,0,2]]);
+  await run('twin',twinRequest(done,'advance'),409);
+  await run('reset',{expectedVersion:moving.version},409);
+  assert.equal((await run('reset')).players.length,2);
+});
+
+test('双塔暗影仍抽顺位和移动，免投毒气票，其他人不能改投已污染楼层的另一塔', async t => {
+  const {create} = fixture(t);
+  const {run,call,act} = await create({});
+  await run('settings',{capacity:3,prefs:{...twinPrefs,skipDiscussion:true}});
+  const tokens = [];
+  for (const name of ['甲','乙','丙']) tokens.push((await call('/join',{name})).token);
+  let state = await run('start',{map:'twins'});
+  const builds = [
+    {...twinBuild,strength:9,speed:1,load:0},
+    {...twinBuild,strength:0,speed:1,load:9},
+    {...twinBuild,start:'E72'}
+  ];
+  for (const [index,token] of tokens.entries()) {
+    state = await act(token,'twin',twinRequest(state,'build',{build:builds[index]}));
+  }
+  for (const round of [1,2]) {
+    state = await run('twin',twinRequest(state,'advance'));
+    assert.equal(state.twins.stage,'deal');
+    for (const [back,token] of tokens.entries()) {
+      state = await act(token,'twin',twinRequest(state,'draw',{back}));
+    }
+    checkTwinOrder(state);
+    const destinations = round===1?['W22','W22','E62']:['W32','W52','E72'];
+    for (const id of state.twins.turnOrder) {
+      const token = tokens[id-1], to = destinations[id-1];
+      state = await act(token,'twin',twinRequest(state,'move',{move:{to}}));
+      if (round===2 && id===2) {
+        assert.equal(state.twins.me.shadow,true);
+        await act(token,'twin',twinRequest(state,'vote',{vote:'W8'}),409);
+      } else {
+        if (round===2) await act(token,'twin',twinRequest(state,'vote',{vote:'E2'}),400);
+        state = await act(token,'twin',twinRequest(state,'vote',{vote:round===1?'W2':'W8'}));
+      }
+      state = await act(token,'twin',twinRequest(state,'done'));
+    }
+    state = await run('twin',twinRequest(state,'advance'));
+    assert.equal(state.twins.stage,'report');
+    assert.equal(state.twins.players[1].shadow,true);
+  }
+  assert.deepEqual(state.twins.gas,['W2','E2','W8','E8']);
+});
+
+test('双塔整层投票并列时两层都放毒，所有楼层已有毒气后活人也免投', async t => {
+  const {create} = fixture(t);
+  const {run,call,act} = await create({});
+  await run('settings',{capacity:2,prefs:{...twinPrefs,skipDiscussion:true}});
+  const tokens = [(await call('/join',{name:'甲'})).token,(await call('/join',{name:'乙'})).token];
+  let state = await run('start',{map:'twins'});
+  for (const [i,token] of tokens.entries()) {
+    const build = {...twinBuild,start:i?'E22':'W32',speed:6,strength:2};
+    state = await act(token,'twin',twinRequest(state,'build',{build}));
+  }
+  const moves = [
+    ['W22','E32','W8','E7'], ['W41','E43','W6','E5'], ['W22','E32','W4','E1'],
+    ['W43','E51','W3','E2'], ['W22','E32']
+  ];
+  for (const [r,options] of moves.entries()) {
+    state = await run('twin',twinRequest(state,'advance'));
+    for (const [back,token] of tokens.entries()) {
+      state = await act(token,'twin',twinRequest(state,'draw',{back}));
+    }
+    for (const id of state.twins.turnOrder) {
+      const token = tokens[id-1], to = options[id-1], vote = options[id+1];
+      state = await act(token,'twin',twinRequest(state,'move',{move:{to}}));
+      assert.equal(state.twins.me.shadow,false);
+      if (vote) state = await act(token,'twin',twinRequest(state,'vote',{vote}));
+      else await act(token,'twin',twinRequest(state,'vote',{vote:'W2'}),409);
+      state = await act(token,'twin',twinRequest(state,'done'));
+    }
+    state = await run('twin',twinRequest(state,'advance'));
+    assert.equal(new Set(state.twins.gas).size,Math.min(16,(r+1)*4));
+    assert.equal(state.twins.gas.length,new Set(state.twins.gas).size);
+  }
+});
+
+test('双塔旧版同时行动存档保留真人已提交的终点与票，人机占位不算完成', async t => {
+  const {create,restart} = fixture(t,true);
+  const {run,read,call,act} = await create({});
+  await run('settings',{capacity:3,prefs:{...twinPrefs,skipDiscussion:true}});
+  const a = await call('/join',{name:'甲',seat:1});
+  const b = await call('/join',{name:'乙',seat:2});
+  await run('fillBots');
+  let state = await run('start',{map:'twins'});
+  state = await act(a.token,'twin',twinRequest(state,'build',{build:twinBuild}));
+  state = await act(b.token,'twin',twinRequest(state,'build',{build:{...twinBuild,start:'E22'}}));
+  state = await run('twin',twinRequest(state,'advance'));
+  state = await act(a.token,'twin',twinRequest(state,'draw',{back:1}));
+  restart();
+  assert.deepEqual((await read()).initiative,state.initiative);
+  state = await act(b.token,'twin',twinRequest(state,'draw',{back:0}));
+  assert.equal(state.twins.stage,'move');
+  restart(dir=>{
+    const storage = createStorage(dir);
+    try {
+      const [room] = storage.load(), t = room.game.twins;
+      delete t.engine.order;
+      delete t.draw;
+      t.ready = [3,2];
+      t.pending = {2:{to:'E32',vote:'E8',use:false}};
+      storage.save(room);
+    } finally { storage.close(); }
+  });
+  state = await read();
+  assert.deepEqual(state.twins.ready,[2]);
+  assert.deepEqual(state.twins.turnOrder,[2,1,3]);
+  assert.equal(state.twins.current,1);
+  assert.equal(state.twins.plan,undefined);
+  assert.deepEqual((await read(b.token)).twins.plan,{to:'E32',vote:'E8',use:false});
+  state = await act(a.token,'twin',twinRequest(state,'move',{move:{to:'W22'}}));
+  state = await act(a.token,'twin',twinRequest(state,'vote',{vote:'W8'}));
+  state = await act(a.token,'twin',twinRequest(state,'done'));
+  assert.equal(state.twins.current,3);
+  state = await run('twin',twinRequest(state,'advance'));
+  assert.equal(state.twins.current,0);
+  state = await run('twin',twinRequest(state,'advance'));
+  assert.deepEqual(state.twins.gas,['W8','E8']);
+  assert.equal((await read(b.token)).twins.results[0].loc,'E32');
+});
+
+test('双塔自动推进等待真人，讨论可提前结束或到时结束，暂停加时与断线恢复保留剩余时间', async t => {
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:1740000000000});
+  const tick = ms => t.mock.timers.tick(ms);
+  const {create,restart,checkpoint} = fixture(t,true);
+  const {run,call,read,act} = await create({});
+  await run('settings',{capacity:3,prefs:{...twinPrefs,autoAdvance:true,opening:15,turn:16,review:17,talk:18}});
+  const {token} = await call('/join',{name:'青梅',seat:3});
+  await run('fillBots');
+  const start = await run('start',{map:'twins'});
+  assert.equal(start.deadline,Date.now()+15000);
+  assert.deepEqual(start.twins.ready,[1,2]);
+  await act(token,'pause',{expectedVersion:start.version},403);
+  tick(16000);
+  assert.equal((await read()).version,start.version);
+  const confirmed = await act(token,'twin',twinRequest(start,'build',{build:twinBuild}));
+  tick(1199);
+  assert.equal((await read()).version,confirmed.version);
+  tick(1);
+  const deal = await read();
+  assert.equal(deal.twins.stage,'deal');
+  assert.deepEqual(deal.initiative.revealed,[]);
+  tick(30000);
+  assert.equal((await read()).version,deal.version);
+  const talk = await act(token,'twin',twinRequest(deal,'draw',{back:2}));
+  assert.equal(talk.twins.stage,'talk');
+  checkTwinOrder(talk);
+  assert.equal(talk.deadline,Date.now()+18000);
+  const discussed = await act(token,'twin',twinRequest(talk,'talk'));
+  tick(1199);
+  assert.equal((await read()).version,discussed.version);
+  tick(1);
+  let moving = await read();
+  assert.equal(moving.twins.stage,'move');
+  for (const id of talk.twins.turnOrder) {
+    assert.equal(moving.twins.current,id);
+    assert.equal(moving.deadline,Date.now()+16000);
+    if (id===3) {
+      tick(5000);
+      const paused = await run('pause');
+      assert.equal(paused.remaining,11000);
+      assert.equal(paused.deadline,null);
+      await run('pause',{},409);
+      assert.equal((await run('extend')).remaining,41000);
+      tick(50000);
+      assert.equal((await read()).twins.current,id);
+      const running = await run('resume');
+      assert.equal(running.deadline,Date.now()+41000);
+      tick(42000);
+      assert.equal((await read()).version,running.version);
+      await run('twin',twinRequest(running,'advance',{force:true}),409);
+      const arrived = await act(token,'twin',twinRequest(running,'move',{move:{to:'W22'}}));
+      tick(2000);
+      assert.equal((await read()).version,arrived.version);
+      const voted = await act(token,'twin',twinRequest(arrived,'vote',{vote:'W7'}));
+      tick(2000);
+      assert.equal((await read()).version,voted.version);
+      moving = await act(token,'twin',twinRequest(voted,'done'));
+    } else {
+      const prev = moving;
+      tick(1799);
+      assert.equal((await read()).version,prev.version);
+      tick(1);
+      moving = await read();
+      assert.equal(moving.version,prev.version+1);
+      assert.equal(moving.twins.step,prev.twins.step+1);
+    }
+    assert.equal(moving.twins.ready.at(-1),id);
+  }
+  assert.equal(moving.twins.current,0);
+  tick(1199);
+  assert.equal((await read()).version,moving.version);
+  tick(1);
+  const report = await read();
+  assert.equal(report.twins.stage,'report');
+  assert.equal(report.deadline,Date.now()+17000);
+  tick(3000);
+  checkpoint();
+  restart(()=>tick(60000));
+  const restored = await read();
+  assert.deepEqual(restored.twins,report.twins);
+  assert.equal(restored.remaining,14000);
+  await run('resume');
+  tick(13999);
+  assert.equal((await read()).twins.stage,'report');
+  tick(1);
+  const next = await read();
+  assert.equal(next.round,2);
+  assert.equal(next.twins.stage,'deal');
+  assert.deepEqual(next.initiative.revealed,[]);
+  const again = await act(token,'twin',twinRequest(next,'draw',{back:0}));
+  assert.equal(again.twins.stage,'talk');
+  tick(17999);
+  assert.equal((await read()).version,again.version);
+  tick(1);
+  assert.equal((await read()).twins.current,again.twins.turnOrder[0]);
+  const reset = await run('reset');
+  assert.deepEqual(reset.players.map(p=>p.seat),[3]);
+  tick(120000);
+  assert.equal((await read()).version,reset.version);
+});
+
+test('双塔十四人自动演示逐人行动、逐轮公示，无房主连接也能完成并从存档重开', async t => {
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:1740000000000});
+  const {create,restart} = fixture(t,true);
+  const {run,call,read} = await create({});
+  await run('settings',{capacity:14,prefs:{...twinPrefs,autoAdvance:true,review:15}});
+  const screen = await call('/events');
+  const start = await run('demo',{map:'twins'});
+  for (let i=0;i<6*(14+2) && screen.at(-1).phase!=='ended';i++) {
+    const state = screen.at(-1);
+    const {stage,current,ready} = state.twins;
+    const delay = stage==='report'?15000:stage==='move'&&current?1800:1200;
+    t.mock.timers.tick(delay-1);
+    assert.equal(screen.at(-1).version,state.version);
+    t.mock.timers.tick(1);
+    assert.equal(screen.at(-1).version,state.version+1);
+    if (stage==='move'&&current) assert.deepEqual(screen.at(-1).twins.ready,[...ready,current]);
+  }
+  const done = screen.at(-1);
+  assert.equal(done.phase,'ended');
+  assert.equal(done.twins.ranks.length,14);
+  assert.ok(done.twins.replay.every(r=>r.turns.length===14));
+  restart();
+  assert.deepEqual((await read()).twins,done.twins);
+  const lobby = await run('reset');
+  assert.deepEqual(lobby.players,[]);
+  assert.equal(lobby.capacity,14);
+  const again = await run('demo',{map:'twins'});
+  assert.notEqual(again.twins.match,start.twins.match);
+});

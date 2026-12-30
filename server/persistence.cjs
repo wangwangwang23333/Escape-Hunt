@@ -5,11 +5,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { serialize, deserialize } = require('node:v8');
-const { DEFAULT_GAME, ESCAPE_HUNT, STARWAR, SPORTS, FOREST, getGame } = require('../public/games.js');
+const { DEFAULT_GAME, ESCAPE_HUNT, STARWAR, SPORTS, FOREST } = require('../public/games.js');
 const { DEMO_SEATS } = require('../public/seats.js');
 const { createHash, randomUUID } = require('node:crypto');
 
 const forest = require('./forest.cjs');
+const twins = require('./twins.cjs');
 const {validForestPrefs} = require('../public/forest-rules.js');
 const {validClock, restoreClock} = require('./clock.cjs');
 const {inRange, escapeTimeRange} = require('../public/match-clock.js');
@@ -95,6 +96,11 @@ function digest(bytes) {
 
 function validateGameState(state, game, players) {
   requireValid(Number.isInteger(state.capacity) && state.capacity >= game.minPlayers && state.capacity <= game.maxSeats);
+  if (twins.selected(state)) {
+    requireValid(twins.valid(state, players));
+    return;
+  }
+  requireValid(!Object.hasOwn(state.game,'twins'));
   if (game.id !== FOREST) requireValid(!Object.hasOwn(state.game, 'forest'));
   if (game.id === ESCAPE_HUNT) {
     requireValid(['lobby','talk','turn','playback','rations','items','dice','review','ended'].includes(state.phase));
@@ -173,7 +179,7 @@ function validatePersonal(room, entries) {
 
 function validate(room, code) {
   requireValid(room && room.code === code && /^[1-9]\d{3}$/.test(code));
-  const game = getGame(room.gameId);
+  const game = twins.roomGame(room);
   requireValid(game && game.id === room.gameId);
   requireValid(access.valid(room.access));
   requireValid(Number.isSafeInteger(room.savedAt) && Number.isSafeInteger(room.version));

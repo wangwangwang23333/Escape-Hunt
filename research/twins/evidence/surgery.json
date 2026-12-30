@@ -1,0 +1,262 @@
+{
+  "n": 1000,
+  "offset": 921000,
+  "players": 10,
+  "engineer": false,
+  "matches": 9000,
+  "rules": {
+    "surgery": "恰好两名活人，免战且各回 4 血。三人以上乱斗。",
+    "sync": "E21 东机房 也有人时，双方免交水粮。否则少交一份水或粮。两种奖励各一次。合作后下轮要跨塔、去通电房或去发船的码头降温，否则扣 1 血。"
+  },
+  "protocol": [
+    "Two seats with identical start and build in every arm. Other eight seats adaptive. Split each first-place tie evenly. Seeds reused in all arms and scripts.",
+    "Both allies follow the specified odd-round routes, swapping assignments across seeds. They meet at hospital on rounds 2, 4, 6. Stop the script permanently on public shadow transformation of either ally.",
+    "In leaveIfGassed, also stop permanently if the hospital was publicly polluted before this round. Votes and item use automatic. Both seats always adaptive in the baseline.",
+    "Approximate paired 95% intervals for joint share difference in percentage points. No correction for multiple scripts. Only measures the tested prototype policies."
+  ],
+  "results": [
+    {
+      "start": "E62",
+      "speed": 3,
+      "hospital": "E63",
+      "odd": [
+        [
+          "E73",
+          "E71"
+        ],
+        [
+          "E71",
+          "E73"
+        ],
+        [
+          "E73",
+          "E71"
+        ]
+      ],
+      "results": {
+        "adaptive": {
+          "jointSharePct": 19.8,
+          "seatSharePct": [
+            11.3,
+            8.5
+          ],
+          "differenceVsAdaptive": {
+            "pp": 0,
+            "paired95": [
+              0,
+              0
+            ]
+          },
+          "meanJointVisits": 0.055,
+          "meanSuccessfulPairs": 0.008,
+          "meanCrowdedVisits": 0.047,
+          "allThreePct": 0,
+          "meanFinalHP": 4.966,
+          "survivalPct": 85.35
+        },
+        "meet": {
+          "jointSharePct": 11.89,
+          "seatSharePct": [
+            5.103,
+            6.787
+          ],
+          "differenceVsAdaptive": {
+            "pp": -7.91,
+            "paired95": [
+              -10.918,
+              -4.902
+            ]
+          },
+          "meanJointVisits": 2.779,
+          "meanSuccessfulPairs": 2.375,
+          "meanCrowdedVisits": 0.404,
+          "allThreePct": 49.6,
+          "meanFinalHP": 3.575,
+          "survivalPct": 70.85
+        },
+        "leaveIfGassed": {
+          "jointSharePct": 15.957,
+          "seatSharePct": [
+            7.57,
+            8.387
+          ],
+          "differenceVsAdaptive": {
+            "pp": -3.843,
+            "paired95": [
+              -6.913,
+              -0.773
+            ]
+          },
+          "meanJointVisits": 2.173,
+          "meanSuccessfulPairs": 1.769,
+          "meanCrowdedVisits": 0.404,
+          "allThreePct": 30.2,
+          "meanFinalHP": 4.572,
+          "survivalPct": 81.2
+        }
+      }
+    },
+    {
+      "start": "W22",
+      "speed": 3,
+      "hospital": "W13",
+      "odd": [
+        [
+          "W23",
+          "E11"
+        ],
+        [
+          "E11",
+          "W23"
+        ],
+        [
+          "W23",
+          "E11"
+        ]
+      ],
+      "results": {
+        "adaptive": {
+          "jointSharePct": 18.817,
+          "seatSharePct": [
+            10.033,
+            8.783
+          ],
+          "differenceVsAdaptive": {
+            "pp": 0,
+            "paired95": [
+              0,
+              0
+            ]
+          },
+          "meanJointVisits": 0.023,
+          "meanSuccessfulPairs": 0.003,
+          "meanCrowdedVisits": 0.02,
+          "allThreePct": 0,
+          "meanFinalHP": 4.182,
+          "survivalPct": 78.7
+        },
+        "meet": {
+          "jointSharePct": 5.85,
+          "seatSharePct": [
+            2.642,
+            3.208
+          ],
+          "differenceVsAdaptive": {
+            "pp": -12.967,
+            "paired95": [
+              -15.609,
+              -10.324
+            ]
+          },
+          "meanJointVisits": 2.685,
+          "meanSuccessfulPairs": 2.249,
+          "meanCrowdedVisits": 0.436,
+          "allThreePct": 44,
+          "meanFinalHP": 3.112,
+          "survivalPct": 70.15
+        },
+        "leaveIfGassed": {
+          "jointSharePct": 12.308,
+          "seatSharePct": [
+            6.042,
+            6.267
+          ],
+          "differenceVsAdaptive": {
+            "pp": -6.508,
+            "paired95": [
+              -9.454,
+              -3.563
+            ]
+          },
+          "meanJointVisits": 2.112,
+          "meanSuccessfulPairs": 1.677,
+          "meanCrowdedVisits": 0.435,
+          "allThreePct": 25.2,
+          "meanFinalHP": 4.002,
+          "survivalPct": 76.8
+        }
+      }
+    },
+    {
+      "start": "W22",
+      "speed": 4,
+      "hospital": "W13",
+      "odd": [
+        [
+          "W31",
+          "W23"
+        ],
+        [
+          "W23",
+          "E23"
+        ],
+        [
+          "E23",
+          "W33"
+        ]
+      ],
+      "results": {
+        "adaptive": {
+          "jointSharePct": 16.067,
+          "seatSharePct": [
+            6.85,
+            9.217
+          ],
+          "differenceVsAdaptive": {
+            "pp": 0,
+            "paired95": [
+              0,
+              0
+            ]
+          },
+          "meanJointVisits": 0.054,
+          "meanSuccessfulPairs": 0.011,
+          "meanCrowdedVisits": 0.043,
+          "allThreePct": 0,
+          "meanFinalHP": 4.031,
+          "survivalPct": 74.65
+        },
+        "meet": {
+          "jointSharePct": 8.117,
+          "seatSharePct": [
+            4.333,
+            3.783
+          ],
+          "differenceVsAdaptive": {
+            "pp": -7.95,
+            "paired95": [
+              -10.736,
+              -5.164
+            ]
+          },
+          "meanJointVisits": 2.653,
+          "meanSuccessfulPairs": 2.209,
+          "meanCrowdedVisits": 0.444,
+          "allThreePct": 45.5,
+          "meanFinalHP": 3.263,
+          "survivalPct": 68.5
+        },
+        "leaveIfGassed": {
+          "jointSharePct": 10.3,
+          "seatSharePct": [
+            5.567,
+            4.733
+          ],
+          "differenceVsAdaptive": {
+            "pp": -5.767,
+            "paired95": [
+              -8.616,
+              -2.917
+            ]
+          },
+          "meanJointVisits": 2.063,
+          "meanSuccessfulPairs": 1.623,
+          "meanCrowdedVisits": 0.44,
+          "allThreePct": 23.8,
+          "meanFinalHP": 3.732,
+          "survivalPct": 71.75
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,437 @@
+{
+  "N": 4000,
+  "start": 9450001,
+  "cfg": {
+    "n": 10,
+    "human": false,
+    "mask": true,
+    "engineer": false,
+    "auction": true,
+    "economy": true,
+    "scout": true
+  },
+  "protocol": [
+    "Standard bot games. All living decisions in R1–5 (rush R1–6). Opportunities use available cash before other commitments. Reachable includes rope when legal. Selected means the planned destination has the affordable service.",
+    "For each paid transaction fork the exact pre-turn state, remove only that seat’s service, hold all other choices fixed for that turn, then resume normal bots. Others can react in later turns. Deltas measure one paid use versus skipping it at the same destination, conditional on payment, not enabling the whole feature or changing routes.",
+    "Rush changedDrawPct compares the ordered card names before inventory trimming. It includes a different card order and a missed draw. The skip column is zero by definition.",
+    "Bridge test: one predetermined seat per seed offers one coin when its planner wants a bridge until first reward, or declines every bid, or bids normally. Net counts only bridge rewards minus paid bids. Results include seats that never bid.",
+    "Win ties share one win. Delta with minus without in HP, percentage points, or coins. Approximate paired 95% intervals clustered by seed, no multiple testing correction. Bot play does not model negotiation."
+  ],
+  "opportunities": {
+    "rush": {
+      "decisions": 234787,
+      "affordable": 218538,
+      "reachable": 206360,
+      "selected": 93794,
+      "requested": 61615,
+      "paid": 32683,
+      "reachablePct": 87.89243,
+      "selectedOfReachablePct": 45.45164,
+      "requestedOfSelectedPct": 65.69184,
+      "paidOfRequestedPct": 53.0439
+    },
+    "boat": {
+      "decisions": 197871,
+      "affordable": 176311,
+      "reachable": 96447,
+      "selected": 1449,
+      "requested": 1449,
+      "paid": 1441,
+      "reachablePct": 48.74236,
+      "selectedOfReachablePct": 1.50238,
+      "requestedOfSelectedPct": 100,
+      "paidOfRequestedPct": 99.4479
+    },
+    "order": {
+      "decisions": 197871,
+      "affordable": 161834,
+      "reachable": 149268,
+      "selected": 147260,
+      "requested": 17932,
+      "paid": 17278,
+      "reachablePct": 75.43703,
+      "selectedOfReachablePct": 98.65477,
+      "requestedOfSelectedPct": 12.1771,
+      "paidOfRequestedPct": 96.35289
+    }
+  },
+  "bridge": {
+    "pledges": 4140,
+    "paid": 1710,
+    "rewarded": 1204,
+    "profit": 1171,
+    "neutral": 2382,
+    "loss": 447
+  },
+  "paired": {
+    "rush": {
+      "seeds": 3992,
+      "pairs": 32683,
+      "hp": {
+        "with": 4.85118,
+        "without": 4.6418,
+        "delta": 0.20937,
+        "paired95": [
+          0.18468,
+          0.23407
+        ]
+      },
+      "winPct": {
+        "with": 9.15512,
+        "without": 7.83613,
+        "delta": 1.31898,
+        "paired95": [
+          1.09274,
+          1.54522
+        ]
+      },
+      "cash": {
+        "with": 2.8654,
+        "without": 4.25368,
+        "delta": -1.38828,
+        "paired95": [
+          -1.40852,
+          -1.36803
+        ]
+      },
+      "drewPct": {
+        "with": 100,
+        "without": 79.49699,
+        "delta": 20.50301,
+        "paired95": [
+          19.9248,
+          21.08123
+        ]
+      },
+      "changedDrawPct": {
+        "with": 48.92758,
+        "without": 0,
+        "delta": 48.92758,
+        "paired95": [
+          48.36394,
+          49.49122
+        ]
+      }
+    },
+    "order": {
+      "seeds": 3994,
+      "pairs": 17278,
+      "hp": {
+        "with": 5.19186,
+        "without": 4.94114,
+        "delta": 0.25072,
+        "paired95": [
+          0.22128,
+          0.28017
+        ]
+      },
+      "winPct": {
+        "with": 11.24069,
+        "without": 9.64714,
+        "delta": 1.59355,
+        "paired95": [
+          1.25026,
+          1.93684
+        ]
+      },
+      "cash": {
+        "with": 2.78088,
+        "without": 4.01215,
+        "delta": -1.23128,
+        "paired95": [
+          -1.26393,
+          -1.19863
+        ]
+      }
+    },
+    "order:whistle": {
+      "seeds": 3414,
+      "pairs": 6978,
+      "hp": {
+        "with": 5.33964,
+        "without": 5.10218,
+        "delta": 0.23746,
+        "paired95": [
+          0.19483,
+          0.28009
+        ]
+      },
+      "winPct": {
+        "with": 11.756,
+        "without": 9.90016,
+        "delta": 1.85583,
+        "paired95": [
+          1.32347,
+          2.38819
+        ]
+      },
+      "cash": {
+        "with": 2.81814,
+        "without": 3.7485,
+        "delta": -0.93035,
+        "paired95": [
+          -0.9798,
+          -0.8809
+        ]
+      }
+    },
+    "order:flask": {
+      "seeds": 2528,
+      "pairs": 3969,
+      "hp": {
+        "with": 4.80398,
+        "without": 4.55001,
+        "delta": 0.25397,
+        "paired95": [
+          0.20104,
+          0.3069
+        ]
+      },
+      "winPct": {
+        "with": 10.6492,
+        "without": 8.40892,
+        "delta": 2.24028,
+        "paired95": [
+          1.58369,
+          2.89687
+        ]
+      },
+      "cash": {
+        "with": 2.59662,
+        "without": 4.4583,
+        "delta": -1.86168,
+        "paired95": [
+          -1.92979,
+          -1.79357
+        ]
+      }
+    },
+    "order:cloak": {
+      "seeds": 2644,
+      "pairs": 4338,
+      "hp": {
+        "with": 5.16113,
+        "without": 4.86837,
+        "delta": 0.29276,
+        "paired95": [
+          0.24345,
+          0.34208
+        ]
+      },
+      "winPct": {
+        "with": 9.32842,
+        "without": 8.69448,
+        "delta": 0.63393,
+        "paired95": [
+          0.07777,
+          1.1901
+        ]
+      },
+      "cash": {
+        "with": 2.74827,
+        "without": 4.14338,
+        "delta": -1.39511,
+        "paired95": [
+          -1.46092,
+          -1.32931
+        ]
+      }
+    },
+    "oneVsNone": {
+      "seeds": 4000,
+      "pairs": 4000,
+      "hp": {
+        "with": 5.05475,
+        "without": 5.06075,
+        "delta": -0.006,
+        "paired95": [
+          -0.03236,
+          0.02036
+        ]
+      },
+      "winPct": {
+        "with": 10.0125,
+        "without": 9.90417,
+        "delta": 0.10833,
+        "paired95": [
+          -0.16766,
+          0.38433
+        ]
+      },
+      "cash": {
+        "with": 4.87875,
+        "without": 4.67825,
+        "delta": 0.2005,
+        "paired95": [
+          0.17113,
+          0.22987
+        ]
+      },
+      "pledges": {
+        "with": 1.035,
+        "without": 0,
+        "delta": 1.035,
+        "paired95": [
+          1.01518,
+          1.05482
+        ]
+      },
+      "paid": {
+        "with": 0.4275,
+        "without": 0,
+        "delta": 0.4275,
+        "paired95": [
+          0.41127,
+          0.44373
+        ]
+      },
+      "reward": {
+        "with": 0.602,
+        "without": 0,
+        "delta": 0.602,
+        "paired95": [
+          0.57357,
+          0.63043
+        ]
+      },
+      "net": {
+        "with": 0.1745,
+        "without": 0,
+        "delta": 0.1745,
+        "paired95": [
+          0.15506,
+          0.19394
+        ]
+      }
+    },
+    "oneVsNormal": {
+      "seeds": 4000,
+      "pairs": 4000,
+      "hp": {
+        "with": 5.05475,
+        "without": 5.021,
+        "delta": 0.03375,
+        "paired95": [
+          -0.006,
+          0.0735
+        ]
+      },
+      "winPct": {
+        "with": 10.0125,
+        "without": 10.0875,
+        "delta": -0.075,
+        "paired95": [
+          -0.50097,
+          0.35097
+        ]
+      },
+      "cash": {
+        "with": 4.87875,
+        "without": 3.83575,
+        "delta": 1.043,
+        "paired95": [
+          0.98215,
+          1.10385
+        ]
+      },
+      "pledges": {
+        "with": 1.035,
+        "without": 1.1315,
+        "delta": -0.0965,
+        "paired95": [
+          -0.10729,
+          -0.08571
+        ]
+      },
+      "paid": {
+        "with": 0.4275,
+        "without": 1.91325,
+        "delta": -1.48575,
+        "paired95": [
+          -1.55452,
+          -1.41698
+        ]
+      },
+      "reward": {
+        "with": 0.602,
+        "without": 0.716,
+        "delta": -0.114,
+        "paired95": [
+          -0.12903,
+          -0.09897
+        ]
+      },
+      "net": {
+        "with": 0.1745,
+        "without": -1.19725,
+        "delta": 1.37175,
+        "paired95": [
+          1.30701,
+          1.43649
+        ]
+      }
+    },
+    "boat": {
+      "seeds": 1103,
+      "pairs": 1441,
+      "hp": {
+        "with": 4.84802,
+        "without": 4.73838,
+        "delta": 0.10965,
+        "paired95": [
+          -0.07301,
+          0.2923
+        ]
+      },
+      "winPct": {
+        "with": 5.517,
+        "without": 6.04904,
+        "delta": -0.53204,
+        "paired95": [
+          -2.04582,
+          0.98175
+        ]
+      },
+      "cash": {
+        "with": 2.98751,
+        "without": 4.67106,
+        "delta": -1.68355,
+        "paired95": [
+          -1.8216,
+          -1.54551
+        ]
+      }
+    },
+    "order:rope": {
+      "seeds": 1779,
+      "pairs": 1993,
+      "hp": {
+        "with": 5.5138,
+        "without": 5.3146,
+        "delta": 0.1992,
+        "paired95": [
+          0.05364,
+          0.34475
+        ]
+      },
+      "winPct": {
+        "with": 14.77672,
+        "without": 13.30072,
+        "delta": 1.476,
+        "paired95": [
+          -0.21433,
+          3.16633
+        ]
+      },
+      "cash": {
+        "with": 3.08831,
+        "without": 3.76116,
+        "delta": -0.67285,
+        "paired95": [
+          -0.78588,
+          -0.55983
+        ]
+      }
+    }
+  }
+}

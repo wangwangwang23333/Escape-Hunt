@@ -55,33 +55,33 @@
 .mobile .launch>h1{margin-top:0}
 .mobile .launch>h1+p{font-size:14px;margin-top:0}
 @media(min-width:716px) and (max-width:950px){
-  .df-lobby[data-game=forest] .hero{min-height:132px}
-  .df-lobby[data-game=forest] .bot-tools{width:auto;margin-left:auto}
-  .df-lobby[data-game=forest] .slots{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .df-lobby:is([data-game=forest],[data-map=twins]) .hero{min-height:132px}
+  .df-lobby:is([data-game=forest],[data-map=twins]) .bot-tools{width:auto;margin-left:auto}
+  .df-lobby:is([data-game=forest],[data-map=twins]) .slots{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(max-width:715px){
-  .df-lobby[data-game=forest] .slots{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .df-lobby:is([data-game=forest],[data-map=twins]) .slots{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:950px){
-  .df-lobby[data-game=forest] .person.filled{
+  .df-lobby:is([data-game=forest],[data-map=twins]) .person.filled{
     display:grid;grid-template-columns:34px auto 1fr;gap:1px 5px;padding:5px 7px
   }
-  .df-lobby[data-game=forest] .person>.avatar{grid-row:1/3;width:34px}
-  .df-lobby[data-game=forest] .person .df-name{
+  .df-lobby:is([data-game=forest],[data-map=twins]) .person>.avatar{grid-row:1/3;width:34px}
+  .df-lobby:is([data-game=forest],[data-map=twins]) .person .df-name{
     grid-column:2/4;grid-row:1;display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden
   }
-  .df-lobby[data-game=forest] .person em .ico{display:none}
+  .df-lobby:is([data-game=forest],[data-map=twins]) .person em .ico{display:none}
 }
 @media(min-width:951px){
-  .df-lobby[data-game=forest] .slots{grid-template-columns:repeat(var(--seat-columns),minmax(0,1fr))}
+  .df-lobby:is([data-game=forest],[data-map=twins]) .slots{grid-template-columns:repeat(var(--seat-columns),minmax(0,1fr))}
 }
 @media(min-width:951px) and (max-width:1200px){
-  .df-lobby[data-game=forest] .slots:has(>:nth-child(11)){grid-template-columns:repeat(5,minmax(0,1fr))}
+  .df-lobby:is([data-game=forest],[data-map=twins]) .slots:has(>:nth-child(11)){grid-template-columns:repeat(5,minmax(0,1fr))}
 }
 @media(min-width:1201px){
-  .df-lobby[data-game=forest] .slots:has(>:nth-child(11)) .person.filled{padding-inline:.54vw;column-gap:.36vw}
-  .df-lobby[data-game=forest] .slots:has(>:nth-child(11)) .person>.avatar{width:clamp(30px,2.65vw,52px)}
-  .df-lobby[data-game=forest] .slots:has(>:nth-child(11)) .person em .ico{display:none}
+  .df-lobby:is([data-game=forest],[data-map=twins]) .slots:has(>:nth-child(11)) .person.filled{padding-inline:.54vw;column-gap:.36vw}
+  .df-lobby:is([data-game=forest],[data-map=twins]) .slots:has(>:nth-child(11)) .person>.avatar{width:clamp(30px,2.65vw,52px)}
+  .df-lobby:is([data-game=forest],[data-map=twins]) .slots:has(>:nth-child(11)) .person em .ico{display:none}
 }
 @media(min-width:951px){
   .df-lobby[data-game=starwar] .slots{grid-template-columns:repeat(3,minmax(0,1fr))}

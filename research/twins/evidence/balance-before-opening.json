@@ -1,0 +1,923 @@
+{
+  "N": 3600,
+  "offset": 17620001,
+  "games": 168300,
+  "protocol": [
+    "Power/speed/capacity. Same seed, seat 1 only. Hold starting room, style, gear, opponents and public schedules fixed at setup. Everyone replans from round 1. One commemorative coin in all arms. The grid and engineer arms use separate seeds.",
+    "Old: only speed 5 dodges. New: speed 4 or higher gains one extra point of dodge after walking across; speed 5 gains 1 and 6+ gains 2 even locally. Bot crossing preferences reflect the applicable dodge. Opponents use identical free-build pools in both arms.",
+    "Win is one share divided among tied champions. Zero credit for all-dead games. hpOnlyPct rescores fixed moves with no power tiebreak. Paired unadjusted 95% intervals, percentage points. Whole percentages describe simulations, not human skill.",
+    "The 55-build screen is exploratory. The engineer arm has no auctions and lets seat 1 add bridges. This is not a comparison of the effect of money alone."
+  ],
+  "results": [
+    {
+      "n": 6,
+      "mode": "coins",
+      "start": 17620001,
+      "count": 3600,
+      "games": 36000,
+      "entries": {
+        "5/3/2": {
+          "winPct": 19.426,
+          "hp": 6.183,
+          "hpOnlyPct": 14.889,
+          "deadPct": 5.417,
+          "allDead": 0
+        },
+        "5/3/2@old": {
+          "winPct": 21.972,
+          "hp": 6.17,
+          "hpOnlyPct": 17.969,
+          "deadPct": 5.389,
+          "allDead": 0
+        },
+        "4/4/2": {
+          "winPct": 19.468,
+          "hp": 6.535,
+          "hpOnlyPct": 18.375,
+          "deadPct": 4.972,
+          "allDead": 0
+        },
+        "4/4/2@old": {
+          "winPct": 19.667,
+          "hp": 6.201,
+          "hpOnlyPct": 18.857,
+          "deadPct": 6.583,
+          "allDead": 0
+        },
+        "3/5/2": {
+          "winPct": 18.421,
+          "hp": 6.716,
+          "hpOnlyPct": 21.583,
+          "deadPct": 5.222,
+          "allDead": 0
+        },
+        "3/5/2@old": {
+          "winPct": 19.799,
+          "hp": 6.714,
+          "hpOnlyPct": 24.174,
+          "deadPct": 4.889,
+          "allDead": 0
+        },
+        "4/3/3": {
+          "winPct": 18.433,
+          "hp": 6.217,
+          "hpOnlyPct": 17.087,
+          "deadPct": 7,
+          "allDead": 0
+        },
+        "2/6/2": {
+          "winPct": 17.125,
+          "hp": 6.952,
+          "hpOnlyPct": 23.914,
+          "deadPct": 3.861,
+          "allDead": 0
+        },
+        "6/2/2": {
+          "winPct": 8.611,
+          "hp": 4.682,
+          "hpOnlyPct": 6.193,
+          "deadPct": 8.389,
+          "allDead": 0
+        },
+        "6/3/1": {
+          "winPct": 10.889,
+          "hp": 5.196,
+          "hpOnlyPct": 7.188,
+          "deadPct": 6.444,
+          "allDead": 0
+        }
+      },
+      "gaps": {
+        "old": {
+          "range": 2.306,
+          "slowVsMid": {
+            "pp": 2.306,
+            "paired95": [
+              0.609,
+              4.002
+            ]
+          },
+          "slowVsFast": {
+            "pp": 2.174,
+            "paired95": [
+              0.451,
+              3.896
+            ]
+          },
+          "midVsFast": {
+            "pp": -0.132,
+            "paired95": [
+              -1.813,
+              1.549
+            ]
+          }
+        },
+        "now": {
+          "range": 1.046,
+          "slowVsMid": {
+            "pp": -0.042,
+            "paired95": [
+              -1.679,
+              1.596
+            ]
+          },
+          "slowVsFast": {
+            "pp": 1.005,
+            "paired95": [
+              -0.665,
+              2.674
+            ]
+          },
+          "midVsFast": {
+            "pp": 1.046,
+            "paired95": [
+              -0.586,
+              2.678
+            ]
+          }
+        },
+        "slowVsMidChange": {
+          "pp": -2.347,
+          "paired95": [
+            -4.011,
+            -0.683
+          ]
+        }
+      }
+    },
+    {
+      "n": 10,
+      "mode": "coins",
+      "start": 17620001,
+      "count": 3600,
+      "games": 36000,
+      "entries": {
+        "5/3/2": {
+          "winPct": 11.884,
+          "hp": 5.123,
+          "hpOnlyPct": 9.067,
+          "deadPct": 11.222,
+          "allDead": 0
+        },
+        "5/3/2@old": {
+          "winPct": 14.222,
+          "hp": 5.04,
+          "hpOnlyPct": 11.275,
+          "deadPct": 11.583,
+          "allDead": 0
+        },
+        "4/4/2": {
+          "winPct": 12.884,
+          "hp": 5.186,
+          "hpOnlyPct": 12.143,
+          "deadPct": 14.5,
+          "allDead": 0
+        },
+        "4/4/2@old": {
+          "winPct": 11.088,
+          "hp": 4.668,
+          "hpOnlyPct": 11.197,
+          "deadPct": 17.583,
+          "allDead": 0
+        },
+        "3/5/2": {
+          "winPct": 11.12,
+          "hp": 5.321,
+          "hpOnlyPct": 13.073,
+          "deadPct": 12.444,
+          "allDead": 0
+        },
+        "3/5/2@old": {
+          "winPct": 12.157,
+          "hp": 5.277,
+          "hpOnlyPct": 15.288,
+          "deadPct": 13.194,
+          "allDead": 0
+        },
+        "4/3/3": {
+          "winPct": 10.405,
+          "hp": 4.803,
+          "hpOnlyPct": 9.494,
+          "deadPct": 15.833,
+          "allDead": 0
+        },
+        "2/6/2": {
+          "winPct": 11.222,
+          "hp": 5.636,
+          "hpOnlyPct": 15.75,
+          "deadPct": 10.306,
+          "allDead": 0
+        },
+        "6/2/2": {
+          "winPct": 6.417,
+          "hp": 4.096,
+          "hpOnlyPct": 4.49,
+          "deadPct": 12.944,
+          "allDead": 0
+        },
+        "6/3/1": {
+          "winPct": 8.639,
+          "hp": 4.494,
+          "hpOnlyPct": 5.612,
+          "deadPct": 12.889,
+          "allDead": 0
+        }
+      },
+      "gaps": {
+        "old": {
+          "range": 3.134,
+          "slowVsMid": {
+            "pp": 3.134,
+            "paired95": [
+              1.701,
+              4.568
+            ]
+          },
+          "slowVsFast": {
+            "pp": 2.065,
+            "paired95": [
+              0.592,
+              3.537
+            ]
+          },
+          "midVsFast": {
+            "pp": -1.069,
+            "paired95": [
+              -2.462,
+              0.323
+            ]
+          }
+        },
+        "now": {
+          "range": 1.764,
+          "slowVsMid": {
+            "pp": -1,
+            "paired95": [
+              -2.386,
+              0.386
+            ]
+          },
+          "slowVsFast": {
+            "pp": 0.764,
+            "paired95": [
+              -0.63,
+              2.158
+            ]
+          },
+          "midVsFast": {
+            "pp": 1.764,
+            "paired95": [
+              0.374,
+              3.154
+            ]
+          }
+        },
+        "slowVsMidChange": {
+          "pp": -4.134,
+          "paired95": [
+            -5.677,
+            -2.592
+          ]
+        }
+      }
+    },
+    {
+      "n": 14,
+      "mode": "coins",
+      "start": 17620001,
+      "count": 3600,
+      "games": 36000,
+      "entries": {
+        "5/3/2": {
+          "winPct": 9.382,
+          "hp": 4.357,
+          "hpOnlyPct": 7.207,
+          "deadPct": 17.333,
+          "allDead": 0
+        },
+        "5/3/2@old": {
+          "winPct": 10.532,
+          "hp": 4.18,
+          "hpOnlyPct": 8.467,
+          "deadPct": 19.306,
+          "allDead": 0
+        },
+        "4/4/2": {
+          "winPct": 8.074,
+          "hp": 4.063,
+          "hpOnlyPct": 7.985,
+          "deadPct": 23.639,
+          "allDead": 0
+        },
+        "4/4/2@old": {
+          "winPct": 6.954,
+          "hp": 3.51,
+          "hpOnlyPct": 7.04,
+          "deadPct": 27.972,
+          "allDead": 0
+        },
+        "3/5/2": {
+          "winPct": 7.38,
+          "hp": 4.215,
+          "hpOnlyPct": 9.1,
+          "deadPct": 21.944,
+          "allDead": 0
+        },
+        "3/5/2@old": {
+          "winPct": 8.208,
+          "hp": 4.103,
+          "hpOnlyPct": 10.291,
+          "deadPct": 22.75,
+          "allDead": 0
+        },
+        "4/3/3": {
+          "winPct": 5.065,
+          "hp": 3.761,
+          "hpOnlyPct": 5.206,
+          "deadPct": 24.028,
+          "allDead": 0
+        },
+        "2/6/2": {
+          "winPct": 7.329,
+          "hp": 4.449,
+          "hpOnlyPct": 10.385,
+          "deadPct": 20,
+          "allDead": 0
+        },
+        "6/2/2": {
+          "winPct": 5.278,
+          "hp": 3.611,
+          "hpOnlyPct": 3.462,
+          "deadPct": 17.472,
+          "allDead": 0
+        },
+        "6/3/1": {
+          "winPct": 6.694,
+          "hp": 3.971,
+          "hpOnlyPct": 4.569,
+          "deadPct": 18,
+          "allDead": 0
+        }
+      },
+      "gaps": {
+        "old": {
+          "range": 3.579,
+          "slowVsMid": {
+            "pp": 3.579,
+            "paired95": [
+              2.359,
+              4.799
+            ]
+          },
+          "slowVsFast": {
+            "pp": 2.324,
+            "paired95": [
+              1.051,
+              3.597
+            ]
+          },
+          "midVsFast": {
+            "pp": -1.255,
+            "paired95": [
+              -2.406,
+              -0.103
+            ]
+          }
+        },
+        "now": {
+          "range": 2.002,
+          "slowVsMid": {
+            "pp": 1.308,
+            "paired95": [
+              0.109,
+              2.507
+            ]
+          },
+          "slowVsFast": {
+            "pp": 2.002,
+            "paired95": [
+              0.789,
+              3.216
+            ]
+          },
+          "midVsFast": {
+            "pp": 0.694,
+            "paired95": [
+              -0.451,
+              1.84
+            ]
+          }
+        },
+        "slowVsMidChange": {
+          "pp": -2.271,
+          "paired95": [
+            -3.703,
+            -0.839
+          ]
+        }
+      }
+    },
+    {
+      "n": 10,
+      "mode": "grid",
+      "start": 17623601,
+      "count": 900,
+      "games": 49500,
+      "entries": {
+        "9/1/0": {
+          "winPct": 0.111,
+          "hp": 1.489,
+          "hpOnlyPct": 0.028,
+          "deadPct": 39.556,
+          "allDead": 0
+        },
+        "8/1/1": {
+          "winPct": 0.333,
+          "hp": 2.114,
+          "hpOnlyPct": 0.148,
+          "deadPct": 31.111,
+          "allDead": 0
+        },
+        "7/1/2": {
+          "winPct": 2.778,
+          "hp": 2.887,
+          "hpOnlyPct": 1.689,
+          "deadPct": 23.556,
+          "allDead": 0
+        },
+        "6/1/3": {
+          "winPct": 3.778,
+          "hp": 3.16,
+          "hpOnlyPct": 2.667,
+          "deadPct": 23.333,
+          "allDead": 0
+        },
+        "5/1/4": {
+          "winPct": 4.278,
+          "hp": 3.13,
+          "hpOnlyPct": 3.139,
+          "deadPct": 25.222,
+          "allDead": 0
+        },
+        "4/1/5": {
+          "winPct": 2.194,
+          "hp": 2.792,
+          "hpOnlyPct": 2.074,
+          "deadPct": 29.111,
+          "allDead": 0
+        },
+        "3/1/6": {
+          "winPct": 1.111,
+          "hp": 2.39,
+          "hpOnlyPct": 1.333,
+          "deadPct": 34.111,
+          "allDead": 0
+        },
+        "2/1/7": {
+          "winPct": 0.667,
+          "hp": 1.99,
+          "hpOnlyPct": 0.944,
+          "deadPct": 42.778,
+          "allDead": 0
+        },
+        "1/1/8": {
+          "winPct": 0.333,
+          "hp": 1.681,
+          "hpOnlyPct": 0.537,
+          "deadPct": 49.333,
+          "allDead": 0
+        },
+        "0/1/9": {
+          "winPct": 0.111,
+          "hp": 1.499,
+          "hpOnlyPct": 0.315,
+          "deadPct": 52.111,
+          "allDead": 0
+        },
+        "8/2/0": {
+          "winPct": 1.111,
+          "hp": 2.992,
+          "hpOnlyPct": 0.759,
+          "deadPct": 15.889,
+          "allDead": 0
+        },
+        "7/2/1": {
+          "winPct": 1.556,
+          "hp": 3.099,
+          "hpOnlyPct": 0.874,
+          "deadPct": 19.333,
+          "allDead": 0
+        },
+        "6/2/2": {
+          "winPct": 6.222,
+          "hp": 3.963,
+          "hpOnlyPct": 4,
+          "deadPct": 16.556,
+          "allDead": 0
+        },
+        "5/2/3": {
+          "winPct": 7.722,
+          "hp": 4.397,
+          "hpOnlyPct": 6.065,
+          "deadPct": 13.889,
+          "allDead": 0
+        },
+        "4/2/4": {
+          "winPct": 6,
+          "hp": 4.056,
+          "hpOnlyPct": 5.102,
+          "deadPct": 19,
+          "allDead": 0
+        },
+        "3/2/5": {
+          "winPct": 3.222,
+          "hp": 3.419,
+          "hpOnlyPct": 3.898,
+          "deadPct": 26.444,
+          "allDead": 0
+        },
+        "2/2/6": {
+          "winPct": 1.556,
+          "hp": 2.769,
+          "hpOnlyPct": 2.472,
+          "deadPct": 35.444,
+          "allDead": 0
+        },
+        "1/2/7": {
+          "winPct": 1.333,
+          "hp": 2.29,
+          "hpOnlyPct": 2.046,
+          "deadPct": 43,
+          "allDead": 0
+        },
+        "0/2/8": {
+          "winPct": 1.111,
+          "hp": 1.948,
+          "hpOnlyPct": 1.713,
+          "deadPct": 48.556,
+          "allDead": 0
+        },
+        "7/3/0": {
+          "winPct": 9.333,
+          "hp": 5.257,
+          "hpOnlyPct": 5.87,
+          "deadPct": 6,
+          "allDead": 0
+        },
+        "6/3/1": {
+          "winPct": 8.333,
+          "hp": 4.639,
+          "hpOnlyPct": 5.433,
+          "deadPct": 10.889,
+          "allDead": 0
+        },
+        "5/3/2": {
+          "winPct": 11.944,
+          "hp": 5.216,
+          "hpOnlyPct": 9.152,
+          "deadPct": 9.667,
+          "allDead": 0
+        },
+        "4/3/3": {
+          "winPct": 9.185,
+          "hp": 4.906,
+          "hpOnlyPct": 9.315,
+          "deadPct": 14.556,
+          "allDead": 0
+        },
+        "3/3/4": {
+          "winPct": 6.463,
+          "hp": 4.06,
+          "hpOnlyPct": 7.509,
+          "deadPct": 23.333,
+          "allDead": 0
+        },
+        "2/3/5": {
+          "winPct": 2.667,
+          "hp": 2.942,
+          "hpOnlyPct": 3.769,
+          "deadPct": 35.333,
+          "allDead": 0
+        },
+        "1/3/6": {
+          "winPct": 1.333,
+          "hp": 2.142,
+          "hpOnlyPct": 1.87,
+          "deadPct": 45,
+          "allDead": 0
+        },
+        "0/3/7": {
+          "winPct": 0.778,
+          "hp": 1.624,
+          "hpOnlyPct": 1.102,
+          "deadPct": 54,
+          "allDead": 0
+        },
+        "6/4/0": {
+          "winPct": 15.889,
+          "hp": 5.747,
+          "hpOnlyPct": 10.757,
+          "deadPct": 7.111,
+          "allDead": 0
+        },
+        "5/4/1": {
+          "winPct": 9.074,
+          "hp": 4.759,
+          "hpOnlyPct": 6.815,
+          "deadPct": 12.222,
+          "allDead": 0
+        },
+        "4/4/2": {
+          "winPct": 12.426,
+          "hp": 5.109,
+          "hpOnlyPct": 11.891,
+          "deadPct": 14.667,
+          "allDead": 0
+        },
+        "3/4/3": {
+          "winPct": 8.222,
+          "hp": 4.447,
+          "hpOnlyPct": 9.424,
+          "deadPct": 19.222,
+          "allDead": 0
+        },
+        "2/4/4": {
+          "winPct": 4.722,
+          "hp": 3.537,
+          "hpOnlyPct": 7.063,
+          "deadPct": 28.333,
+          "allDead": 0
+        },
+        "1/4/5": {
+          "winPct": 2.778,
+          "hp": 2.568,
+          "hpOnlyPct": 4.087,
+          "deadPct": 41.778,
+          "allDead": 0
+        },
+        "0/4/6": {
+          "winPct": 2.222,
+          "hp": 1.91,
+          "hpOnlyPct": 3.133,
+          "deadPct": 53,
+          "allDead": 0
+        },
+        "5/5/0": {
+          "winPct": 17.759,
+          "hp": 6.071,
+          "hpOnlyPct": 13.361,
+          "deadPct": 7.333,
+          "allDead": 0
+        },
+        "4/5/1": {
+          "winPct": 9.574,
+          "hp": 5.013,
+          "hpOnlyPct": 8.911,
+          "deadPct": 12.111,
+          "allDead": 0
+        },
+        "3/5/2": {
+          "winPct": 11.602,
+          "hp": 5.362,
+          "hpOnlyPct": 14.239,
+          "deadPct": 12.889,
+          "allDead": 0
+        },
+        "2/5/3": {
+          "winPct": 7.222,
+          "hp": 4.549,
+          "hpOnlyPct": 10.272,
+          "deadPct": 18.667,
+          "allDead": 0
+        },
+        "1/5/4": {
+          "winPct": 4.889,
+          "hp": 3.631,
+          "hpOnlyPct": 7.267,
+          "deadPct": 29.222,
+          "allDead": 0
+        },
+        "0/5/5": {
+          "winPct": 2.889,
+          "hp": 2.661,
+          "hpOnlyPct": 4.13,
+          "deadPct": 40,
+          "allDead": 0
+        },
+        "4/6/0": {
+          "winPct": 15.093,
+          "hp": 6.293,
+          "hpOnlyPct": 14.42,
+          "deadPct": 4.778,
+          "allDead": 0
+        },
+        "3/6/1": {
+          "winPct": 5.537,
+          "hp": 4.82,
+          "hpOnlyPct": 7.513,
+          "deadPct": 12.556,
+          "allDead": 0
+        },
+        "2/6/2": {
+          "winPct": 8.944,
+          "hp": 5.364,
+          "hpOnlyPct": 13.328,
+          "deadPct": 9.889,
+          "allDead": 0
+        },
+        "1/6/3": {
+          "winPct": 8,
+          "hp": 4.936,
+          "hpOnlyPct": 11.398,
+          "deadPct": 13.556,
+          "allDead": 0
+        },
+        "0/6/4": {
+          "winPct": 4.556,
+          "hp": 3.799,
+          "hpOnlyPct": 6.75,
+          "deadPct": 22.111,
+          "allDead": 0
+        },
+        "3/7/0": {
+          "winPct": 13.704,
+          "hp": 6.291,
+          "hpOnlyPct": 16.128,
+          "deadPct": 5.889,
+          "allDead": 0
+        },
+        "2/7/1": {
+          "winPct": 4.722,
+          "hp": 4.39,
+          "hpOnlyPct": 6.902,
+          "deadPct": 16.556,
+          "allDead": 0
+        },
+        "1/7/2": {
+          "winPct": 7.444,
+          "hp": 4.733,
+          "hpOnlyPct": 9.991,
+          "deadPct": 15.556,
+          "allDead": 0
+        },
+        "0/7/3": {
+          "winPct": 5.889,
+          "hp": 3.882,
+          "hpOnlyPct": 7.583,
+          "deadPct": 23.444,
+          "allDead": 0
+        },
+        "2/8/0": {
+          "winPct": 9.389,
+          "hp": 6.051,
+          "hpOnlyPct": 13.985,
+          "deadPct": 7.111,
+          "allDead": 0
+        },
+        "1/8/1": {
+          "winPct": 1.667,
+          "hp": 3.306,
+          "hpOnlyPct": 2.926,
+          "deadPct": 27.444,
+          "allDead": 0
+        },
+        "0/8/2": {
+          "winPct": 3.111,
+          "hp": 3.442,
+          "hpOnlyPct": 5.217,
+          "deadPct": 27.444,
+          "allDead": 0
+        },
+        "1/9/0": {
+          "winPct": 7.889,
+          "hp": 5.179,
+          "hpOnlyPct": 11.078,
+          "deadPct": 11.556,
+          "allDead": 0
+        },
+        "0/9/1": {
+          "winPct": 1.222,
+          "hp": 2.302,
+          "hpOnlyPct": 1.856,
+          "deadPct": 39.889,
+          "allDead": 0
+        },
+        "0/10/0": {
+          "winPct": 3.667,
+          "hp": 3.897,
+          "hpOnlyPct": 5.539,
+          "deadPct": 22.222,
+          "allDead": 0
+        }
+      }
+    },
+    {
+      "n": 10,
+      "mode": "engineer",
+      "start": 17627201,
+      "count": 1800,
+      "games": 10800,
+      "entries": {
+        "5/3/2": {
+          "winPct": 13.046,
+          "hp": 5.229,
+          "hpOnlyPct": 9.981,
+          "deadPct": 11.278,
+          "allDead": 0
+        },
+        "5/3/2@old": {
+          "winPct": 15.199,
+          "hp": 5.177,
+          "hpOnlyPct": 12.206,
+          "deadPct": 10.556,
+          "allDead": 0
+        },
+        "4/4/2": {
+          "winPct": 12.88,
+          "hp": 5.212,
+          "hpOnlyPct": 12.131,
+          "deadPct": 14.389,
+          "allDead": 0
+        },
+        "4/4/2@old": {
+          "winPct": 10.176,
+          "hp": 4.605,
+          "hpOnlyPct": 10.269,
+          "deadPct": 17.667,
+          "allDead": 0
+        },
+        "3/5/2": {
+          "winPct": 12.231,
+          "hp": 5.436,
+          "hpOnlyPct": 14.401,
+          "deadPct": 12.722,
+          "allDead": 0
+        },
+        "3/5/2@old": {
+          "winPct": 14.019,
+          "hp": 5.368,
+          "hpOnlyPct": 17.428,
+          "deadPct": 13.222,
+          "allDead": 0
+        }
+      },
+      "gaps": {
+        "old": {
+          "range": 5.023,
+          "slowVsMid": {
+            "pp": 5.023,
+            "paired95": [
+              3.045,
+              7.001
+            ]
+          },
+          "slowVsFast": {
+            "pp": 1.181,
+            "paired95": [
+              -1.053,
+              3.414
+            ]
+          },
+          "midVsFast": {
+            "pp": -3.843,
+            "paired95": [
+              -5.849,
+              -1.836
+            ]
+          }
+        },
+        "now": {
+          "range": 0.815,
+          "slowVsMid": {
+            "pp": 0.167,
+            "paired95": [
+              -1.874,
+              2.207
+            ]
+          },
+          "slowVsFast": {
+            "pp": 0.815,
+            "paired95": [
+              -1.244,
+              2.874
+            ]
+          },
+          "midVsFast": {
+            "pp": 0.648,
+            "paired95": [
+              -1.343,
+              2.639
+            ]
+          }
+        },
+        "slowVsMidChange": {
+          "pp": -4.856,
+          "paired95": [
+            -7.054,
+            -2.659
+          ]
+        }
+      }
+    }
+  ]
+}

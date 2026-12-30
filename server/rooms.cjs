@@ -3,7 +3,11 @@ const exchange = require('./forced-exchange.cjs');
 
 const { randomBytes, randomInt, randomUUID } = require('node:crypto');
 const sheets = require('./sheets.cjs');
+const initiative = require('./initiative.cjs');
+const {shuffle} = initiative;
 const {roster} = require('./roster.cjs');
+const twins = require('./twins.cjs');
+const {validTwinRules} = require('../public/twin-rules.js');
 const flow = require('./flow.cjs');
 const {setClock, restoreClock, adjustClock} = require('./clock.cjs');
 const {escapeTimes:DEFAULT_TIMES, openingSeconds:OPENING_TIME, escapeTimeRange, inRange, remainingAt} = require('../public/match-clock.js');
@@ -119,6 +123,7 @@ function project(room, me) {
       .filter(r => !r.approved && r.expires > Date.now())
       .map(({id, seat, expires}) => ({id, seat, expires})) } : {})
   };
+  if (twins.selected(room)) return twins.project(room,base);
   if (room.gameId === ESCAPE_HUNT) return projectEscapeHunt(room, me, base);
   if (room.gameId === FOREST) {
     base.forestRules = room.prefs?.forest ?? defaultForestRules;
@@ -186,7 +191,7 @@ function projectEscapeHunt(room, me, base) {
 }
 
 function checkSeat(room, seat) {
-  const {maxSeats} = getGame(room.gameId);
+  const {maxSeats} = twins.roomGame(room);
   check(Number.isInteger(seat) && seat >= 1 && seat <= maxSeats, '请选择 1 至 ' + maxSeats + ' 号座位');
 }
 
@@ -197,7 +202,7 @@ function findSeat(room, seat, id) {
     while (taken.has(seat)) seat++;
   }
   checkSeat(room, seat);
-  if (room.gameId === FOREST) check(seat <= room.capacity, '请选择 1 至 ' + room.capacity + ' 号座位');
+  if (room.gameId === FOREST || twins.selected(room)) check(seat <= room.capacity, '请选择 1 至 ' + room.capacity + ' 号座位');
   check(!taken.has(seat), '这个座位刚被选走，请换一个', 409);
   return seat;
 }
@@ -226,7 +231,7 @@ function join(room, data) {
 // Automated seats have public IDs, but no device key, PIN or private notes.
 function addBots(room, data) {
   requirePhase(room, 'lobby');
-  check(getGame(room.gameId).independentBots || room.players.size, '请至少一位真人入座后再添加人机', 409);
+  check(twins.roomGame(room).independentBots || room.players.size, '请至少一位真人入座后再添加人机', 409);
   check(roster(room).length < room.capacity, '房间已满', 409);
   const fill = data.type === 'fillBots';
   do {
@@ -236,7 +241,7 @@ function addBots(room, data) {
     for (let i = 2; roster(room).some(p => p.name === name); i++) name = base + i;
     room.examples.push({id:randomUUID(), name, seat, ready:true, score:0, bot:true});
   } while (fill && roster(room).length < room.capacity);
-  if (!getGame(room.gameId).independentBots) clearSteps(room);
+  if (!twins.roomGame(room).independentBots) clearSteps(room);
 }
 
 function revokeKeys(room, id) {
@@ -245,7 +250,7 @@ function revokeKeys(room, id) {
   }
   if (room.pins.has(id)) {
     room.retiredPins.push(room.pins.get(id));
-    if (room.retiredPins.length > getGame(room.gameId).maxSeats * 2) room.retiredPins.shift();
+    if (room.retiredPins.length > twins.roomGame(room).maxSeats * 2) room.retiredPins.shift();
     room.pins.delete(id);
   }
 }
@@ -269,11 +274,11 @@ function remove(room, id) {
   const bot = room.examples.findIndex(p => p.bot && p.id === id);
   if (bot !== -1) {
     room.examples.splice(bot, 1);
-    if (!getGame(room.gameId).independentBots) clearSteps(room);
+    if (!twins.roomGame(room).independentBots) clearSteps(room);
     return;
   }
   check(room.players.delete(id), '该玩家已离开', 409);
-  if (!getGame(room.gameId).independentBots && !room.players.size) room.examples = [];
+  if (!twins.roomGame(room).independentBots && !room.players.size) room.examples = [];
   room.personal.delete(id);
   clearSteps(room);
   revokeKeys(room, id);
@@ -381,17 +386,9 @@ function requirePhase(room, ...phases) {
   check(phases.includes(room.phase), '房间状态已更新，请重试', 409);
 }
 
-function shuffle(items) {
-  for (let i = items.length - 1; i > 0; i--) {
-    const j = randomInt(i + 1);
-    [items[i], items[j]] = [items[j], items[i]];
-  }
-  return items;
-}
-
 function reset(room) {
   Object.assign(room, {
-    capacity: room.capacity ?? getGame(room.gameId).defaultCapacity,
+    capacity: room.capacity ?? twins.roomGame(room).defaultCapacity,
     phase: 'lobby', round: 0, rounds: room.gameId === ESCAPE_HUNT ? 6 : 0, order: [], current: null, finished: [],
     guided: false, step: 0, sheets: new Map(), report: [], hazards: [], game: {},
     deadline: null, remaining: null, durations: {...DEFAULT_TIMES},
@@ -425,10 +422,7 @@ function enter(room, phase, current = null, paused = room.game.autoAdvance && ro
 function beginDeal(room) {
   const seats=roster(room).map(p=>p.seat);
   room.order=seats;
-  room.game.initiative={
-    pending:true, openedAt:room.version+1, revealed:[],
-    deck:shuffle(seats.map((_,i)=>i+1))
-  };
+  room.game.initiative=initiative.deal(room);
   enter(room,'talk');
 }
 function takeInitiative(room,me,data) {
@@ -438,25 +432,9 @@ function takeInitiative(room,me,data) {
   check(Number.isSafeInteger(data.expectedVersion) && data.expectedVersion>=draw.openedAt &&
     data.expectedVersion<=room.version && (!host || data.expectedVersion===room.version),
     '房间已更新，请核对顺位卡',409);
-  const all=roster(room);
-  const missing=p=>!draw.revealed.some(row=>row.seat===p.seat);
-  function flip(p,back) {
-    check(Number.isInteger(back)&&back>=0&&back<draw.deck.length,'请选择有效的顺位牌背');
-    check(!draw.revealed.some(row=>row.back===back),'这张牌已被抽走，请另选一张',409);
-    draw.revealed.push({seat:p.seat,back,rank:draw.deck[back]});
-  }
-  if(!host){
-    const player=room.players.get(me);
-    check(player && missing(player),'你已抽过本轮顺位卡',409);
-    flip(player,data.back);
-  }
-  if(!host && all.some(p=>!p.bot && missing(p)))return;
-  // Leave every back available to the humans before dealing the remainder
-  // to bots. Host recovery fills only outstanding seats.
-  const remaining=draw.deck.map((_,i)=>i).filter(i=>!draw.revealed.some(r=>r.back===i));
-  for(const p of all.filter(missing))flip(p,remaining.shift());
-  room.order=draw.revealed.slice().sort((a,b)=>a.rank-b.rank).map(row=>row.seat);
-  draw.pending=false;
+  const order=initiative.draw(room,draw,me,data.back);
+  if(!order)return;
+  room.order=order;
   enter(room,'talk',null,room.remaining!==null);
   botDiscussion(room);
 }
@@ -535,17 +513,24 @@ function readSettings(room, prefs) {
     return {plaza:prefs.plaza};
   }
   check(prefs && typeof prefs.guided === 'boolean' && typeof prefs.showJobs === 'boolean', '请确认主持模式和职业公开设置');
-  const {guided, rounds, opening, showJobs, showJobSeats, plaza} = prefs;
+  const {guided, rounds, opening, showJobs, showJobSeats, plaza, map} = prefs;
+  const dual = map === 'twins';
+  check(map === undefined || map === 'classic' || dual, '请选择有效的地图');
+  if (dual || prefs.twins !== undefined) check(validTwinRules(prefs.twins), '请核对双塔机制设置');
+  if (dual) check(guided && rounds === 6 && typeof prefs.autoAdvance === 'boolean', '双塔逃生为 6 轮，请核对自动推进设置');
+  if (!dual && twins.selected(room)) check(room.players.size || !room.examples.length,
+    '经典地图需要真人入座，请先移除人机或邀请玩家', 409);
   check(plaza === undefined || typeof plaza === 'boolean', '请确认是否开启游戏大厅');
   check(showJobSeats === undefined || typeof showJobSeats === 'boolean', '请确认是否公开每位玩家的职业');
   check(guided || !room.examples.length, '人机需要职业版模式，请先移除人机', 409);
   check(Number.isInteger(rounds) && rounds >= 1 && rounds <= 12, '轮数须为 1 至 12 的整数');
   check(opening !== undefined, '请填写首轮准备时长');
   const durations = readDurations(prefs, true);
-  const jobs = readJobs(prefs.jobs, roster(room).length, guided);
+  const jobs = readJobs(prefs.jobs, dual ? 0 : roster(room).length, guided);
   check(jobs.join('\n').length <= 1600, '候选职业清单过长');
   check(!guided || jobs.every(sheets.knownJob), '候选职业须使用手册中的名称');
   return {guided, rounds, ...durations, jobs, showJobs, ...readBotSettings(prefs), ...flow.options(prefs),
+    ...(map ? {map} : {}), ...(prefs.twins ? {twins:prefs.twins} : {}),
     ...(plaza===undefined ? {} : {plaza}),
     ...(showJobSeats === undefined ? {} : {showJobSeats:showJobs && showJobSeats})};
 }
@@ -714,7 +699,7 @@ function rewind(room, backwards) {
   check(step, backwards ? '没有可撤销的操作' : '没有可重做的操作', 409);
   check((step.gameId ?? DEFAULT_GAME) === room.gameId && !Object.hasOwn(step.flow, 'gameId'),
     '该记录与当前游戏不符，无法恢复', 409);
-  const resize = room.gameId === FOREST && ['settings','capacity'].includes(step.type);
+  const resize = (room.gameId === FOREST || twins.selected(room) || step.flow.prefs?.map === 'twins') && ['settings','capacity'].includes(step.type);
   check(step.participants.length === room.players.size &&
     step.participants.every(p => resize ? room.players.has(p.id) : room.players.get(p.id)?.seat === p.seat), '座位已变，无法恢复这一步', 409);
   const opposite = capture(room, step.type, step.seat);
@@ -884,7 +869,35 @@ function sportAction(room, me, data) {
 function applyAction(room, me, data, receivedAt) {
   const type = data.type;
   const host = me === 'host';
-  const game = getGame(room.gameId);
+  const game = twins.roomGame(room);
+  if (type === 'twin') {
+    check(twins.selected(room), '当前房间未选择双塔逃生');
+    requirePhase(room,'twins');
+    return twins.act(room,me,data);
+  }
+  if (game.id === ESCAPE_HUNT && ['start','demo'].includes(type)) {
+    check((data.map ?? 'classic') === (room.prefs?.map ?? 'classic'), '请先保存地图设置再开局', 409);
+    if (twins.selected(room)) {
+      requirePhase(room,'lobby');
+      check(host, '仅房主可以开局', 403);
+      check(data.expectedVersion === room.version, '请核对最新座位后开局', 409);
+      if (type === 'demo') {
+        check(!roster(room).length, '演示需要空大厅', 409);
+        addBots(room,{type:'fillBots'});
+      }
+      clearSteps(room);
+      room.requests.clear();
+      return twins.start(room);
+    }
+  }
+  if (twins.selected(room) && room.phase !== 'lobby') {
+    if (host && type === 'reset') {
+      check(data.expectedVersion === room.version, '对局已更新，请核对后返回大厅', 409);
+      clearSteps(room);
+      return reset(room);
+    }
+    check(['avatar','recovery','pause','resume','extend'].includes(type), '请使用双塔逃生的行动面板', 409);
+  }
   if (type === 'forest') {
     check(game.id === FOREST, '当前房间不支持森林之战', 409);
     if (data.op === 'start') {
@@ -940,7 +953,7 @@ function applyAction(room, me, data, receivedAt) {
   if (['pause','resume','extend'].includes(type)) {
     check(host, '仅房主可以调整倒计时', 403);
     // Older Escape Hunt hosts send only the phase and seat.
-    if (game.id !== ESCAPE_HUNT || 'expectedVersion' in data) {
+    if (game.id !== ESCAPE_HUNT || twins.selected(room) || 'expectedVersion' in data) {
       check(data.expectedVersion === room.version, '房间已更新，请核对最新状态后再操作', 409);
     }
     checkPosition(room, data);
@@ -1205,13 +1218,14 @@ function hostAction(room, data) {
     case 'capacity': {
       requirePhase(room, 'lobby');
       check(data.expectedVersion === room.version, '请核对最新房间人数后重试', 409);
-      const {minPlayers, maxSeats} = getGame(room.gameId);
+      const wasTwins = twins.selected(room);
+      if (data.type === 'settings') room.prefs = readSettings(room, data.prefs);
+      const {minPlayers, maxSeats} = twins.roomGame(room);
       check(Number.isInteger(data.capacity) && data.capacity >= minPlayers && data.capacity <= maxSeats,
         '房间人数须为 ' + minPlayers + ' 至 ' + maxSeats + ' 的整数');
       check(data.capacity >= roster(room).length, '房间人数不能小于已入座人数', 409);
-      if (data.type === 'settings') room.prefs = readSettings(room, data.prefs);
       room.capacity = data.capacity;
-      if (room.gameId === FOREST) {
+      if (room.gameId === FOREST || twins.selected(room) || wasTwins) {
         // Preserve occupied numbers that still fit. A moved player's PIN follows their ID.
         for (const player of roster(room)) if (player.seat > room.capacity) {
           cancelRequests(room, player.id);
@@ -1477,6 +1491,7 @@ function createRooms({storage,plaza} = {}) {
       if (room.gameId === SPORTS && room.game.sport?.stage === 'pick') room.game.sport.openedAt = room.version;
       restoreDraws(room);
       sheets.restoreVotes(room);
+      if (twins.selected(room)) twins.restore(room);
       room.requests = new Map();
       room.attempts = new Map();
       room.streams = new Set();
@@ -1565,6 +1580,7 @@ function createRooms({storage,plaza} = {}) {
 
   const automatic=flow.scheduler(inventoryBlocker,(room,type)=>{
     if (rooms.get(room.code)!==room) return;
+    if (type === 'twin') return change(room, draft => twins.advance(draft));
     if (type === 'forest') {
       const now = Date.now();
       if (now >= room.deadline && forest.automatic(room)) return change(room, forest.timeout);

@@ -5,6 +5,7 @@ const stock=require('./stock.cjs'),settle=require('./settle.cjs');
 const journey=require('./journey.cjs');
 const exchange=require('./forced-exchange.cjs');
 const {forecastsLeft,DOG_LIMIT}=require('../public/role-limits.js');
+const {initial,stats,cn,points,allocationError}=require('../public/genes.js');
 const jobs=require('node:fs').readFileSync(require('node:path').join(__dirname,'../public/manual.txt'),'utf8').split('### 3.2')[1].split('## 4.')[0].split('\n').filter(l=>l.startsWith('| ')).slice(1).map(l=>l.split('|')[1].trim());
 const levels=Object.keys(byFloor);
 const steps=()=>['房间效果','战斗','暗影','火箭筒','毒气','水粮','道具与状态','死亡与复活'];
@@ -40,7 +41,7 @@ function init(r,botJobs=new Map()){
   const prior=r.personal.get(p.id),job=botJobs.get(p.id)||prior?.job||pool.splice(randomInt(pool.length),1)[0];
   if(r.players.has(p.id))r.personal.set(p.id,{job,notes:prior?.notes||''});
   const demo=!r.players.size;
-  const s={seat:p.seat,job,ready:demo,hp:10,lastHp:10,power:3,speed:3,load:4,location:demo?spawn[(p.seat-1)%6]:'',
+  const s={seat:p.seat,job,ready:demo,hp:10,lastHp:10,...initial,location:demo?spawn[(p.seat-1)%6]:'',
    shadow:false,blood:0,infect:0,revived:false,boost:false,nextBoost:false,bag:[],bundle:[],used:{},targeted:[],clearedGas:[],points:0,log:[],plan:{}};
   if(demo&&job==='驯兽师'){s.power++;s.load++}
   r.sheets.set(p.id,s);
@@ -116,17 +117,9 @@ function summary(r){
   ...(r.game.hpSteps?.length?{hpSteps:r.game.hpSteps}:{}),
   adrenaline,infected:players(r).filter(s=>s.infect>0).map(s=>[s.seat,s.infect]),shadows:players(r).filter(s=>s.shadow).map(s=>s.seat)};
 }
-const stats=['power','speed','load'], cn={power:'武力',speed:'速度',load:'负重'};
 function allocate(s,d,total,extra=false){
- // Only opening builds have a pool of 10. Redistribution spends permanent
- // genes, never weapon bonuses, temporary speed or unlimited bag capacity.
- check(stats.every(k=>Number.isSafeInteger(d[k])&&d[k]>=0),'属性须为非负整数');
- check(extra||d.speed>=1,'每轮必须移动，请至少保留 1 点速度');
- for(const k of stats){
-  const max=total-Number(!extra&&k!=='speed');
-  check(d[k]<=max,cn[k]+'最多可分配 '+max+' 点');
- }
- check(stats.reduce((v,k)=>v+d[k],0)===total,'请分完 '+total+' 点');
+ const error=allocationError(d,{total,extra});
+ check(!error,error);
  for(const k of stats)s[k]=(extra?s[k]:0)+d[k];
 }
 function effect(r,s,id,d,remote=false){
@@ -318,7 +311,7 @@ function modify(r,id,d){
  if(d.op==='build'){
   check(!r.game.opening,'出生战斗已结束，不能再修改出生地或初始加点');
   check(talk&&r.round===1&&spawn.includes(d.location),'只能在首轮讨论时选择红色出生房间');
-  allocate(s,d,10);if(s.job==='驯兽师'){s.power++;s.load++}
+  allocate(s,d,points);if(s.job==='驯兽师'){s.power++;s.load++}
   s.ready=true;s.location=d.location;return;
  }
  if(d.op==='bonus'){

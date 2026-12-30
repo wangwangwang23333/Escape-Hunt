@@ -1,0 +1,552 @@
+{
+  "n": 6000,
+  "offset": 903001,
+  "players": 10,
+  "engineer": false,
+  "seat": 1,
+  "items": {
+    "none": "",
+    "rope": "rope",
+    "cloak": "cloak",
+    "flask": "flask",
+    "whistle": "whistle"
+  },
+  "protocol": [
+    "Same seeds, seats, starts, speeds and automatic choices. Only seat 1 starts in a different gear state. A tie splits one win equally among champions.",
+    "firstUse counts the first activation including any later night-market item. openingUse counts the specified item used before its first replacement. Effective percentages are conditional on activation, not per game.",
+    "eventualPercentPerGame measures any successful use of the starting item before replacement, including retries, across all games in the arm.",
+    "marketPercent counts games with a night-market pickup. No initial item in none. Paired per-seed differences versus none are in percentage points with normal 95% intervals, without multiple testing adjustment."
+  ],
+  "results": {
+    "none": {
+      "n": 6000,
+      "winPercent": 6.157,
+      "meanHP": 4.223,
+      "vsNone": {
+        "pp": 0,
+        "paired95": [
+          0,
+          0
+        ]
+      },
+      "marketPercent": 52.667,
+      "firstUse": {
+        "n": 3112,
+        "effective": 1913,
+        "usagePercent": 51.867,
+        "effectivePercent": 61.472
+      },
+      "openingUse": {
+        "n": 0,
+        "effective": 0,
+        "usagePercent": 0,
+        "effectivePercent": null,
+        "eventualPercentPerGame": 0
+      },
+      "bySpeed": {
+        "3": {
+          "n": 1990,
+          "winPercent": 6.39,
+          "meanHP": 4.146,
+          "vsNone": {
+            "pp": 0,
+            "paired95": [
+              0,
+              0
+            ]
+          },
+          "marketPercent": 58.643,
+          "firstUse": {
+            "n": 1151,
+            "effective": 670,
+            "usagePercent": 57.839,
+            "effectivePercent": 58.21
+          },
+          "openingUse": {
+            "n": 0,
+            "effective": 0,
+            "usagePercent": 0,
+            "effectivePercent": null,
+            "eventualPercentPerGame": 0
+          }
+        },
+        "4": {
+          "n": 1981,
+          "winPercent": 5.515,
+          "meanHP": 3.956,
+          "vsNone": {
+            "pp": 0,
+            "paired95": [
+              0,
+              0
+            ]
+          },
+          "marketPercent": 52.196,
+          "firstUse": {
+            "n": 1018,
+            "effective": 627,
+            "usagePercent": 51.388,
+            "effectivePercent": 61.591
+          },
+          "openingUse": {
+            "n": 0,
+            "effective": 0,
+            "usagePercent": 0,
+            "effectivePercent": null,
+            "eventualPercentPerGame": 0
+          }
+        },
+        "5": {
+          "n": 2029,
+          "winPercent": 6.555,
+          "meanHP": 4.56,
+          "vsNone": {
+            "pp": 0,
+            "paired95": [
+              0,
+              0
+            ]
+          },
+          "marketPercent": 47.265,
+          "firstUse": {
+            "n": 943,
+            "effective": 616,
+            "usagePercent": 46.476,
+            "effectivePercent": 65.323
+          },
+          "openingUse": {
+            "n": 0,
+            "effective": 0,
+            "usagePercent": 0,
+            "effectivePercent": null,
+            "eventualPercentPerGame": 0
+          }
+        }
+      }
+    },
+    "rope": {
+      "n": 6000,
+      "winPercent": 9.526,
+      "meanHP": 4.699,
+      "vsNone": {
+        "pp": 3.369,
+        "paired95": [
+          2.492,
+          4.247
+        ]
+      },
+      "marketPercent": 22.833,
+      "firstUse": {
+        "n": 5868,
+        "effective": 5868,
+        "usagePercent": 97.8,
+        "effectivePercent": 100
+      },
+      "openingUse": {
+        "n": 5867,
+        "effective": 5867,
+        "usagePercent": 97.783,
+        "effectivePercent": 100,
+        "eventualPercentPerGame": 97.783
+      },
+      "bySpeed": {
+        "3": {
+          "n": 1990,
+          "winPercent": 12.487,
+          "meanHP": 4.872,
+          "vsNone": {
+            "pp": 6.097,
+            "paired95": [
+              4.443,
+              7.751
+            ]
+          },
+          "marketPercent": 27.186,
+          "firstUse": {
+            "n": 1953,
+            "effective": 1953,
+            "usagePercent": 98.141,
+            "effectivePercent": 100
+          },
+          "openingUse": {
+            "n": 1953,
+            "effective": 1953,
+            "usagePercent": 98.141,
+            "effectivePercent": 100,
+            "eventualPercentPerGame": 98.141
+          }
+        },
+        "4": {
+          "n": 1981,
+          "winPercent": 7.353,
+          "meanHP": 4.394,
+          "vsNone": {
+            "pp": 1.838,
+            "paired95": [
+              0.399,
+              3.278
+            ]
+          },
+          "marketPercent": 22.918,
+          "firstUse": {
+            "n": 1927,
+            "effective": 1927,
+            "usagePercent": 97.274,
+            "effectivePercent": 100
+          },
+          "openingUse": {
+            "n": 1926,
+            "effective": 1926,
+            "usagePercent": 97.224,
+            "effectivePercent": 100,
+            "eventualPercentPerGame": 97.224
+          }
+        },
+        "5": {
+          "n": 2029,
+          "winPercent": 8.744,
+          "meanHP": 4.826,
+          "vsNone": {
+            "pp": 2.189,
+            "paired95": [
+              0.738,
+              3.64
+            ]
+          },
+          "marketPercent": 18.482,
+          "firstUse": {
+            "n": 1988,
+            "effective": 1988,
+            "usagePercent": 97.979,
+            "effectivePercent": 100
+          },
+          "openingUse": {
+            "n": 1988,
+            "effective": 1988,
+            "usagePercent": 97.979,
+            "effectivePercent": 100,
+            "eventualPercentPerGame": 97.979
+          }
+        }
+      }
+    },
+    "cloak": {
+      "n": 6000,
+      "winPercent": 8.86,
+      "meanHP": 4.934,
+      "vsNone": {
+        "pp": 2.703,
+        "paired95": [
+          2.063,
+          3.343
+        ]
+      },
+      "marketPercent": 10.933,
+      "firstUse": {
+        "n": 6000,
+        "effective": 799,
+        "usagePercent": 100,
+        "effectivePercent": 13.317
+      },
+      "openingUse": {
+        "n": 6000,
+        "effective": 799,
+        "usagePercent": 100,
+        "effectivePercent": 13.317,
+        "eventualPercentPerGame": 57.667
+      },
+      "bySpeed": {
+        "3": {
+          "n": 1990,
+          "winPercent": 7.454,
+          "meanHP": 4.627,
+          "vsNone": {
+            "pp": 1.064,
+            "paired95": [
+              -0.027,
+              2.154
+            ]
+          },
+          "marketPercent": 7.387,
+          "firstUse": {
+            "n": 1990,
+            "effective": 47,
+            "usagePercent": 100,
+            "effectivePercent": 2.362
+          },
+          "openingUse": {
+            "n": 1990,
+            "effective": 47,
+            "usagePercent": 100,
+            "effectivePercent": 2.362,
+            "eventualPercentPerGame": 35.628
+          }
+        },
+        "4": {
+          "n": 1981,
+          "winPercent": 8.956,
+          "meanHP": 4.685,
+          "vsNone": {
+            "pp": 3.441,
+            "paired95": [
+              2.354,
+              4.528
+            ]
+          },
+          "marketPercent": 16.507,
+          "firstUse": {
+            "n": 1981,
+            "effective": 414,
+            "usagePercent": 100,
+            "effectivePercent": 20.899
+          },
+          "openingUse": {
+            "n": 1981,
+            "effective": 414,
+            "usagePercent": 100,
+            "effectivePercent": 20.899,
+            "eventualPercentPerGame": 71.53
+          }
+        },
+        "5": {
+          "n": 2029,
+          "winPercent": 10.145,
+          "meanHP": 5.478,
+          "vsNone": {
+            "pp": 3.59,
+            "paired95": [
+              2.448,
+              4.731
+            ]
+          },
+          "marketPercent": 8.97,
+          "firstUse": {
+            "n": 2029,
+            "effective": 338,
+            "usagePercent": 100,
+            "effectivePercent": 16.658
+          },
+          "openingUse": {
+            "n": 2029,
+            "effective": 338,
+            "usagePercent": 100,
+            "effectivePercent": 16.658,
+            "eventualPercentPerGame": 65.747
+          }
+        }
+      }
+    },
+    "flask": {
+      "n": 6000,
+      "winPercent": 10.004,
+      "meanHP": 4.849,
+      "vsNone": {
+        "pp": 3.847,
+        "paired95": [
+          3.151,
+          4.543
+        ]
+      },
+      "marketPercent": 11.033,
+      "firstUse": {
+        "n": 5809,
+        "effective": 5268,
+        "usagePercent": 96.817,
+        "effectivePercent": 90.687
+      },
+      "openingUse": {
+        "n": 5808,
+        "effective": 5267,
+        "usagePercent": 96.8,
+        "effectivePercent": 90.685,
+        "eventualPercentPerGame": 90.817
+      },
+      "bySpeed": {
+        "3": {
+          "n": 1990,
+          "winPercent": 10.595,
+          "meanHP": 4.796,
+          "vsNone": {
+            "pp": 4.204,
+            "paired95": [
+              2.907,
+              5.501
+            ]
+          },
+          "marketPercent": 16.683,
+          "firstUse": {
+            "n": 1942,
+            "effective": 1775,
+            "usagePercent": 97.588,
+            "effectivePercent": 91.401
+          },
+          "openingUse": {
+            "n": 1942,
+            "effective": 1775,
+            "usagePercent": 97.588,
+            "effectivePercent": 91.401,
+            "eventualPercentPerGame": 92.261
+          }
+        },
+        "4": {
+          "n": 1981,
+          "winPercent": 9.528,
+          "meanHP": 4.547,
+          "vsNone": {
+            "pp": 4.013,
+            "paired95": [
+              2.841,
+              5.186
+            ]
+          },
+          "marketPercent": 9.389,
+          "firstUse": {
+            "n": 1905,
+            "effective": 1712,
+            "usagePercent": 96.164,
+            "effectivePercent": 89.869
+          },
+          "openingUse": {
+            "n": 1904,
+            "effective": 1711,
+            "usagePercent": 96.113,
+            "effectivePercent": 89.863,
+            "eventualPercentPerGame": 89.955
+          }
+        },
+        "5": {
+          "n": 2029,
+          "winPercent": 9.89,
+          "meanHP": 5.194,
+          "vsNone": {
+            "pp": 3.335,
+            "paired95": [
+              2.19,
+              4.479
+            ]
+          },
+          "marketPercent": 7.097,
+          "firstUse": {
+            "n": 1962,
+            "effective": 1781,
+            "usagePercent": 96.698,
+            "effectivePercent": 90.775
+          },
+          "openingUse": {
+            "n": 1962,
+            "effective": 1781,
+            "usagePercent": 96.698,
+            "effectivePercent": 90.775,
+            "eventualPercentPerGame": 90.241
+          }
+        }
+      }
+    },
+    "whistle": {
+      "n": 6000,
+      "winPercent": 10.69,
+      "meanHP": 4.845,
+      "vsNone": {
+        "pp": 4.533,
+        "paired95": [
+          3.828,
+          5.239
+        ]
+      },
+      "marketPercent": 10.25,
+      "firstUse": {
+        "n": 5987,
+        "effective": 3311,
+        "usagePercent": 99.783,
+        "effectivePercent": 55.303
+      },
+      "openingUse": {
+        "n": 5986,
+        "effective": 3310,
+        "usagePercent": 99.767,
+        "effectivePercent": 55.296,
+        "eventualPercentPerGame": 87.483
+      },
+      "bySpeed": {
+        "3": {
+          "n": 1990,
+          "winPercent": 10.616,
+          "meanHP": 4.72,
+          "vsNone": {
+            "pp": 4.225,
+            "paired95": [
+              2.947,
+              5.504
+            ]
+          },
+          "marketPercent": 11.658,
+          "firstUse": {
+            "n": 1983,
+            "effective": 971,
+            "usagePercent": 99.648,
+            "effectivePercent": 48.966
+          },
+          "openingUse": {
+            "n": 1982,
+            "effective": 970,
+            "usagePercent": 99.598,
+            "effectivePercent": 48.94,
+            "eventualPercentPerGame": 80.503
+          }
+        },
+        "4": {
+          "n": 1981,
+          "winPercent": 10.037,
+          "meanHP": 4.597,
+          "vsNone": {
+            "pp": 4.522,
+            "paired95": [
+              3.348,
+              5.696
+            ]
+          },
+          "marketPercent": 12.014,
+          "firstUse": {
+            "n": 1975,
+            "effective": 1137,
+            "usagePercent": 99.697,
+            "effectivePercent": 57.57
+          },
+          "openingUse": {
+            "n": 1975,
+            "effective": 1137,
+            "usagePercent": 99.697,
+            "effectivePercent": 57.57,
+            "eventualPercentPerGame": 90.207
+          }
+        },
+        "5": {
+          "n": 2029,
+          "winPercent": 11.401,
+          "meanHP": 5.208,
+          "vsNone": {
+            "pp": 4.846,
+            "paired95": [
+              3.637,
+              6.056
+            ]
+          },
+          "marketPercent": 7.146,
+          "firstUse": {
+            "n": 2029,
+            "effective": 1203,
+            "usagePercent": 100,
+            "effectivePercent": 59.29
+          },
+          "openingUse": {
+            "n": 2029,
+            "effective": 1203,
+            "usagePercent": 100,
+            "effectivePercent": 59.29,
+            "eventualPercentPerGame": 91.671
+          }
+        }
+      }
+    }
+  }
+}

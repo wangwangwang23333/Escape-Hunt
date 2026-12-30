@@ -1,0 +1,2530 @@
+{
+  "N": 3600,
+  "offset": 12740001,
+  "games": 118800,
+  "protocol": [
+    "Natural: all bots, 6 coins, masks, scouting, moving bridges and all non-engineer mechanics enabled. Descriptive frequencies use the natural runs only. Choices are pre-boarding destinations of players who started the round alive.",
+    "Shared = at least 2, crowded = at least 3 living players in the same destination. Combat excludes cooperative surgeries. Crossed includes walking or sailing at least once. ABA and ABAB count a player once for any uninterrupted sequence of distinct alternating destinations.",
+    "Matched runs keep the same seed and opponents and change only seat 1. Builds replace base speed and power together. Starts change only the spawn of seat 1, holding other players in place, so local crowding may change. Each start contrast uses the mean of its five alternatives within seed.",
+    "The forced W72 opening goes to W61 with automatic equipment then resumes normal planning, compared to automatic planning at W72. All actors replan subsequent turns. Opponents, gear, styles and world features vary across seeds.",
+    "Win splits equal first places after the power tiebreak. HP-only splits among all players tied for most HP. OneCoin changes the forge payout from two to one HP for all players, keeping the power tiebreak and counting unused gold. Both alternatives rescore fixed actions, with no player adaptation.",
+    "replanOneCoin separately runs both W72 opening policies with the forge payout set to 1 HP and all bots multiplying their forge score bonus by 0.75 from round 1. The lower weight is a modeling assumption. Here oneCoinPct equals winPct.",
+    "Contrasts are paired by seed. HP is in points, other comparisons are percentage-point deltas. Approximate 95% intervals are unadjusted for multiple comparisons. Bot strategies need not predict human play."
+  ],
+  "result": {
+    "6": {
+      "natural": {
+        "seats": 21600,
+        "actions": 128612,
+        "rounds": 21600,
+        "actionPct": {
+          "shared": 38.028,
+          "crowded": 10.447,
+          "combat": 36.908
+        },
+        "anyCrowdRoundPct": 19.542,
+        "seatPct": {
+          "crossed": 96.394,
+          "aba": 31.861,
+          "abab": 4.449
+        },
+        "rooms": {
+          "total": 128612,
+          "top": [
+            {
+              "id": "W23",
+              "count": 11607,
+              "pct": 9.025
+            },
+            {
+              "id": "E71",
+              "count": 9091,
+              "pct": 7.069
+            },
+            {
+              "id": "E23",
+              "count": 8665,
+              "pct": 6.737
+            },
+            {
+              "id": "E43",
+              "count": 7588,
+              "pct": 5.9
+            },
+            {
+              "id": "E81",
+              "count": 7311,
+              "pct": 5.685
+            },
+            {
+              "id": "W63",
+              "count": 7216,
+              "pct": 5.611
+            },
+            {
+              "id": "E31",
+              "count": 6955,
+              "pct": 5.408
+            },
+            {
+              "id": "W41",
+              "count": 6234,
+              "pct": 4.847
+            },
+            {
+              "id": "W31",
+              "count": 6023,
+              "pct": 4.683
+            },
+            {
+              "id": "W33",
+              "count": 5966,
+              "pct": 4.639
+            }
+          ]
+        },
+        "byRound": {
+          "1": {
+            "total": 21600,
+            "top": [
+              {
+                "id": "W63",
+                "count": 2870,
+                "pct": 13.287
+              },
+              {
+                "id": "E31",
+                "count": 2720,
+                "pct": 12.593
+              },
+              {
+                "id": "W31",
+                "count": 2677,
+                "pct": 12.394
+              }
+            ]
+          },
+          "2": {
+            "total": 21600,
+            "top": [
+              {
+                "id": "W23",
+                "count": 2645,
+                "pct": 12.245
+              },
+              {
+                "id": "E71",
+                "count": 1910,
+                "pct": 8.843
+              },
+              {
+                "id": "W83",
+                "count": 1694,
+                "pct": 7.843
+              }
+            ]
+          },
+          "3": {
+            "total": 21574,
+            "top": [
+              {
+                "id": "W23",
+                "count": 2271,
+                "pct": 10.527
+              },
+              {
+                "id": "E23",
+                "count": 1844,
+                "pct": 8.547
+              },
+              {
+                "id": "E43",
+                "count": 1674,
+                "pct": 7.759
+              }
+            ]
+          },
+          "4": {
+            "total": 21521,
+            "top": [
+              {
+                "id": "W23",
+                "count": 1752,
+                "pct": 8.141
+              },
+              {
+                "id": "E71",
+                "count": 1531,
+                "pct": 7.114
+              },
+              {
+                "id": "E43",
+                "count": 1509,
+                "pct": 7.012
+              }
+            ]
+          },
+          "5": {
+            "total": 21343,
+            "top": [
+              {
+                "id": "W23",
+                "count": 1589,
+                "pct": 7.445
+              },
+              {
+                "id": "E43",
+                "count": 1585,
+                "pct": 7.426
+              },
+              {
+                "id": "E71",
+                "count": 1422,
+                "pct": 6.663
+              }
+            ]
+          },
+          "6": {
+            "total": 20974,
+            "top": [
+              {
+                "id": "E71",
+                "count": 1925,
+                "pct": 9.178
+              },
+              {
+                "id": "W33",
+                "count": 1915,
+                "pct": 9.13
+              },
+              {
+                "id": "E43",
+                "count": 1809,
+                "pct": 8.625
+              }
+            ]
+          }
+        },
+        "byStart": {
+          "W22": {
+            "first": {
+              "total": 3600,
+              "top": [
+                {
+                  "id": "W31",
+                  "count": 980,
+                  "pct": 27.222
+                },
+                {
+                  "id": "W23",
+                  "count": 778,
+                  "pct": 21.611
+                },
+                {
+                  "id": "E31",
+                  "count": 498,
+                  "pct": 13.833
+                }
+              ]
+            },
+            "firstTwo": {
+              "total": 3600,
+              "top": [
+                {
+                  "id": "W31-W41",
+                  "count": 396,
+                  "pct": 11
+                },
+                {
+                  "id": "W31-W23",
+                  "count": 311,
+                  "pct": 8.639
+                },
+                {
+                  "id": "W23-E23",
+                  "count": 202,
+                  "pct": 5.611
+                }
+              ]
+            }
+          },
+          "E22": {
+            "first": {
+              "total": 3600,
+              "top": [
+                {
+                  "id": "E13",
+                  "count": 957,
+                  "pct": 26.583
+                },
+                {
+                  "id": "E31",
+                  "count": 915,
+                  "pct": 25.417
+                },
+                {
+                  "id": "E23",
+                  "count": 710,
+                  "pct": 19.722
+                }
+              ]
+            },
+            "firstTwo": {
+              "total": 3600,
+              "top": [
+                {
+                  "id": "E13-E23",
+                  "count": 428,
+                  "pct": 11.889
+                },
+                {
+                  "id": "E31-W23",
+                  "count": 269,
+                  "pct": 7.472
+                },
+                {
+                  "id": "E13-E11",
+                  "count": 224,
+                  "pct": 6.222
+                }
+              ]
+            }
+          },
+          "W32": {
+            "first": {
+              "total": 3600,
+              "top": [
+                {
+                  "id": "W31",
+                  "count": 1106,
+                  "pct": 30.722
+                },
+                {
+                  "id": "W23",
+                  "count": 636,
+                  "pct": 17.667
+                },
+                {
+                  "id": "W33",
+                  "count": 519,
+                  "pct": 14.417
+                }
+              ]
+            },
+            "firstTwo": {
+              "total": 3600,
+              "top": [
+                {
+                  "id": "W31-W41",
+                  "count": 456,
+                  "pct": 12.667
+                },
+                {
+                  "id": "W31-W23",
+                  "count": 320,
+                  "pct": 8.889
+                },
+                {
+                  "id": "W23-E23",
+                  "count": 154,
+                  "pct": 4.278
+                }
+              ]
+            }
+          },
+          "E62": {
+            "first": {
+              "total": 3600,
+              "top": [
+                {
+                  "id": "E81",
+                  "count": 754,
+                  "pct": 20.944
+                },
+                {
+                  "id": "E31",
+                  "count": 659,
+                  "pct": 18.306
+                },
+                {
+                  "id": "W63",
+                  "count": 557,
+                  "pct": 15.472
+                }
+              ]
+            },
+            "firstTwo": {
+              "total": 3600,
+              "top": [
+                {
+                  "id": "E81-W83",
+                  "count": 332,
+                  "pct": 9.222
+                },
+                {
+                  "id": "W63-E81",
+                  "count": 209,
+                  "pct": 5.806
+                },
+                {
+                  "id": "E31-W23",
+                  "count": 182,
+                  "pct": 5.056
+                }
+              ]
+            }
+          },
+          "W72": {
+            "first": {
+              "total": 3600,
+              "top": [
+                {
+                  "id": "W63",
+                  "count": 1122,
+                  "pct": 31.167
+                },
+                {
+                  "id": "E81",
+                  "count": 857,
+                  "pct": 23.806
+                },
+                {
+                  "id": "W61",
+                  "count": 694,
+                  "pct": 19.278
+                }
+              ]
+            },
+            "firstTwo": {
+              "total": 3600,
+              "top": [
+                {
+                  "id": "E81-W83",
+                  "count": 354,
+                  "pct": 9.833
+                },
+                {
+                  "id": "W63-E81",
+                  "count": 345,
+                  "pct": 9.583
+                },
+                {
+                  "id": "W63-E71",
+                  "count": 257,
+                  "pct": 7.139
+                }
+              ]
+            }
+          },
+          "E72": {
+            "first": {
+              "total": 3600,
+              "top": [
+                {
+                  "id": "E81",
+                  "count": 1007,
+                  "pct": 27.972
+                },
+                {
+                  "id": "W63",
+                  "count": 719,
+                  "pct": 19.972
+                },
+                {
+                  "id": "E71",
+                  "count": 394,
+                  "pct": 10.944
+                }
+              ]
+            },
+            "firstTwo": {
+              "total": 3600,
+              "top": [
+                {
+                  "id": "E81-W83",
+                  "count": 470,
+                  "pct": 13.056
+                },
+                {
+                  "id": "W63-E81",
+                  "count": 276,
+                  "pct": 7.667
+                },
+                {
+                  "id": "E73-E71",
+                  "count": 167,
+                  "pct": 4.639
+                }
+              ]
+            }
+          }
+        }
+      },
+      "seat1": {
+        "speed": {
+          "3": {
+            "winPct": 18.588,
+            "hp": 6.334,
+            "hpOnlyPct": 14.255,
+            "oneCoinPct": 18.44,
+            "firstForgePct": 3.444,
+            "shadowPct": 5.472
+          },
+          "4": {
+            "winPct": 17.519,
+            "hp": 6.363,
+            "hpOnlyPct": 16.821,
+            "oneCoinPct": 17.06,
+            "firstForgePct": 7.028,
+            "shadowPct": 6.889
+          },
+          "5": {
+            "winPct": 15.894,
+            "hp": 6.799,
+            "hpOnlyPct": 20.572,
+            "oneCoinPct": 16.296,
+            "firstForgePct": 8.139,
+            "shadowPct": 6.028
+          }
+        },
+        "speed3vs4": {
+          "win": {
+            "delta": 1.069,
+            "paired95": [
+              -0.555,
+              2.694
+            ]
+          },
+          "hp": {
+            "delta": -0.029,
+            "paired95": [
+              -0.145,
+              0.088
+            ]
+          },
+          "hpOnly": {
+            "delta": -2.566,
+            "paired95": [
+              -3.936,
+              -1.196
+            ]
+          },
+          "oneCoin": {
+            "delta": 1.38,
+            "paired95": [
+              -0.225,
+              2.984
+            ]
+          }
+        },
+        "speed3vs5": {
+          "win": {
+            "delta": 2.694,
+            "paired95": [
+              1.092,
+              4.297
+            ]
+          },
+          "hp": {
+            "delta": -0.465,
+            "paired95": [
+              -0.587,
+              -0.344
+            ]
+          },
+          "hpOnly": {
+            "delta": -6.317,
+            "paired95": [
+              -7.766,
+              -4.867
+            ]
+          },
+          "oneCoin": {
+            "delta": 2.144,
+            "paired95": [
+              0.539,
+              3.748
+            ]
+          }
+        },
+        "starts": {
+          "W22": {
+            "winPct": 17.153,
+            "hp": 6.295,
+            "hpOnlyPct": 16.572,
+            "oneCoinPct": 17.75,
+            "firstForgePct": 1.75,
+            "shadowPct": 6.806,
+            "vsOthers": {
+              "win": {
+                "delta": 1.389,
+                "paired95": [
+                  0.219,
+                  2.559
+                ]
+              },
+              "hp": {
+                "delta": -0.033,
+                "paired95": [
+                  -0.121,
+                  0.056
+                ]
+              },
+              "hpOnly": {
+                "delta": 0.864,
+                "paired95": [
+                  -0.167,
+                  1.896
+                ]
+              },
+              "oneCoin": {
+                "delta": 1.958,
+                "paired95": [
+                  0.774,
+                  3.142
+                ]
+              }
+            }
+          },
+          "E22": {
+            "winPct": 17.736,
+            "hp": 6.358,
+            "hpOnlyPct": 17.376,
+            "oneCoinPct": 18.903,
+            "firstForgePct": 0.139,
+            "shadowPct": 6.444,
+            "vsOthers": {
+              "win": {
+                "delta": 2.089,
+                "paired95": [
+                  0.854,
+                  3.323
+                ]
+              },
+              "hp": {
+                "delta": 0.043,
+                "paired95": [
+                  -0.05,
+                  0.137
+                ]
+              },
+              "hpOnly": {
+                "delta": 1.829,
+                "paired95": [
+                  0.735,
+                  2.924
+                ]
+              },
+              "oneCoin": {
+                "delta": 3.342,
+                "paired95": [
+                  2.075,
+                  4.608
+                ]
+              }
+            }
+          },
+          "W32": {
+            "winPct": 16.014,
+            "hp": 6.268,
+            "hpOnlyPct": 16.143,
+            "oneCoinPct": 16.278,
+            "firstForgePct": 5.889,
+            "shadowPct": 6.889,
+            "vsOthers": {
+              "win": {
+                "delta": 0.022,
+                "paired95": [
+                  -1.13,
+                  1.174
+                ]
+              },
+              "hp": {
+                "delta": -0.066,
+                "paired95": [
+                  -0.155,
+                  0.023
+                ]
+              },
+              "hpOnly": {
+                "delta": 0.349,
+                "paired95": [
+                  -0.669,
+                  1.368
+                ]
+              },
+              "oneCoin": {
+                "delta": 0.192,
+                "paired95": [
+                  -0.969,
+                  1.352
+                ]
+              }
+            }
+          },
+          "E62": {
+            "winPct": 15.014,
+            "hp": 6.286,
+            "hpOnlyPct": 15.107,
+            "oneCoinPct": 15.25,
+            "firstForgePct": 4.972,
+            "shadowPct": 6.361,
+            "vsOthers": {
+              "win": {
+                "delta": -1.178,
+                "paired95": [
+                  -2.265,
+                  -0.091
+                ]
+              },
+              "hp": {
+                "delta": -0.043,
+                "paired95": [
+                  -0.128,
+                  0.041
+                ]
+              },
+              "hpOnly": {
+                "delta": -0.894,
+                "paired95": [
+                  -1.862,
+                  0.075
+                ]
+              },
+              "oneCoin": {
+                "delta": -1.042,
+                "paired95": [
+                  -2.143,
+                  0.06
+                ]
+              }
+            }
+          },
+          "W72": {
+            "winPct": 15.625,
+            "hp": 6.42,
+            "hpOnlyPct": 15.238,
+            "oneCoinPct": 14.194,
+            "firstForgePct": 19.167,
+            "shadowPct": 6.25,
+            "vsOthers": {
+              "win": {
+                "delta": -0.444,
+                "paired95": [
+                  -1.591,
+                  0.702
+                ]
+              },
+              "hp": {
+                "delta": 0.117,
+                "paired95": [
+                  0.03,
+                  0.205
+                ]
+              },
+              "hpOnly": {
+                "delta": -0.736,
+                "paired95": [
+                  -1.731,
+                  0.259
+                ]
+              },
+              "oneCoin": {
+                "delta": -2.308,
+                "paired95": [
+                  -3.412,
+                  -1.205
+                ]
+              }
+            }
+          },
+          "E72": {
+            "winPct": 14.431,
+            "hp": 6.307,
+            "hpOnlyPct": 14.674,
+            "oneCoinPct": 14.333,
+            "firstForgePct": 5.167,
+            "shadowPct": 5.444,
+            "vsOthers": {
+              "win": {
+                "delta": -1.878,
+                "paired95": [
+                  -2.955,
+                  -0.801
+                ]
+              },
+              "hp": {
+                "delta": -0.019,
+                "paired95": [
+                  -0.103,
+                  0.066
+                ]
+              },
+              "hpOnly": {
+                "delta": -1.413,
+                "paired95": [
+                  -2.368,
+                  -0.458
+                ]
+              },
+              "oneCoin": {
+                "delta": -2.142,
+                "paired95": [
+                  -3.229,
+                  -1.055
+                ]
+              }
+            }
+          }
+        },
+        "w72Forge": {
+          "winPct": 22.028,
+          "hp": 7.063,
+          "hpOnlyPct": 21.188,
+          "oneCoinPct": 14.556,
+          "firstForgePct": 100,
+          "shadowPct": 7.389,
+          "vsW72Auto": {
+            "win": {
+              "delta": 6.403,
+              "paired95": [
+                4.928,
+                7.878
+              ]
+            },
+            "hp": {
+              "delta": 0.642,
+              "paired95": [
+                0.537,
+                0.748
+              ]
+            },
+            "hpOnly": {
+              "delta": 5.949,
+              "paired95": [
+                4.67,
+                7.228
+              ]
+            },
+            "oneCoin": {
+              "delta": 0.361,
+              "paired95": [
+                -0.987,
+                1.709
+              ]
+            }
+          }
+        },
+        "replanOneCoin": {
+          "estimateScale": 0.75,
+          "auto": {
+            "winPct": 13.5,
+            "hp": 6.152,
+            "hpOnlyPct": 13.585,
+            "oneCoinPct": 13.5,
+            "firstForgePct": 6.972,
+            "shadowPct": 6.333
+          },
+          "force": {
+            "winPct": 15.417,
+            "hp": 6.254,
+            "hpOnlyPct": 15.118,
+            "oneCoinPct": 15.417,
+            "firstForgePct": 100,
+            "shadowPct": 7.583
+          },
+          "forceVsAuto": {
+            "delta": 1.917,
+            "paired95": [
+              0.479,
+              3.354
+            ]
+          },
+          "hpDiff": {
+            "delta": 0.101,
+            "paired95": [
+              -0.009,
+              0.212
+            ]
+          }
+        }
+      }
+    },
+    "10": {
+      "natural": {
+        "seats": 36000,
+        "actions": 211399,
+        "rounds": 21600,
+        "actionPct": {
+          "shared": 55.868,
+          "crowded": 26.425,
+          "combat": 54.619
+        },
+        "anyCrowdRoundPct": 63.5,
+        "seatPct": {
+          "crossed": 96.114,
+          "aba": 27.703,
+          "abab": 3.347
+        },
+        "rooms": {
+          "total": 211399,
+          "top": [
+            {
+              "id": "W23",
+              "count": 16620,
+              "pct": 7.862
+            },
+            {
+              "id": "E71",
+              "count": 14353,
+              "pct": 6.79
+            },
+            {
+              "id": "E43",
+              "count": 12721,
+              "pct": 6.018
+            },
+            {
+              "id": "E23",
+              "count": 12566,
+              "pct": 5.944
+            },
+            {
+              "id": "W63",
+              "count": 11959,
+              "pct": 5.657
+            },
+            {
+              "id": "E31",
+              "count": 11478,
+              "pct": 5.43
+            },
+            {
+              "id": "E81",
+              "count": 10992,
+              "pct": 5.2
+            },
+            {
+              "id": "W41",
+              "count": 10392,
+              "pct": 4.916
+            },
+            {
+              "id": "W31",
+              "count": 9847,
+              "pct": 4.658
+            },
+            {
+              "id": "W33",
+              "count": 9367,
+              "pct": 4.431
+            }
+          ]
+        },
+        "byRound": {
+          "1": {
+            "total": 36000,
+            "top": [
+              {
+                "id": "W63",
+                "count": 4767,
+                "pct": 13.242
+              },
+              {
+                "id": "W31",
+                "count": 4505,
+                "pct": 12.514
+              },
+              {
+                "id": "E31",
+                "count": 4491,
+                "pct": 12.475
+              }
+            ]
+          },
+          "2": {
+            "total": 36000,
+            "top": [
+              {
+                "id": "W23",
+                "count": 4401,
+                "pct": 12.225
+              },
+              {
+                "id": "E71",
+                "count": 3284,
+                "pct": 9.122
+              },
+              {
+                "id": "W83",
+                "count": 2799,
+                "pct": 7.775
+              }
+            ]
+          },
+          "3": {
+            "total": 35844,
+            "top": [
+              {
+                "id": "W23",
+                "count": 3053,
+                "pct": 8.517
+              },
+              {
+                "id": "E43",
+                "count": 2861,
+                "pct": 7.982
+              },
+              {
+                "id": "E23",
+                "count": 2816,
+                "pct": 7.856
+              }
+            ]
+          },
+          "4": {
+            "total": 35544,
+            "top": [
+              {
+                "id": "E43",
+                "count": 2635,
+                "pct": 7.413
+              },
+              {
+                "id": "E71",
+                "count": 2545,
+                "pct": 7.16
+              },
+              {
+                "id": "W23",
+                "count": 2106,
+                "pct": 5.925
+              }
+            ]
+          },
+          "5": {
+            "total": 34746,
+            "top": [
+              {
+                "id": "E43",
+                "count": 2684,
+                "pct": 7.725
+              },
+              {
+                "id": "E71",
+                "count": 2226,
+                "pct": 6.406
+              },
+              {
+                "id": "E41",
+                "count": 2118,
+                "pct": 6.096
+              }
+            ]
+          },
+          "6": {
+            "total": 33265,
+            "top": [
+              {
+                "id": "E43",
+                "count": 2832,
+                "pct": 8.513
+              },
+              {
+                "id": "W33",
+                "count": 2622,
+                "pct": 7.882
+              },
+              {
+                "id": "E71",
+                "count": 2575,
+                "pct": 7.741
+              }
+            ]
+          }
+        },
+        "byStart": {
+          "W22": {
+            "first": {
+              "total": 5958,
+              "top": [
+                {
+                  "id": "W31",
+                  "count": 1663,
+                  "pct": 27.912
+                },
+                {
+                  "id": "W23",
+                  "count": 1271,
+                  "pct": 21.333
+                },
+                {
+                  "id": "E31",
+                  "count": 808,
+                  "pct": 13.562
+                }
+              ]
+            },
+            "firstTwo": {
+              "total": 5958,
+              "top": [
+                {
+                  "id": "W31-W41",
+                  "count": 650,
+                  "pct": 10.91
+                },
+                {
+                  "id": "W31-W23",
+                  "count": 507,
+                  "pct": 8.51
+                },
+                {
+                  "id": "W23-E23",
+                  "count": 319,
+                  "pct": 5.354
+                }
+              ]
+            }
+          },
+          "E22": {
+            "first": {
+              "total": 6013,
+              "top": [
+                {
+                  "id": "E13",
+                  "count": 1613,
+                  "pct": 26.825
+                },
+                {
+                  "id": "E31",
+                  "count": 1516,
+                  "pct": 25.212
+                },
+                {
+                  "id": "E23",
+                  "count": 1215,
+                  "pct": 20.206
+                }
+              ]
+            },
+            "firstTwo": {
+              "total": 6013,
+              "top": [
+                {
+                  "id": "E13-E23",
+                  "count": 725,
+                  "pct": 12.057
+                },
+                {
+                  "id": "E31-W23",
+                  "count": 475,
+                  "pct": 7.9
+                },
+                {
+                  "id": "E13-E11",
+                  "count": 365,
+                  "pct": 6.07
+                }
+              ]
+            }
+          },
+          "W32": {
+            "first": {
+              "total": 6065,
+              "top": [
+                {
+                  "id": "W31",
+                  "count": 1895,
+                  "pct": 31.245
+                },
+                {
+                  "id": "W23",
+                  "count": 1075,
+                  "pct": 17.725
+                },
+                {
+                  "id": "W33",
+                  "count": 828,
+                  "pct": 13.652
+                }
+              ]
+            },
+            "firstTwo": {
+              "total": 6065,
+              "top": [
+                {
+                  "id": "W31-W41",
+                  "count": 715,
+                  "pct": 11.789
+                },
+                {
+                  "id": "W31-W23",
+                  "count": 580,
+                  "pct": 9.563
+                },
+                {
+                  "id": "W23-E23",
+                  "count": 241,
+                  "pct": 3.974
+                }
+              ]
+            }
+          },
+          "E62": {
+            "first": {
+              "total": 6023,
+              "top": [
+                {
+                  "id": "E81",
+                  "count": 1281,
+                  "pct": 21.268
+                },
+                {
+                  "id": "E31",
+                  "count": 1090,
+                  "pct": 18.097
+                },
+                {
+                  "id": "W63",
+                  "count": 919,
+                  "pct": 15.258
+                }
+              ]
+            },
+            "firstTwo": {
+              "total": 6023,
+              "top": [
+                {
+                  "id": "E81-W83",
+                  "count": 558,
+                  "pct": 9.264
+                },
+                {
+                  "id": "W63-E81",
+                  "count": 315,
+                  "pct": 5.23
+                },
+                {
+                  "id": "E31-W23",
+                  "count": 293,
+                  "pct": 4.865
+                }
+              ]
+            }
+          },
+          "W72": {
+            "first": {
+              "total": 5971,
+              "top": [
+                {
+                  "id": "W63",
+                  "count": 1874,
+                  "pct": 31.385
+                },
+                {
+                  "id": "E81",
+                  "count": 1470,
+                  "pct": 24.619
+                },
+                {
+                  "id": "W61",
+                  "count": 1118,
+                  "pct": 18.724
+                }
+              ]
+            },
+            "firstTwo": {
+              "total": 5971,
+              "top": [
+                {
+                  "id": "E81-W83",
+                  "count": 593,
+                  "pct": 9.931
+                },
+                {
+                  "id": "W63-E81",
+                  "count": 536,
+                  "pct": 8.977
+                },
+                {
+                  "id": "W63-E71",
+                  "count": 423,
+                  "pct": 7.084
+                }
+              ]
+            }
+          },
+          "E72": {
+            "first": {
+              "total": 5970,
+              "top": [
+                {
+                  "id": "E81",
+                  "count": 1681,
+                  "pct": 28.157
+                },
+                {
+                  "id": "W63",
+                  "count": 1182,
+                  "pct": 19.799
+                },
+                {
+                  "id": "E71",
+                  "count": 639,
+                  "pct": 10.704
+                }
+              ]
+            },
+            "firstTwo": {
+              "total": 5970,
+              "top": [
+                {
+                  "id": "E81-W83",
+                  "count": 751,
+                  "pct": 12.58
+                },
+                {
+                  "id": "W63-E81",
+                  "count": 427,
+                  "pct": 7.152
+                },
+                {
+                  "id": "E81-E71",
+                  "count": 301,
+                  "pct": 5.042
+                }
+              ]
+            }
+          }
+        }
+      },
+      "seat1": {
+        "speed": {
+          "3": {
+            "winPct": 10.984,
+            "hp": 5.142,
+            "hpOnlyPct": 8.418,
+            "oneCoinPct": 11.197,
+            "firstForgePct": 3.444,
+            "shadowPct": 13.139
+          },
+          "4": {
+            "winPct": 8.958,
+            "hp": 4.79,
+            "hpOnlyPct": 8.231,
+            "oneCoinPct": 8.745,
+            "firstForgePct": 7.028,
+            "shadowPct": 16.722
+          },
+          "5": {
+            "winPct": 9.769,
+            "hp": 5.409,
+            "hpOnlyPct": 12.765,
+            "oneCoinPct": 10.06,
+            "firstForgePct": 8.139,
+            "shadowPct": 13.444
+          }
+        },
+        "speed3vs4": {
+          "win": {
+            "delta": 2.025,
+            "paired95": [
+              0.725,
+              3.326
+            ]
+          },
+          "hp": {
+            "delta": 0.351,
+            "paired95": [
+              0.219,
+              0.484
+            ]
+          },
+          "hpOnly": {
+            "delta": 0.187,
+            "paired95": [
+              -0.901,
+              1.276
+            ]
+          },
+          "oneCoin": {
+            "delta": 2.451,
+            "paired95": [
+              1.153,
+              3.75
+            ]
+          }
+        },
+        "speed3vs5": {
+          "win": {
+            "delta": 1.215,
+            "paired95": [
+              -0.085,
+              2.515
+            ]
+          },
+          "hp": {
+            "delta": -0.268,
+            "paired95": [
+              -0.4,
+              -0.135
+            ]
+          },
+          "hpOnly": {
+            "delta": -4.347,
+            "paired95": [
+              -5.555,
+              -3.139
+            ]
+          },
+          "oneCoin": {
+            "delta": 1.137,
+            "paired95": [
+              -0.176,
+              2.45
+            ]
+          }
+        },
+        "starts": {
+          "W22": {
+            "winPct": 9.187,
+            "hp": 4.898,
+            "hpOnlyPct": 9.119,
+            "oneCoinPct": 10.072,
+            "firstForgePct": 1.75,
+            "shadowPct": 15.694,
+            "vsOthers": {
+              "win": {
+                "delta": -0.748,
+                "paired95": [
+                  -1.647,
+                  0.152
+                ]
+              },
+              "hp": {
+                "delta": -0.211,
+                "paired95": [
+                  -0.307,
+                  -0.115
+                ]
+              },
+              "hpOnly": {
+                "delta": -0.747,
+                "paired95": [
+                  -1.554,
+                  0.061
+                ]
+              },
+              "oneCoin": {
+                "delta": 0.069,
+                "paired95": [
+                  -0.86,
+                  0.998
+                ]
+              }
+            }
+          },
+          "E22": {
+            "winPct": 10.109,
+            "hp": 5.027,
+            "hpOnlyPct": 10.093,
+            "oneCoinPct": 10.708,
+            "firstForgePct": 0.139,
+            "shadowPct": 15.278,
+            "vsOthers": {
+              "win": {
+                "delta": 0.358,
+                "paired95": [
+                  -0.616,
+                  1.332
+                ]
+              },
+              "hp": {
+                "delta": -0.056,
+                "paired95": [
+                  -0.158,
+                  0.046
+                ]
+              },
+              "hpOnly": {
+                "delta": 0.422,
+                "paired95": [
+                  -0.463,
+                  1.307
+                ]
+              },
+              "oneCoin": {
+                "delta": 0.833,
+                "paired95": [
+                  -0.166,
+                  1.831
+                ]
+              }
+            }
+          },
+          "W32": {
+            "winPct": 9.521,
+            "hp": 4.988,
+            "hpOnlyPct": 9.484,
+            "oneCoinPct": 10.197,
+            "firstForgePct": 5.889,
+            "shadowPct": 15.139,
+            "vsOthers": {
+              "win": {
+                "delta": -0.348,
+                "paired95": [
+                  -1.244,
+                  0.548
+                ]
+              },
+              "hp": {
+                "delta": -0.103,
+                "paired95": [
+                  -0.201,
+                  -0.005
+                ]
+              },
+              "hpOnly": {
+                "delta": -0.309,
+                "paired95": [
+                  -1.123,
+                  0.504
+                ]
+              },
+              "oneCoin": {
+                "delta": 0.219,
+                "paired95": [
+                  -0.706,
+                  1.144
+                ]
+              }
+            }
+          },
+          "E62": {
+            "winPct": 9.475,
+            "hp": 5.084,
+            "hpOnlyPct": 9.483,
+            "oneCoinPct": 9.47,
+            "firstForgePct": 4.972,
+            "shadowPct": 14.75,
+            "vsOthers": {
+              "win": {
+                "delta": -0.403,
+                "paired95": [
+                  -1.293,
+                  0.487
+                ]
+              },
+              "hp": {
+                "delta": 0.013,
+                "paired95": [
+                  -0.083,
+                  0.108
+                ]
+              },
+              "hpOnly": {
+                "delta": -0.31,
+                "paired95": [
+                  -1.129,
+                  0.509
+                ]
+              },
+              "oneCoin": {
+                "delta": -0.653,
+                "paired95": [
+                  -1.551,
+                  0.245
+                ]
+              }
+            }
+          },
+          "W72": {
+            "winPct": 11.037,
+            "hp": 5.347,
+            "hpOnlyPct": 10.782,
+            "oneCoinPct": 10.088,
+            "firstForgePct": 19.167,
+            "shadowPct": 13.833,
+            "vsOthers": {
+              "win": {
+                "delta": 1.472,
+                "paired95": [
+                  0.502,
+                  2.442
+                ]
+              },
+              "hp": {
+                "delta": 0.328,
+                "paired95": [
+                  0.227,
+                  0.428
+                ]
+              },
+              "hpOnly": {
+                "delta": 1.249,
+                "paired95": [
+                  0.38,
+                  2.118
+                ]
+              },
+              "oneCoin": {
+                "delta": 0.088,
+                "paired95": [
+                  -0.847,
+                  1.024
+                ]
+              }
+            }
+          },
+          "E72": {
+            "winPct": 9.535,
+            "hp": 5.099,
+            "hpOnlyPct": 9.487,
+            "oneCoinPct": 9.551,
+            "firstForgePct": 5.167,
+            "shadowPct": 14.472,
+            "vsOthers": {
+              "win": {
+                "delta": -0.331,
+                "paired95": [
+                  -1.215,
+                  0.553
+                ]
+              },
+              "hp": {
+                "delta": 0.03,
+                "paired95": [
+                  -0.066,
+                  0.126
+                ]
+              },
+              "hpOnly": {
+                "delta": -0.305,
+                "paired95": [
+                  -1.106,
+                  0.496
+                ]
+              },
+              "oneCoin": {
+                "delta": -0.556,
+                "paired95": [
+                  -1.442,
+                  0.33
+                ]
+              }
+            }
+          }
+        },
+        "w72Forge": {
+          "winPct": 14.903,
+          "hp": 5.803,
+          "hpOnlyPct": 14.718,
+          "oneCoinPct": 9.465,
+          "firstForgePct": 100,
+          "shadowPct": 16.194,
+          "vsW72Auto": {
+            "win": {
+              "delta": 3.866,
+              "paired95": [
+                2.607,
+                5.124
+              ]
+            },
+            "hp": {
+              "delta": 0.456,
+              "paired95": [
+                0.336,
+                0.575
+              ]
+            },
+            "hpOnly": {
+              "delta": 3.935,
+              "paired95": [
+                2.791,
+                5.079
+              ]
+            },
+            "oneCoin": {
+              "delta": -0.623,
+              "paired95": [
+                -1.762,
+                0.516
+              ]
+            }
+          }
+        },
+        "replanOneCoin": {
+          "estimateScale": 0.75,
+          "auto": {
+            "winPct": 10.093,
+            "hp": 5.022,
+            "hpOnlyPct": 9.925,
+            "oneCoinPct": 10.093,
+            "firstForgePct": 6.972,
+            "shadowPct": 14.083
+          },
+          "force": {
+            "winPct": 9.944,
+            "hp": 5.056,
+            "hpOnlyPct": 9.69,
+            "oneCoinPct": 9.944,
+            "firstForgePct": 100,
+            "shadowPct": 16.056
+          },
+          "forceVsAuto": {
+            "delta": -0.148,
+            "paired95": [
+              -1.383,
+              1.087
+            ]
+          },
+          "hpDiff": {
+            "delta": 0.034,
+            "paired95": [
+              -0.089,
+              0.157
+            ]
+          }
+        }
+      }
+    },
+    "14": {
+      "natural": {
+        "seats": 50400,
+        "actions": 291126,
+        "rounds": 21600,
+        "actionPct": {
+          "shared": 66.117,
+          "crowded": 39.239,
+          "combat": 64.974
+        },
+        "anyCrowdRoundPct": 90.093,
+        "seatPct": {
+          "crossed": 95.81,
+          "aba": 25.514,
+          "abab": 2.77
+        },
+        "rooms": {
+          "total": 291126,
+          "top": [
+            {
+              "id": "W23",
+              "count": 21223,
+              "pct": 7.29
+            },
+            {
+              "id": "E71",
+              "count": 18644,
+              "pct": 6.404
+            },
+            {
+              "id": "E43",
+              "count": 17657,
+              "pct": 6.065
+            },
+            {
+              "id": "W63",
+              "count": 16417,
+              "pct": 5.639
+            },
+            {
+              "id": "E31",
+              "count": 16202,
+              "pct": 5.565
+            },
+            {
+              "id": "E23",
+              "count": 15850,
+              "pct": 5.444
+            },
+            {
+              "id": "W41",
+              "count": 14343,
+              "pct": 4.927
+            },
+            {
+              "id": "E81",
+              "count": 13891,
+              "pct": 4.771
+            },
+            {
+              "id": "W31",
+              "count": 13418,
+              "pct": 4.609
+            },
+            {
+              "id": "W83",
+              "count": 12667,
+              "pct": 4.351
+            }
+          ]
+        },
+        "byRound": {
+          "1": {
+            "total": 50400,
+            "top": [
+              {
+                "id": "W63",
+                "count": 6740,
+                "pct": 13.373
+              },
+              {
+                "id": "W31",
+                "count": 6327,
+                "pct": 12.554
+              },
+              {
+                "id": "E31",
+                "count": 6284,
+                "pct": 12.468
+              }
+            ]
+          },
+          "2": {
+            "total": 50400,
+            "top": [
+              {
+                "id": "W23",
+                "count": 5950,
+                "pct": 11.806
+              },
+              {
+                "id": "E71",
+                "count": 4573,
+                "pct": 9.073
+              },
+              {
+                "id": "W83",
+                "count": 3937,
+                "pct": 7.812
+              }
+            ]
+          },
+          "3": {
+            "total": 50001,
+            "top": [
+              {
+                "id": "E43",
+                "count": 4075,
+                "pct": 8.15
+              },
+              {
+                "id": "E23",
+                "count": 3605,
+                "pct": 7.21
+              },
+              {
+                "id": "W23",
+                "count": 3594,
+                "pct": 7.188
+              }
+            ]
+          },
+          "4": {
+            "total": 49203,
+            "top": [
+              {
+                "id": "E43",
+                "count": 3645,
+                "pct": 7.408
+              },
+              {
+                "id": "E71",
+                "count": 3269,
+                "pct": 6.644
+              },
+              {
+                "id": "E31",
+                "count": 2847,
+                "pct": 5.786
+              }
+            ]
+          },
+          "5": {
+            "total": 47244,
+            "top": [
+              {
+                "id": "E43",
+                "count": 3699,
+                "pct": 7.83
+              },
+              {
+                "id": "E41",
+                "count": 2877,
+                "pct": 6.09
+              },
+              {
+                "id": "E71",
+                "count": 2678,
+                "pct": 5.668
+              }
+            ]
+          },
+          "6": {
+            "total": 43878,
+            "top": [
+              {
+                "id": "E43",
+                "count": 3767,
+                "pct": 8.585
+              },
+              {
+                "id": "W13",
+                "count": 3269,
+                "pct": 7.45
+              },
+              {
+                "id": "E63",
+                "count": 3116,
+                "pct": 7.102
+              }
+            ]
+          }
+        },
+        "byStart": {
+          "W22": {
+            "first": {
+              "total": 8405,
+              "top": [
+                {
+                  "id": "W31",
+                  "count": 2360,
+                  "pct": 28.079
+                },
+                {
+                  "id": "W23",
+                  "count": 1770,
+                  "pct": 21.059
+                },
+                {
+                  "id": "E31",
+                  "count": 1115,
+                  "pct": 13.266
+                }
+              ]
+            },
+            "firstTwo": {
+              "total": 8405,
+              "top": [
+                {
+                  "id": "W31-W41",
+                  "count": 909,
+                  "pct": 10.815
+                },
+                {
+                  "id": "W31-W23",
+                  "count": 730,
+                  "pct": 8.685
+                },
+                {
+                  "id": "W23-E23",
+                  "count": 396,
+                  "pct": 4.711
+                }
+              ]
+            }
+          },
+          "E22": {
+            "first": {
+              "total": 8413,
+              "top": [
+                {
+                  "id": "E13",
+                  "count": 2211,
+                  "pct": 26.281
+                },
+                {
+                  "id": "E31",
+                  "count": 2120,
+                  "pct": 25.199
+                },
+                {
+                  "id": "E23",
+                  "count": 1704,
+                  "pct": 20.254
+                }
+              ]
+            },
+            "firstTwo": {
+              "total": 8413,
+              "top": [
+                {
+                  "id": "E13-E23",
+                  "count": 979,
+                  "pct": 11.637
+                },
+                {
+                  "id": "E31-W23",
+                  "count": 651,
+                  "pct": 7.738
+                },
+                {
+                  "id": "E13-E11",
+                  "count": 491,
+                  "pct": 5.836
+                }
+              ]
+            }
+          },
+          "W32": {
+            "first": {
+              "total": 8428,
+              "top": [
+                {
+                  "id": "W31",
+                  "count": 2612,
+                  "pct": 30.992
+                },
+                {
+                  "id": "W23",
+                  "count": 1479,
+                  "pct": 17.549
+                },
+                {
+                  "id": "W33",
+                  "count": 1158,
+                  "pct": 13.74
+                }
+              ]
+            },
+            "firstTwo": {
+              "total": 8428,
+              "top": [
+                {
+                  "id": "W31-W41",
+                  "count": 987,
+                  "pct": 11.711
+                },
+                {
+                  "id": "W31-W23",
+                  "count": 765,
+                  "pct": 9.077
+                },
+                {
+                  "id": "W23-E23",
+                  "count": 321,
+                  "pct": 3.809
+                }
+              ]
+            }
+          },
+          "E62": {
+            "first": {
+              "total": 8450,
+              "top": [
+                {
+                  "id": "E81",
+                  "count": 1802,
+                  "pct": 21.325
+                },
+                {
+                  "id": "E31",
+                  "count": 1518,
+                  "pct": 17.964
+                },
+                {
+                  "id": "W63",
+                  "count": 1300,
+                  "pct": 15.385
+                }
+              ]
+            },
+            "firstTwo": {
+              "total": 8450,
+              "top": [
+                {
+                  "id": "E81-W83",
+                  "count": 796,
+                  "pct": 9.42
+                },
+                {
+                  "id": "W63-E81",
+                  "count": 430,
+                  "pct": 5.089
+                },
+                {
+                  "id": "E31-W23",
+                  "count": 389,
+                  "pct": 4.604
+                }
+              ]
+            }
+          },
+          "W72": {
+            "first": {
+              "total": 8354,
+              "top": [
+                {
+                  "id": "W63",
+                  "count": 2649,
+                  "pct": 31.709
+                },
+                {
+                  "id": "E81",
+                  "count": 2006,
+                  "pct": 24.012
+                },
+                {
+                  "id": "W61",
+                  "count": 1578,
+                  "pct": 18.889
+                }
+              ]
+            },
+            "firstTwo": {
+              "total": 8354,
+              "top": [
+                {
+                  "id": "E81-W83",
+                  "count": 808,
+                  "pct": 9.672
+                },
+                {
+                  "id": "W63-E81",
+                  "count": 746,
+                  "pct": 8.93
+                },
+                {
+                  "id": "W63-E71",
+                  "count": 581,
+                  "pct": 6.955
+                }
+              ]
+            }
+          },
+          "E72": {
+            "first": {
+              "total": 8350,
+              "top": [
+                {
+                  "id": "E81",
+                  "count": 2338,
+                  "pct": 28
+                },
+                {
+                  "id": "W63",
+                  "count": 1655,
+                  "pct": 19.82
+                },
+                {
+                  "id": "E71",
+                  "count": 904,
+                  "pct": 10.826
+                }
+              ]
+            },
+            "firstTwo": {
+              "total": 8350,
+              "top": [
+                {
+                  "id": "E81-W83",
+                  "count": 1045,
+                  "pct": 12.515
+                },
+                {
+                  "id": "W63-E81",
+                  "count": 574,
+                  "pct": 6.874
+                },
+                {
+                  "id": "E81-E71",
+                  "count": 415,
+                  "pct": 4.97
+                }
+              ]
+            }
+          }
+        }
+      },
+      "seat1": {
+        "speed": {
+          "3": {
+            "winPct": 8.368,
+            "hp": 4.319,
+            "hpOnlyPct": 6.529,
+            "oneCoinPct": 8.37,
+            "firstForgePct": 3.444,
+            "shadowPct": 19.083
+          },
+          "4": {
+            "winPct": 5.852,
+            "hp": 3.738,
+            "hpOnlyPct": 5.833,
+            "oneCoinPct": 6,
+            "firstForgePct": 7.028,
+            "shadowPct": 28
+          },
+          "5": {
+            "winPct": 6.426,
+            "hp": 4.366,
+            "hpOnlyPct": 8.548,
+            "oneCoinPct": 6.301,
+            "firstForgePct": 8.139,
+            "shadowPct": 22.056
+          }
+        },
+        "speed3vs4": {
+          "win": {
+            "delta": 2.516,
+            "paired95": [
+              1.393,
+              3.639
+            ]
+          },
+          "hp": {
+            "delta": 0.581,
+            "paired95": [
+              0.448,
+              0.715
+            ]
+          },
+          "hpOnly": {
+            "delta": 0.696,
+            "paired95": [
+              -0.278,
+              1.669
+            ]
+          },
+          "oneCoin": {
+            "delta": 2.37,
+            "paired95": [
+              1.248,
+              3.493
+            ]
+          }
+        },
+        "speed3vs5": {
+          "win": {
+            "delta": 1.942,
+            "paired95": [
+              0.809,
+              3.075
+            ]
+          },
+          "hp": {
+            "delta": -0.047,
+            "paired95": [
+              -0.185,
+              0.092
+            ]
+          },
+          "hpOnly": {
+            "delta": -2.019,
+            "paired95": [
+              -3.067,
+              -0.972
+            ]
+          },
+          "oneCoin": {
+            "delta": 2.069,
+            "paired95": [
+              0.949,
+              3.19
+            ]
+          }
+        },
+        "starts": {
+          "W22": {
+            "winPct": 6.375,
+            "hp": 3.898,
+            "hpOnlyPct": 6.221,
+            "oneCoinPct": 7.005,
+            "firstForgePct": 1.75,
+            "shadowPct": 24.667,
+            "vsOthers": {
+              "win": {
+                "delta": -0.506,
+                "paired95": [
+                  -1.286,
+                  0.275
+                ]
+              },
+              "hp": {
+                "delta": -0.195,
+                "paired95": [
+                  -0.294,
+                  -0.097
+                ]
+              },
+              "hpOnly": {
+                "delta": -0.578,
+                "paired95": [
+                  -1.282,
+                  0.126
+                ]
+              },
+              "oneCoin": {
+                "delta": 0.211,
+                "paired95": [
+                  -0.598,
+                  1.02
+                ]
+              }
+            }
+          },
+          "E22": {
+            "winPct": 7.1,
+            "hp": 4.031,
+            "hpOnlyPct": 6.954,
+            "oneCoinPct": 7.611,
+            "firstForgePct": 0.139,
+            "shadowPct": 23.722,
+            "vsOthers": {
+              "win": {
+                "delta": 0.364,
+                "paired95": [
+                  -0.492,
+                  1.219
+                ]
+              },
+              "hp": {
+                "delta": -0.035,
+                "paired95": [
+                  -0.139,
+                  0.068
+                ]
+              },
+              "hpOnly": {
+                "delta": 0.301,
+                "paired95": [
+                  -0.466,
+                  1.068
+                ]
+              },
+              "oneCoin": {
+                "delta": 0.939,
+                "paired95": [
+                  0.063,
+                  1.815
+                ]
+              }
+            }
+          },
+          "W32": {
+            "winPct": 6.803,
+            "hp": 3.93,
+            "hpOnlyPct": 6.817,
+            "oneCoinPct": 7.187,
+            "firstForgePct": 5.889,
+            "shadowPct": 24.528,
+            "vsOthers": {
+              "win": {
+                "delta": 0.008,
+                "paired95": [
+                  -0.79,
+                  0.807
+                ]
+              },
+              "hp": {
+                "delta": -0.156,
+                "paired95": [
+                  -0.256,
+                  -0.057
+                ]
+              },
+              "hpOnly": {
+                "delta": 0.137,
+                "paired95": [
+                  -0.604,
+                  0.879
+                ]
+              },
+              "oneCoin": {
+                "delta": 0.431,
+                "paired95": [
+                  -0.382,
+                  1.243
+                ]
+              }
+            }
+          },
+          "E62": {
+            "winPct": 6.171,
+            "hp": 4.063,
+            "hpOnlyPct": 6.265,
+            "oneCoinPct": 6.134,
+            "firstForgePct": 4.972,
+            "shadowPct": 23.611,
+            "vsOthers": {
+              "win": {
+                "delta": -0.75,
+                "paired95": [
+                  -1.491,
+                  -0.009
+                ]
+              },
+              "hp": {
+                "delta": 0.004,
+                "paired95": [
+                  -0.094,
+                  0.102
+                ]
+              },
+              "hpOnly": {
+                "delta": -0.525,
+                "paired95": [
+                  -1.208,
+                  0.157
+                ]
+              },
+              "oneCoin": {
+                "delta": -0.833,
+                "paired95": [
+                  -1.572,
+                  -0.094
+                ]
+              }
+            }
+          },
+          "W72": {
+            "winPct": 8.032,
+            "hp": 4.371,
+            "hpOnlyPct": 7.914,
+            "oneCoinPct": 7.127,
+            "firstForgePct": 19.167,
+            "shadowPct": 24.028,
+            "vsOthers": {
+              "win": {
+                "delta": 1.483,
+                "paired95": [
+                  0.62,
+                  2.346
+                ]
+              },
+              "hp": {
+                "delta": 0.373,
+                "paired95": [
+                  0.27,
+                  0.475
+                ]
+              },
+              "hpOnly": {
+                "delta": 1.453,
+                "paired95": [
+                  0.665,
+                  2.242
+                ]
+              },
+              "oneCoin": {
+                "delta": 0.358,
+                "paired95": [
+                  -0.464,
+                  1.18
+                ]
+              }
+            }
+          },
+          "E72": {
+            "winPct": 6.296,
+            "hp": 4.069,
+            "hpOnlyPct": 6.046,
+            "oneCoinPct": 5.907,
+            "firstForgePct": 5.167,
+            "shadowPct": 23.25,
+            "vsOthers": {
+              "win": {
+                "delta": -0.6,
+                "paired95": [
+                  -1.351,
+                  0.151
+                ]
+              },
+              "hp": {
+                "delta": 0.011,
+                "paired95": [
+                  -0.086,
+                  0.107
+                ]
+              },
+              "hpOnly": {
+                "delta": -0.788,
+                "paired95": [
+                  -1.475,
+                  -0.101
+                ]
+              },
+              "oneCoin": {
+                "delta": -1.106,
+                "paired95": [
+                  -1.846,
+                  -0.365
+                ]
+              }
+            }
+          }
+        },
+        "w72Forge": {
+          "winPct": 12.294,
+          "hp": 4.883,
+          "hpOnlyPct": 12.067,
+          "oneCoinPct": 7.389,
+          "firstForgePct": 100,
+          "shadowPct": 25.333,
+          "vsW72Auto": {
+            "win": {
+              "delta": 4.262,
+              "paired95": [
+                3.133,
+                5.39
+              ]
+            },
+            "hp": {
+              "delta": 0.512,
+              "paired95": [
+                0.388,
+                0.636
+              ]
+            },
+            "hpOnly": {
+              "delta": 4.153,
+              "paired95": [
+                3.129,
+                5.178
+              ]
+            },
+            "oneCoin": {
+              "delta": 0.262,
+              "paired95": [
+                -0.72,
+                1.243
+              ]
+            }
+          }
+        },
+        "replanOneCoin": {
+          "estimateScale": 0.75,
+          "auto": {
+            "winPct": 7.535,
+            "hp": 4.056,
+            "hpOnlyPct": 7.359,
+            "oneCoinPct": 7.535,
+            "firstForgePct": 6.972,
+            "shadowPct": 23.667
+          },
+          "force": {
+            "winPct": 7.833,
+            "hp": 4.237,
+            "hpOnlyPct": 7.546,
+            "oneCoinPct": 7.833,
+            "firstForgePct": 100,
+            "shadowPct": 24.528
+          },
+          "forceVsAuto": {
+            "delta": 0.299,
+            "paired95": [
+              -0.767,
+              1.365
+            ]
+          },
+          "hpDiff": {
+            "delta": 0.181,
+            "paired95": [
+              0.055,
+              0.306
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -4,12 +4,11 @@
 // report lines, HP and the final ranking are intended for the public display.
 const crypto = require('node:crypto');
 const {byFloor, floor} = require('../public/routes.mjs');
+const {gasDamage, gasWinners} = require('../public/gas.js');
 const {remove} = require('./stock.cjs');
 const {styleFor} = require('./bot-style.cjs');
 const journey = require('./journey.cjs');
 const MAX_HP = 10;
-const GAS = [1, 2, 2, 3, 3, 4];
-const gasDamage = round => GAS[Math.min(round,GAS.length)-1];
 const FLOORS = Object.keys(byFloor);
 const list = players => players.map(p => p.seat + ' 号').join('、');
 const enabled = (room, id) => !room.game.blocked.includes(id);
@@ -235,16 +234,9 @@ function gasProtection(room, p, level) {
 }
 
 function gas(room, living) {
-  const votes = new Map();
-  for (const p of living) {
-    const {vote, weight} = p.plan;
-    if (!FLOORS.includes(vote) || room.hazards.includes(vote)) continue;
-    const count = Number.isSafeInteger(weight) && weight > 0 ? weight : 1;
-    votes.set(vote, (votes.get(vote) || 0) + count);
-    journey.note(room, p, 'vote', vote, count);
-  }
-  const high = Math.max(0, ...votes.values());
-  const added = FLOORS.filter(f => votes.get(f) === high);
+  const options = FLOORS.filter(f => !room.hazards.includes(f));
+  const added = gasWinners(options, living.map(p => p.plan),
+    (i, vote, count) => journey.note(room, living[i], 'vote', vote, count));
   room.hazards.push(...added);
   const modifiers = living.filter(p => p.job === '化学家').map(p => p.plan.chem);
   for (const p of living) {

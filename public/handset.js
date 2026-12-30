@@ -14,6 +14,7 @@ export function phoneTabs(s){
     ['home',s.phase==='lobby'?'座位':s.phase==='ended'?'排名':'行动','act'],
     ...(s.plaza?[['plaza','广场','people']]:[])
   ];
+  if(s.map==='twins')return [...common,...(s.twins?[['twinMap','地图','map'],['twinLog','记录','list']]:[]),['twinGuide','规则','book']];
   if(s.gameId===FOREST)return [...common,...(s.forest?[['forestNotes','笔记','notes'],['forestLog','战报','list']]:[]),['forestGuide','规则','book']];
   if(s.gameId===STARWAR)return [...common,...(s.star?.self?.notebook?[['starNotes','笔记','notes']]:[]),...(s.star?[['starLog','战况','list','查看全桌公开战况和控制权成交价，也可切换到我的记录']]:[]),['starGuide','规则','book']];
   if(s.gameId===SPORTS)return [...common,...(s.sport?[['sportLog','赛况','list']]:[]),['sportGuide','规则','book']];
@@ -37,6 +38,15 @@ export function shortcuts(kind) {
 }
 export const prepOnly=s=>s.phase==='talk'&&s.skipDiscussion&&!s.initiative?.pending&&!s.checks?.openingPending;
 export function stage(s) {
+  if(s.twins){
+    const v=s.twins;
+    if(v.stage==='move'){
+      if(!v.current)return '等待结算';
+      if(v.current===v.self&&v.plan)return !v.me.shadow&&globalThis.Twins.voteOptions(v).length?'毒气投票':'确认行动';
+      return v.current===v.self?'选择目的地':num(v.seats.find(p=>p.id===v.current).seat)+' 号行动中';
+    }
+    return {build:'选择出生房',deal:'抽取顺位',talk:stages.talk,report:'本轮公示',ended:'终局回放'}[v.stage];
+  }
   if(s.forest)return s.forest.result?'捕食结果':forestStages[s.forest.stage];
   if(s.sport)return sportStages[s.sport.stage];
   if(s.star)return starStage(s.star);

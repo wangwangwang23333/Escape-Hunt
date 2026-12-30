@@ -1,0 +1,252 @@
+{
+  "n": 2000,
+  "offset": 5370001,
+  "games": 16000,
+  "protocol": [
+    "10 players. Engineer disabled. Seat 1 starts at W72. Same seed and speed, inventory and opponents across all arms. Opening gear and speed vary naturally between seeds.",
+    "Forced opener uses W61 with automatic equipment, then resumes normal bot play. Adaptive opener is fully automatic. All other players adapt their moves to the policy in each arm.",
+    "Only the final payout and AI valuation factor are changed in memory. A one-HP payout does not grant an extra bag slot. All first-place ties split one win.",
+    "Paired 95% intervals are approximate and unadjusted, in percentage points."
+  ],
+  "arms": {
+    "baseline": {
+      "reward": 2,
+      "weight": 1,
+      "auto": {
+        "winPct": 10.5,
+        "hp": 5.081,
+        "forgePct": 31.8,
+        "r1ForgePct": 20.15,
+        "r1FightPct": 63.15,
+        "r1Hp": 9.718,
+        "r1OtherForgeMean": 0.558,
+        "r1OtherForgeNonePct": 58.3,
+        "r1Destinations": {
+          "W61": 403,
+          "W31": 153,
+          "E81": 523,
+          "W63": 673,
+          "W81": 74,
+          "W83": 19,
+          "E51": 1,
+          "W33": 64,
+          "E73": 13,
+          "E31": 11,
+          "E41": 5,
+          "E71": 55,
+          "W53": 6
+        }
+      },
+      "force": {
+        "winPct": 14.617,
+        "hp": 5.599,
+        "forgePct": 100,
+        "r1ForgePct": 100,
+        "r1FightPct": 41.7,
+        "r1Hp": 9.902,
+        "r1OtherForgeMean": 0.558,
+        "r1OtherForgeNonePct": 58.3,
+        "r1Destinations": {
+          "W61": 2000
+        }
+      },
+      "forceVsAuto": {
+        "pp": 4.117,
+        "paired95": [
+          2.492,
+          5.741
+        ]
+      }
+    },
+    "payoutOnly": {
+      "reward": 1,
+      "weight": 1,
+      "auto": {
+        "winPct": 9.45,
+        "hp": 4.824,
+        "forgePct": 31.8,
+        "r1ForgePct": 20.15,
+        "r1FightPct": 63.15,
+        "r1Hp": 9.718,
+        "r1OtherForgeMean": 0.558,
+        "r1OtherForgeNonePct": 58.3,
+        "r1Destinations": {
+          "W61": 403,
+          "W31": 153,
+          "E81": 523,
+          "W63": 673,
+          "W81": 74,
+          "W83": 19,
+          "E51": 1,
+          "W33": 64,
+          "E73": 13,
+          "E31": 11,
+          "E41": 5,
+          "E71": 55,
+          "W53": 6
+        }
+      },
+      "force": {
+        "winPct": 8.967,
+        "hp": 4.824,
+        "forgePct": 100,
+        "r1ForgePct": 100,
+        "r1FightPct": 41.7,
+        "r1Hp": 9.902,
+        "r1OtherForgeMean": 0.558,
+        "r1OtherForgeNonePct": 58.3,
+        "r1Destinations": {
+          "W61": 2000
+        }
+      },
+      "forceVsAuto": {
+        "pp": -0.483,
+        "paired95": [
+          -1.944,
+          0.978
+        ]
+      },
+      "autoVsPayoutOnly": {
+        "pp": 0,
+        "paired95": [
+          0,
+          0
+        ]
+      },
+      "forcedVsPayoutOnly": {
+        "pp": 0,
+        "paired95": [
+          0,
+          0
+        ]
+      }
+    },
+    "reduced75": {
+      "reward": 1,
+      "weight": 0.75,
+      "auto": {
+        "winPct": 10.283,
+        "hp": 4.837,
+        "forgePct": 13.4,
+        "r1ForgePct": 7.35,
+        "r1FightPct": 66.45,
+        "r1Hp": 9.697,
+        "r1OtherForgeMean": 0.157,
+        "r1OtherForgeNonePct": 85.7,
+        "r1Destinations": {
+          "W61": 147,
+          "W31": 168,
+          "E81": 587,
+          "W63": 790,
+          "W81": 96,
+          "W83": 28,
+          "E51": 1,
+          "W33": 76,
+          "E73": 15,
+          "E31": 15,
+          "E71": 60,
+          "E41": 5,
+          "W53": 12
+        }
+      },
+      "force": {
+        "winPct": 9.783,
+        "hp": 4.867,
+        "forgePct": 100,
+        "r1ForgePct": 100,
+        "r1FightPct": 14.3,
+        "r1Hp": 9.939,
+        "r1OtherForgeMean": 0.157,
+        "r1OtherForgeNonePct": 85.7,
+        "r1Destinations": {
+          "W61": 2000
+        }
+      },
+      "forceVsAuto": {
+        "pp": -0.5,
+        "paired95": [
+          -2.083,
+          1.083
+        ]
+      },
+      "autoVsPayoutOnly": {
+        "pp": 0.833,
+        "paired95": [
+          -0.313,
+          1.98
+        ]
+      },
+      "forcedVsPayoutOnly": {
+        "pp": 0.817,
+        "paired95": [
+          -0.187,
+          1.82
+        ]
+      }
+    },
+    "reduced50": {
+      "reward": 1,
+      "weight": 0.5,
+      "auto": {
+        "winPct": 9.825,
+        "hp": 4.76,
+        "forgePct": 3.8,
+        "r1ForgePct": 1.4,
+        "r1FightPct": 68.8,
+        "r1Hp": 9.694,
+        "r1OtherForgeMean": 0.022,
+        "r1OtherForgeNonePct": 97.85,
+        "r1Destinations": {
+          "W33": 81,
+          "W31": 169,
+          "E81": 616,
+          "W63": 835,
+          "W81": 112,
+          "W83": 42,
+          "W61": 28,
+          "E71": 63,
+          "E51": 1,
+          "E73": 15,
+          "E31": 16,
+          "E41": 5,
+          "W53": 16,
+          "E82": 1
+        }
+      },
+      "force": {
+        "winPct": 10.242,
+        "hp": 4.866,
+        "forgePct": 100,
+        "r1ForgePct": 100,
+        "r1FightPct": 2.15,
+        "r1Hp": 9.954,
+        "r1OtherForgeMean": 0.022,
+        "r1OtherForgeNonePct": 97.85,
+        "r1Destinations": {
+          "W61": 2000
+        }
+      },
+      "forceVsAuto": {
+        "pp": 0.417,
+        "paired95": [
+          -1.222,
+          2.055
+        ]
+      },
+      "autoVsPayoutOnly": {
+        "pp": 0.375,
+        "paired95": [
+          -0.878,
+          1.628
+        ]
+      },
+      "forcedVsPayoutOnly": {
+        "pp": 1.275,
+        "paired95": [
+          0.151,
+          2.399
+        ]
+      }
+    }
+  }
+}

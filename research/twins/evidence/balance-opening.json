@@ -1,0 +1,122 @@
+{
+  "count": 1600,
+  "offset": 21010001,
+  "games": 76800,
+  "protocol": "Seat 1, power/speed/load. Matched seeds, rotating starts and gear, coins enabled. Safe opening vs one damage vs full power deficit on every lower-power co-occupant, no evasion before moving. Tied champions split 100%. Independent byStart arm uses 4/4/2 and all starts; forceForge fixes the W72 first move to W61.",
+  "data": [
+    {
+      "n": 6,
+      "results": {
+        "safe": {
+          "shares": {
+            "352": 18.776,
+            "442": 21.417,
+            "532": 19.219
+          },
+          "range": 2.641
+        },
+        "oneDamage": {
+          "shares": {
+            "352": 17.906,
+            "442": 20.615,
+            "532": 20.688
+          },
+          "range": 2.782
+        },
+        "full": {
+          "shares": {
+            "352": 17.156,
+            "442": 21.49,
+            "532": 21.099
+          },
+          "range": 4.334
+        }
+      },
+      "byStart": {
+        "W22": 23.63,
+        "E22": 24.573,
+        "W32": 22.266,
+        "E62": 19.365,
+        "W72": 18.854,
+        "E72": 15.365,
+        "forceForge": 18.823
+      }
+    },
+    {
+      "n": 10,
+      "results": {
+        "safe": {
+          "shares": {
+            "352": 11.74,
+            "442": 12.214,
+            "532": 12.146
+          },
+          "range": 0.474
+        },
+        "oneDamage": {
+          "shares": {
+            "352": 10.385,
+            "442": 12.745,
+            "532": 13.969
+          },
+          "range": 3.584
+        },
+        "full": {
+          "shares": {
+            "352": 10.688,
+            "442": 12.568,
+            "532": 15.099
+          },
+          "range": 4.411
+        }
+      },
+      "byStart": {
+        "W22": 13.125,
+        "E22": 13.5,
+        "W32": 12.458,
+        "E62": 11.177,
+        "W72": 11.792,
+        "E72": 11.047,
+        "forceForge": 12.344
+      }
+    },
+    {
+      "n": 14,
+      "results": {
+        "safe": {
+          "shares": {
+            "352": 8.396,
+            "442": 8.188,
+            "532": 8.729
+          },
+          "range": 0.541
+        },
+        "oneDamage": {
+          "shares": {
+            "352": 6.813,
+            "442": 8.438,
+            "532": 11.036
+          },
+          "range": 4.223
+        },
+        "full": {
+          "shares": {
+            "352": 8.25,
+            "442": 9.625,
+            "532": 10.375
+          },
+          "range": 2.125
+        }
+      },
+      "byStart": {
+        "W22": 8.146,
+        "E22": 8.979,
+        "W32": 6.719,
+        "E62": 7.526,
+        "W72": 8.823,
+        "E72": 8.109,
+        "forceForge": 8.443
+      }
+    }
+  ]
+}

@@ -1,0 +1,820 @@
+{
+  "n": 1600,
+  "offset": 812000,
+  "repeatSync": false,
+  "heat": false,
+  "players": 10,
+  "start": [
+    "W72",
+    "E22"
+  ],
+  "speed": 3,
+  "power": 5,
+  "load": 2,
+  "engineer": false,
+  "routes": [
+    [
+      "W81",
+      "W73",
+      "W81",
+      "W73",
+      "W81",
+      "W73"
+    ],
+    [
+      "E23",
+      "E21",
+      "E23",
+      "E21",
+      "E23",
+      "E21"
+    ]
+  ],
+  "protocol": [
+    "One full share split between champions. Normal paired intervals in percentage points, unadjusted for multiple comparisons.",
+    "Both: alternate loot and sync every round. Only: other seat adaptive from start and may happen to visit sync. BreaksAt6: both follow through R5, named seat avoids sync in R6.",
+    "OnlyRound2: follow first two moves then play freely. Suffix West/East: only that seat keeps the promise on turn 2. LootThenFree: both follow only the first move. BothThenStop: free after turn 4.",
+    "OnlyRound6: adaptive through R5. In R6 each living seat commits to its own sync cabin when reachable, independently of the partner. Eligibility counts are measured before R6 in both matched runs. Both seats receive the seeded bot loadout. All scripted moves use automatic gear.",
+    "UntilGas: both switch permanently to adaptive as soon as either sync zone is publicly polluted. A shadow switches permanently to adaptive in scripted openings. Automatic votes."
+  ],
+  "results": {
+    "adaptive": {
+      "meanJointVisits": 0.006,
+      "meanHP": [
+        5.124,
+        4.918
+      ],
+      "west": {
+        "sharePercent": 13.875,
+        "vsAdaptive": {
+          "pp": 0,
+          "paired95": [
+            0,
+            0
+          ]
+        }
+      },
+      "east": {
+        "sharePercent": 12.682,
+        "vsAdaptive": {
+          "pp": 0,
+          "paired95": [
+            0,
+            0
+          ]
+        }
+      },
+      "combined": {
+        "sharePercent": 26.557,
+        "vsAdaptive": {
+          "pp": 0,
+          "paired95": [
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "both": {
+      "meanJointVisits": 2.831,
+      "meanHP": [
+        4.579,
+        3.276
+      ],
+      "west": {
+        "sharePercent": 7.719,
+        "vsAdaptive": {
+          "pp": -6.156,
+          "paired95": [
+            -8.09,
+            -4.222
+          ]
+        },
+        "vsBoth": {
+          "pp": 0,
+          "paired95": [
+            0,
+            0
+          ]
+        }
+      },
+      "east": {
+        "sharePercent": 5.99,
+        "vsAdaptive": {
+          "pp": -6.693,
+          "paired95": [
+            -8.591,
+            -4.794
+          ]
+        },
+        "vsBoth": {
+          "pp": 0,
+          "paired95": [
+            0,
+            0
+          ]
+        }
+      },
+      "combined": {
+        "sharePercent": 13.708,
+        "vsAdaptive": {
+          "pp": -12.849,
+          "paired95": [
+            -15.374,
+            -10.324
+          ]
+        },
+        "vsBoth": {
+          "pp": 0,
+          "paired95": [
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "westOnly": {
+      "meanJointVisits": 0.066,
+      "meanHP": [
+        3.97,
+        5.02
+      ],
+      "west": {
+        "sharePercent": 4.693,
+        "vsAdaptive": {
+          "pp": -9.182,
+          "paired95": [
+            -10.973,
+            -7.392
+          ]
+        },
+        "vsBoth": {
+          "pp": -3.026,
+          "paired95": [
+            -4.319,
+            -1.733
+          ]
+        }
+      },
+      "east": {
+        "sharePercent": 13.255,
+        "vsAdaptive": {
+          "pp": 0.573,
+          "paired95": [
+            -1.002,
+            2.148
+          ]
+        },
+        "vsBoth": {
+          "pp": 7.266,
+          "paired95": [
+            5.357,
+            9.175
+          ]
+        }
+      },
+      "combined": {
+        "sharePercent": 17.948,
+        "vsAdaptive": {
+          "pp": -8.609,
+          "paired95": [
+            -10.856,
+            -6.363
+          ]
+        },
+        "vsBoth": {
+          "pp": 4.24,
+          "paired95": [
+            2.025,
+            6.454
+          ]
+        }
+      }
+    },
+    "eastOnly": {
+      "meanJointVisits": 0.184,
+      "meanHP": [
+        5.475,
+        2.818
+      ],
+      "west": {
+        "sharePercent": 16.833,
+        "vsAdaptive": {
+          "pp": 2.958,
+          "paired95": [
+            1.13,
+            4.787
+          ]
+        },
+        "vsBoth": {
+          "pp": 9.115,
+          "paired95": [
+            7.029,
+            11.2
+          ]
+        }
+      },
+      "east": {
+        "sharePercent": 3.313,
+        "vsAdaptive": {
+          "pp": -9.37,
+          "paired95": [
+            -11.082,
+            -7.658
+          ]
+        },
+        "vsBoth": {
+          "pp": -2.677,
+          "paired95": [
+            -3.754,
+            -1.6
+          ]
+        }
+      },
+      "combined": {
+        "sharePercent": 20.146,
+        "vsAdaptive": {
+          "pp": -6.411,
+          "paired95": [
+            -8.759,
+            -4.063
+          ]
+        },
+        "vsBoth": {
+          "pp": 6.438,
+          "paired95": [
+            4.165,
+            8.71
+          ]
+        }
+      }
+    },
+    "westBreaksAt6": {
+      "meanJointVisits": 2,
+      "meanHP": [
+        4.014,
+        3.272
+      ],
+      "west": {
+        "sharePercent": 14.115,
+        "vsAdaptive": {
+          "pp": 0.24,
+          "paired95": [
+            -1.954,
+            2.434
+          ]
+        },
+        "vsBoth": {
+          "pp": 6.396,
+          "paired95": [
+            5.028,
+            7.764
+          ]
+        }
+      },
+      "east": {
+        "sharePercent": 5.656,
+        "vsAdaptive": {
+          "pp": -7.026,
+          "paired95": [
+            -8.888,
+            -5.164
+          ]
+        },
+        "vsBoth": {
+          "pp": -0.333,
+          "paired95": [
+            -0.913,
+            0.246
+          ]
+        }
+      },
+      "combined": {
+        "sharePercent": 19.771,
+        "vsAdaptive": {
+          "pp": -6.786,
+          "paired95": [
+            -9.465,
+            -4.108
+          ]
+        },
+        "vsBoth": {
+          "pp": 6.063,
+          "paired95": [
+            4.686,
+            7.439
+          ]
+        }
+      }
+    },
+    "eastBreaksAt6": {
+      "meanJointVisits": 2,
+      "meanHP": [
+        4.576,
+        4.356
+      ],
+      "west": {
+        "sharePercent": 7.25,
+        "vsAdaptive": {
+          "pp": -6.625,
+          "paired95": [
+            -8.55,
+            -4.7
+          ]
+        },
+        "vsBoth": {
+          "pp": -0.469,
+          "paired95": [
+            -0.94,
+            0.002
+          ]
+        }
+      },
+      "east": {
+        "sharePercent": 12.885,
+        "vsAdaptive": {
+          "pp": 0.203,
+          "paired95": [
+            -2.024,
+            2.431
+          ]
+        },
+        "vsBoth": {
+          "pp": 6.896,
+          "paired95": [
+            5.635,
+            8.157
+          ]
+        }
+      },
+      "combined": {
+        "sharePercent": 20.135,
+        "vsAdaptive": {
+          "pp": -6.422,
+          "paired95": [
+            -9.181,
+            -3.662
+          ]
+        },
+        "vsBoth": {
+          "pp": 6.427,
+          "paired95": [
+            5.184,
+            7.67
+          ]
+        }
+      }
+    },
+    "untilGas": {
+      "meanJointVisits": 2.123,
+      "meanHP": [
+        5.308,
+        5.149
+      ],
+      "west": {
+        "sharePercent": 12.703,
+        "vsAdaptive": {
+          "pp": -1.172,
+          "paired95": [
+            -3.214,
+            0.87
+          ]
+        },
+        "vsBoth": {
+          "pp": 4.984,
+          "paired95": [
+            3.659,
+            6.31
+          ]
+        }
+      },
+      "east": {
+        "sharePercent": 9.781,
+        "vsAdaptive": {
+          "pp": -2.901,
+          "paired95": [
+            -4.891,
+            -0.911
+          ]
+        },
+        "vsBoth": {
+          "pp": 3.792,
+          "paired95": [
+            2.835,
+            4.748
+          ]
+        }
+      },
+      "combined": {
+        "sharePercent": 22.484,
+        "vsAdaptive": {
+          "pp": -4.073,
+          "paired95": [
+            -6.709,
+            -1.437
+          ]
+        },
+        "vsBoth": {
+          "pp": 8.776,
+          "paired95": [
+            7.202,
+            10.351
+          ]
+        }
+      }
+    },
+    "onlyRound2": {
+      "meanJointVisits": 1.009,
+      "meanHP": [
+        6.483,
+        5.601
+      ],
+      "west": {
+        "sharePercent": 25.146,
+        "vsAdaptive": {
+          "pp": 11.271,
+          "paired95": [
+            8.778,
+            13.763
+          ]
+        },
+        "vsBoth": {
+          "pp": 17.427,
+          "paired95": [
+            15.161,
+            19.693
+          ]
+        }
+      },
+      "east": {
+        "sharePercent": 17.609,
+        "vsAdaptive": {
+          "pp": 4.927,
+          "paired95": [
+            2.659,
+            7.195
+          ]
+        },
+        "vsBoth": {
+          "pp": 11.62,
+          "paired95": [
+            9.731,
+            13.509
+          ]
+        }
+      },
+      "combined": {
+        "sharePercent": 42.755,
+        "vsAdaptive": {
+          "pp": 16.198,
+          "paired95": [
+            13.222,
+            19.174
+          ]
+        },
+        "vsBoth": {
+          "pp": 29.047,
+          "paired95": [
+            26.438,
+            31.656
+          ]
+        },
+        "vsLootThenFree": {
+          "pp": 10.802,
+          "paired95": [
+            7.889,
+            13.715
+          ]
+        }
+      }
+    },
+    "bothThenStop": {
+      "meanJointVisits": 2,
+      "meanHP": [
+        5.909,
+        5.001
+      ],
+      "west": {
+        "sharePercent": 14.583,
+        "vsAdaptive": {
+          "pp": 0.708,
+          "paired95": [
+            -1.464,
+            2.881
+          ]
+        },
+        "vsBoth": {
+          "pp": 6.865,
+          "paired95": [
+            5.197,
+            8.532
+          ]
+        }
+      },
+      "east": {
+        "sharePercent": 16.802,
+        "vsAdaptive": {
+          "pp": 4.12,
+          "paired95": [
+            1.865,
+            6.375
+          ]
+        },
+        "vsBoth": {
+          "pp": 10.813,
+          "paired95": [
+            9.092,
+            12.533
+          ]
+        }
+      },
+      "combined": {
+        "sharePercent": 31.385,
+        "vsAdaptive": {
+          "pp": 4.828,
+          "paired95": [
+            1.979,
+            7.677
+          ]
+        },
+        "vsBoth": {
+          "pp": 17.677,
+          "paired95": [
+            15.452,
+            19.903
+          ]
+        }
+      }
+    },
+    "lootThenFree": {
+      "meanJointVisits": 0.008,
+      "meanHP": [
+        5.504,
+        5.242
+      ],
+      "west": {
+        "sharePercent": 16.307,
+        "vsAdaptive": {
+          "pp": 2.432,
+          "paired95": [
+            0.236,
+            4.628
+          ]
+        },
+        "vsBoth": {
+          "pp": 8.589,
+          "paired95": [
+            6.574,
+            10.603
+          ]
+        }
+      },
+      "east": {
+        "sharePercent": 15.646,
+        "vsAdaptive": {
+          "pp": 2.964,
+          "paired95": [
+            0.913,
+            5.014
+          ]
+        },
+        "vsBoth": {
+          "pp": 9.656,
+          "paired95": [
+            7.7,
+            11.612
+          ]
+        }
+      },
+      "combined": {
+        "sharePercent": 31.953,
+        "vsAdaptive": {
+          "pp": 5.396,
+          "paired95": [
+            2.653,
+            8.139
+          ]
+        },
+        "vsBoth": {
+          "pp": 18.245,
+          "paired95": [
+            15.715,
+            20.775
+          ]
+        }
+      }
+    },
+    "onlyRound2West": {
+      "meanJointVisits": 0.034,
+      "meanHP": [
+        5.862,
+        5.329
+      ],
+      "west": {
+        "sharePercent": 16.698,
+        "vsAdaptive": {
+          "pp": 2.823,
+          "paired95": [
+            0.603,
+            5.043
+          ]
+        },
+        "vsBoth": {
+          "pp": 8.979,
+          "paired95": [
+            6.946,
+            11.013
+          ]
+        }
+      },
+      "east": {
+        "sharePercent": 15.818,
+        "vsAdaptive": {
+          "pp": 3.135,
+          "paired95": [
+            1.028,
+            5.243
+          ]
+        },
+        "vsBoth": {
+          "pp": 9.828,
+          "paired95": [
+            7.88,
+            11.776
+          ]
+        }
+      },
+      "combined": {
+        "sharePercent": 32.516,
+        "vsAdaptive": {
+          "pp": 5.958,
+          "paired95": [
+            3.156,
+            8.761
+          ]
+        },
+        "vsBoth": {
+          "pp": 18.807,
+          "paired95": [
+            16.257,
+            21.358
+          ]
+        }
+      }
+    },
+    "onlyRound2East": {
+      "meanJointVisits": 0.064,
+      "meanHP": [
+        5.683,
+        4.922
+      ],
+      "west": {
+        "sharePercent": 17.693,
+        "vsAdaptive": {
+          "pp": 3.818,
+          "paired95": [
+            1.555,
+            6.081
+          ]
+        },
+        "vsBoth": {
+          "pp": 9.974,
+          "paired95": [
+            7.957,
+            11.991
+          ]
+        }
+      },
+      "east": {
+        "sharePercent": 12.682,
+        "vsAdaptive": {
+          "pp": 0,
+          "paired95": [
+            -2.126,
+            2.126
+          ]
+        },
+        "vsBoth": {
+          "pp": 6.693,
+          "paired95": [
+            4.942,
+            8.444
+          ]
+        }
+      },
+      "combined": {
+        "sharePercent": 30.375,
+        "vsAdaptive": {
+          "pp": 3.818,
+          "paired95": [
+            0.993,
+            6.642
+          ]
+        },
+        "vsBoth": {
+          "pp": 16.667,
+          "paired95": [
+            14.192,
+            19.141
+          ]
+        }
+      }
+    },
+    "onlyRound6": {
+      "meanJointVisits": 0.067,
+      "meanHP": [
+        5.104,
+        4.697
+      ],
+      "west": {
+        "sharePercent": 14,
+        "vsAdaptive": {
+          "pp": 0.125,
+          "paired95": [
+            -0.794,
+            1.044
+          ]
+        },
+        "vsBoth": {
+          "pp": 6.281,
+          "paired95": [
+            4.345,
+            8.217
+          ]
+        }
+      },
+      "east": {
+        "sharePercent": 11.703,
+        "vsAdaptive": {
+          "pp": -0.979,
+          "paired95": [
+            -1.704,
+            -0.254
+          ]
+        },
+        "vsBoth": {
+          "pp": 5.714,
+          "paired95": [
+            3.871,
+            7.556
+          ]
+        }
+      },
+      "combined": {
+        "sharePercent": 25.703,
+        "vsAdaptive": {
+          "pp": -0.854,
+          "paired95": [
+            -1.905,
+            0.197
+          ]
+        },
+        "vsBoth": {
+          "pp": 11.995,
+          "paired95": [
+            9.497,
+            14.493
+          ]
+        }
+      },
+      "byReachability": {
+        "0": {
+          "n": 899,
+          "combined": 24.379,
+          "adaptive": 24.379,
+          "vsAdaptive": {
+            "pp": 0,
+            "paired95": [
+              0,
+              0
+            ]
+          }
+        },
+        "1": {
+          "n": 599,
+          "combined": 25.793,
+          "adaptive": 28.617,
+          "vsAdaptive": {
+            "pp": -2.824,
+            "paired95": [
+              -5.375,
+              -0.273
+            ]
+          }
+        },
+        "2": {
+          "n": 102,
+          "combined": 36.846,
+          "adaptive": 33.66,
+          "vsAdaptive": {
+            "pp": 3.186,
+            "paired95": [
+              -3.63,
+              10.002
+            ]
+          }
+        }
+      }
+    }
+  }
+}

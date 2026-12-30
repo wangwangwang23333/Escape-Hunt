@@ -1,0 +1,531 @@
+{
+  "n": 2000,
+  "offset": 874000,
+  "players": 10,
+  "engineer": false,
+  "seat": 1,
+  "items": {
+    "none": "",
+    "rope": "rope",
+    "cloak": "cloak",
+    "flask": "flask",
+    "whistle": "whistle"
+  },
+  "protocol": [
+    "Same seeds, seats, starts, speeds and automatic choices. Only seat 1 starts in a different gear state. A tie splits one win equally among champions.",
+    "firstUse counts the first activation including any later night-market item. openingUse counts the specified item used before its first replacement. Effective percentages are conditional on activation, not per game.",
+    "marketPercent counts games with a night-market pickup. No initial item in none. Paired per-seed differences versus none are in percentage points with normal 95% intervals, without multiple testing adjustment."
+  ],
+  "results": {
+    "none": {
+      "n": 2000,
+      "winPercent": 5.725,
+      "meanHP": 4.204,
+      "vsNone": {
+        "pp": 0,
+        "paired95": [
+          0,
+          0
+        ]
+      },
+      "marketPercent": 54.6,
+      "firstUse": {
+        "n": 1073,
+        "effective": 662,
+        "usagePercent": 53.65,
+        "effectivePercent": 61.696
+      },
+      "openingUse": {
+        "n": 0,
+        "effective": 0,
+        "usagePercent": 0,
+        "effectivePercent": null
+      },
+      "bySpeed": {
+        "3": {
+          "n": 685,
+          "winPercent": 6.764,
+          "meanHP": 4.365,
+          "vsNone": {
+            "pp": 0,
+            "paired95": [
+              0,
+              0
+            ]
+          },
+          "marketPercent": 57.81,
+          "firstUse": {
+            "n": 392,
+            "effective": 230,
+            "usagePercent": 57.226,
+            "effectivePercent": 58.673
+          },
+          "openingUse": {
+            "n": 0,
+            "effective": 0,
+            "usagePercent": 0,
+            "effectivePercent": null
+          }
+        },
+        "4": {
+          "n": 687,
+          "winPercent": 5.167,
+          "meanHP": 3.886,
+          "vsNone": {
+            "pp": 0,
+            "paired95": [
+              0,
+              0
+            ]
+          },
+          "marketPercent": 54.731,
+          "firstUse": {
+            "n": 371,
+            "effective": 228,
+            "usagePercent": 54.003,
+            "effectivePercent": 61.456
+          },
+          "openingUse": {
+            "n": 0,
+            "effective": 0,
+            "usagePercent": 0,
+            "effectivePercent": null
+          }
+        },
+        "5": {
+          "n": 628,
+          "winPercent": 5.202,
+          "meanHP": 4.376,
+          "vsNone": {
+            "pp": 0,
+            "paired95": [
+              0,
+              0
+            ]
+          },
+          "marketPercent": 50.955,
+          "firstUse": {
+            "n": 310,
+            "effective": 204,
+            "usagePercent": 49.363,
+            "effectivePercent": 65.806
+          },
+          "openingUse": {
+            "n": 0,
+            "effective": 0,
+            "usagePercent": 0,
+            "effectivePercent": null
+          }
+        }
+      }
+    },
+    "rope": {
+      "n": 2000,
+      "winPercent": 8.983,
+      "meanHP": 4.465,
+      "vsNone": {
+        "pp": 3.258,
+        "paired95": [
+          1.792,
+          4.725
+        ]
+      },
+      "marketPercent": 27.35,
+      "firstUse": {
+        "n": 1952,
+        "effective": 1952,
+        "usagePercent": 97.6,
+        "effectivePercent": 100
+      },
+      "openingUse": {
+        "n": 1951,
+        "effective": 1951,
+        "usagePercent": 97.55,
+        "effectivePercent": 100
+      },
+      "bySpeed": {
+        "3": {
+          "n": 685,
+          "winPercent": 11.63,
+          "meanHP": 4.723,
+          "vsNone": {
+            "pp": 4.866,
+            "paired95": [
+              2.127,
+              7.606
+            ]
+          },
+          "marketPercent": 30.365,
+          "firstUse": {
+            "n": 676,
+            "effective": 676,
+            "usagePercent": 98.686,
+            "effectivePercent": 100
+          },
+          "openingUse": {
+            "n": 676,
+            "effective": 676,
+            "usagePercent": 98.686,
+            "effectivePercent": 100
+          }
+        },
+        "4": {
+          "n": 687,
+          "winPercent": 9.122,
+          "meanHP": 4.167,
+          "vsNone": {
+            "pp": 3.954,
+            "paired95": [
+              1.426,
+              6.482
+            ]
+          },
+          "marketPercent": 27.802,
+          "firstUse": {
+            "n": 662,
+            "effective": 662,
+            "usagePercent": 96.361,
+            "effectivePercent": 100
+          },
+          "openingUse": {
+            "n": 661,
+            "effective": 661,
+            "usagePercent": 96.215,
+            "effectivePercent": 100
+          }
+        },
+        "5": {
+          "n": 628,
+          "winPercent": 5.945,
+          "meanHP": 4.51,
+          "vsNone": {
+            "pp": 0.743,
+            "paired95": [
+              -1.537,
+              3.023
+            ]
+          },
+          "marketPercent": 23.567,
+          "firstUse": {
+            "n": 614,
+            "effective": 614,
+            "usagePercent": 97.771,
+            "effectivePercent": 100
+          },
+          "openingUse": {
+            "n": 614,
+            "effective": 614,
+            "usagePercent": 97.771,
+            "effectivePercent": 100
+          }
+        }
+      }
+    },
+    "cloak": {
+      "n": 2000,
+      "winPercent": 8.767,
+      "meanHP": 4.83,
+      "vsNone": {
+        "pp": 3.042,
+        "paired95": [
+          1.896,
+          4.187
+        ]
+      },
+      "marketPercent": 10.85,
+      "firstUse": {
+        "n": 2000,
+        "effective": 285,
+        "usagePercent": 100,
+        "effectivePercent": 14.25
+      },
+      "openingUse": {
+        "n": 2000,
+        "effective": 285,
+        "usagePercent": 100,
+        "effectivePercent": 14.25
+      },
+      "bySpeed": {
+        "3": {
+          "n": 685,
+          "winPercent": 8.856,
+          "meanHP": 4.839,
+          "vsNone": {
+            "pp": 2.092,
+            "paired95": [
+              0.177,
+              4.008
+            ]
+          },
+          "marketPercent": 6.861,
+          "firstUse": {
+            "n": 685,
+            "effective": 17,
+            "usagePercent": 100,
+            "effectivePercent": 2.482
+          },
+          "openingUse": {
+            "n": 685,
+            "effective": 17,
+            "usagePercent": 100,
+            "effectivePercent": 2.482
+          }
+        },
+        "4": {
+          "n": 687,
+          "winPercent": 8.515,
+          "meanHP": 4.421,
+          "vsNone": {
+            "pp": 3.348,
+            "paired95": [
+              1.396,
+              5.3
+            ]
+          },
+          "marketPercent": 15.138,
+          "firstUse": {
+            "n": 687,
+            "effective": 145,
+            "usagePercent": 100,
+            "effectivePercent": 21.106
+          },
+          "openingUse": {
+            "n": 687,
+            "effective": 145,
+            "usagePercent": 100,
+            "effectivePercent": 21.106
+          }
+        },
+        "5": {
+          "n": 628,
+          "winPercent": 8.944,
+          "meanHP": 5.268,
+          "vsNone": {
+            "pp": 3.742,
+            "paired95": [
+              1.648,
+              5.836
+            ]
+          },
+          "marketPercent": 10.51,
+          "firstUse": {
+            "n": 628,
+            "effective": 123,
+            "usagePercent": 100,
+            "effectivePercent": 19.586
+          },
+          "openingUse": {
+            "n": 628,
+            "effective": 123,
+            "usagePercent": 100,
+            "effectivePercent": 19.586
+          }
+        }
+      }
+    },
+    "flask": {
+      "n": 2000,
+      "winPercent": 11.083,
+      "meanHP": 4.915,
+      "vsNone": {
+        "pp": 5.358,
+        "paired95": [
+          4.078,
+          6.638
+        ]
+      },
+      "marketPercent": 11.25,
+      "firstUse": {
+        "n": 1935,
+        "effective": 1716,
+        "usagePercent": 96.75,
+        "effectivePercent": 88.682
+      },
+      "openingUse": {
+        "n": 1935,
+        "effective": 1716,
+        "usagePercent": 96.75,
+        "effectivePercent": 88.682
+      },
+      "bySpeed": {
+        "3": {
+          "n": 685,
+          "winPercent": 12.847,
+          "meanHP": 5.142,
+          "vsNone": {
+            "pp": 6.083,
+            "paired95": [
+              3.813,
+              8.353
+            ]
+          },
+          "marketPercent": 15.474,
+          "firstUse": {
+            "n": 670,
+            "effective": 571,
+            "usagePercent": 97.81,
+            "effectivePercent": 85.224
+          },
+          "openingUse": {
+            "n": 670,
+            "effective": 571,
+            "usagePercent": 97.81,
+            "effectivePercent": 85.224
+          }
+        },
+        "4": {
+          "n": 687,
+          "winPercent": 10.116,
+          "meanHP": 4.392,
+          "vsNone": {
+            "pp": 4.949,
+            "paired95": [
+              2.769,
+              7.129
+            ]
+          },
+          "marketPercent": 9.607,
+          "firstUse": {
+            "n": 659,
+            "effective": 594,
+            "usagePercent": 95.924,
+            "effectivePercent": 90.137
+          },
+          "openingUse": {
+            "n": 659,
+            "effective": 594,
+            "usagePercent": 95.924,
+            "effectivePercent": 90.137
+          }
+        },
+        "5": {
+          "n": 628,
+          "winPercent": 10.218,
+          "meanHP": 5.24,
+          "vsNone": {
+            "pp": 5.016,
+            "paired95": [
+              2.823,
+              7.209
+            ]
+          },
+          "marketPercent": 8.439,
+          "firstUse": {
+            "n": 606,
+            "effective": 551,
+            "usagePercent": 96.497,
+            "effectivePercent": 90.924
+          },
+          "openingUse": {
+            "n": 606,
+            "effective": 551,
+            "usagePercent": 96.497,
+            "effectivePercent": 90.924
+          }
+        }
+      }
+    },
+    "whistle": {
+      "n": 2000,
+      "winPercent": 11.442,
+      "meanHP": 4.861,
+      "vsNone": {
+        "pp": 5.717,
+        "paired95": [
+          4.444,
+          6.99
+        ]
+      },
+      "marketPercent": 10.5,
+      "firstUse": {
+        "n": 1993,
+        "effective": 1106,
+        "usagePercent": 99.65,
+        "effectivePercent": 55.494
+      },
+      "openingUse": {
+        "n": 1993,
+        "effective": 1106,
+        "usagePercent": 99.65,
+        "effectivePercent": 55.494
+      },
+      "bySpeed": {
+        "3": {
+          "n": 685,
+          "winPercent": 13.942,
+          "meanHP": 5.15,
+          "vsNone": {
+            "pp": 7.178,
+            "paired95": [
+              4.817,
+              9.538
+            ]
+          },
+          "marketPercent": 10.949,
+          "firstUse": {
+            "n": 682,
+            "effective": 337,
+            "usagePercent": 99.562,
+            "effectivePercent": 49.413
+          },
+          "openingUse": {
+            "n": 682,
+            "effective": 337,
+            "usagePercent": 99.562,
+            "effectivePercent": 49.413
+          }
+        },
+        "4": {
+          "n": 687,
+          "winPercent": 9.825,
+          "meanHP": 4.316,
+          "vsNone": {
+            "pp": 4.658,
+            "paired95": [
+              2.659,
+              6.657
+            ]
+          },
+          "marketPercent": 11.208,
+          "firstUse": {
+            "n": 683,
+            "effective": 407,
+            "usagePercent": 99.418,
+            "effectivePercent": 59.59
+          },
+          "openingUse": {
+            "n": 683,
+            "effective": 407,
+            "usagePercent": 99.418,
+            "effectivePercent": 59.59
+          }
+        },
+        "5": {
+          "n": 628,
+          "winPercent": 10.483,
+          "meanHP": 5.14,
+          "vsNone": {
+            "pp": 5.281,
+            "paired95": [
+              3.041,
+              7.522
+            ]
+          },
+          "marketPercent": 9.236,
+          "firstUse": {
+            "n": 628,
+            "effective": 362,
+            "usagePercent": 100,
+            "effectivePercent": 57.643
+          },
+          "openingUse": {
+            "n": 628,
+            "effective": 362,
+            "usagePercent": 100,
+            "effectivePercent": 57.643
+          }
+        }
+      }
+    }
+  }
+}

@@ -6,7 +6,7 @@ import {$,btn,esc,icon,num,floors,who,tag,done,publicJobTag,rankRule} from './sh
 import {forecastsLeft} from './role-limits.js';
 import {ids,spawn,name,distance} from './routes.mjs';
 import {moveForm,startMap} from './atlas.js';
-import {deck,pileLabel,inventoryHeader,inventoryRow,thumbnail,fitsGround,juiceEffects,juiceMethod,lastRound} from './cards.js';
+import {deck,pileLabel,inventoryHeader,inventoryRow,thumbnail,itemChoice,fitsGround,juiceEffects,juiceMethod,lastRound} from './cards.js';
 import {avatar,isShadow} from './avatars.js';
 import {highlightsHTML} from './highlights.js';
 import {tradePanel,offerChoice} from './trade.js';
@@ -35,12 +35,16 @@ export function publicSkill(s,job){
 }
 const attrs={power:'武力',speed:'速度',load:'负重'};
 const short=(act,text,id='',cls='secondary')=>btn(act,text,cls,'','data-id="'+esc(id)+'"');
+export function voteGrid(targets,hazards,choice,act='cast',label=x=>x){
+ return '<div class="vote-grid">'+targets.map(a=>hazards.includes(a)?
+   '<span>'+esc(label(a))+' · 有毒</span>':short(act,esc(label(a)),a,choice===a?'primary':'secondary')).join('')+'</div>';
+}
 const options=(list,label=x=>x,def)=>list.map(v=>'<option value="'+esc(v)+'" '+(def===v?'selected':'')+'>'+esc(label(v))+'</option>').join('');
 function select(key,labelText,choices,desc,def){
  return '<label>'+labelText+'<select name="'+key+'" required>'+options(choices,desc,def)+'</select></label>';
 }
 const roomText=id=>[id,name(id)].filter(Boolean).join(' ');
-const f=(op,inside,text)=>'<form id="'+op+'" data-sheet>'+inside+'<button class="primary">'+text+'</button></form>';
+const f=(op,inside,text,attributes='')=>'<form id="'+op+'" data-sheet'+attributes+'>'+inside+'<button class="primary">'+text+'</button></form>';
 const hidden=(k,v)=>'<input type="hidden" name="'+k+'" value="'+esc(v)+'">';
 const warn=t=>'<p class="caution">'+esc(t)+'</p>';
 const callout=t=>'<p class="callout">'+esc(t)+'</p>';
@@ -89,12 +93,14 @@ function build(s,extra,from){
  const x=s.sheet,b=x.ready&&x.job==='驯兽师'?1:0;
  if(extra)return f('bonus',pointGrid([x.points,0,0],x.points,true)+hint('分配结果将公开。'),'确认分配');
  const id=spawn.includes(from)?from:x.location||spawn[0];
- return f('build','<details class="birth-map"><summary>'+icon('map')+'出生房间<span>查看地图</span>'+icon('down')+'</summary>'+startMap(s,id,true)+'</details>'+hidden('location',id)+
- '<div class="birth-choices">'+spawn.map(n=>'<button type="button" data-birth="'+n+'" aria-pressed="'+(n===id)+'">'+n+'</button>').join('')+'</div>'+
- '<p class="spawn-info" aria-live="polite"></p>'+
- pointGrid([x.power-b,x.speed,x.load-b],10)+(x.job==='驯兽师'?hint('驯兽师额外获得武力 +1、负重 +1。'):'')+
- loadWarning(x,x.job==='驯兽师'?1:0),
- '确认出生 · '+id);
+ return birthForm({id,locations:spawn,map:startMap(s,id,true),values:[x.power-b,x.speed,x.load-b],
+  extra:(x.job==='驯兽师'?hint('驯兽师额外获得武力 +1、负重 +1。'):'')+loadWarning(x,x.job==='驯兽师'?1:0)});
+}
+// Both maps use the same room picker, point pool, input ranges and live tally.
+export function birthForm({id,locations,map,values,extra='',attributes='',number=k=>k}){
+ return f('build','<details class="birth-map"><summary>'+icon('map')+'出生房间<span>查看地图</span>'+icon('down')+'</summary>'+map+'</details>'+hidden('location',id)+
+ '<div class="birth-choices">'+locations.map(n=>'<button type="button" data-birth="'+n+'" aria-pressed="'+(n===id)+'">'+esc(number(n))+'</button>').join('')+'</div>'+
+ '<p class="spawn-info" aria-live="polite"></p>'+pointGrid(values,10)+extra,'确认出生 · '+esc(number(id)),attributes);
 }
 export function tally(){
  const box=$('.gene-set');if(!box)return;
@@ -111,7 +117,6 @@ export function tally(){
  status.textContent=problem||'先减再加';
  status.classList.toggle('pa-error',!!bad||left<0);
  submit.disabled=!!problem;
- if(form.id==='build')submit.textContent='确认出生 · '+form.elements.location.value;
  const warning=form.querySelector('[data-min-load]');
  if(warning){
    const over=Number(warning.dataset.minLoad)-Number(form.elements.load.value);
@@ -235,8 +240,7 @@ function giftHint(s){
 function giftForm(g){
  const choices=unique(g?.choices||[]).filter(item=>item!=='垃圾');
  if(!choices.length)return hint('当前没有待处理的交换。');
- const cards=choices.map(item=>'<label><input type="radio" name="item" required value="'+esc(item)+'"'+
-  (choices.length===1?' checked':'')+'><span>'+thumbnail(item)+'<b>'+esc(item)+'</b>'+icon('check')+'</span></label>').join('');
+ const cards=choices.map(item=>itemChoice('item',item,item,choices.length===1)).join('');
  return callout(num(g.from)+' 号交给你 '+g.item)+
   f('donate','<strong>从原背包交出 1 张非垃圾道具</strong>'+
    '<div class="fd-keep" role="radiogroup" aria-label="交出的道具">'+cards+'</div>'+
@@ -389,13 +393,13 @@ function introduction(s){
  return '<button type="button" class="skill-intro" data-act="skill"><span><b>'+icon('skill')+esc(x.job)+'</b>'+
   '<small>'+esc(timing)+icon('next')+'</small></span><span>'+esc(excerpt)+'</span></button>';
 }
-function attributes(x,s){
+export function attributes(x,s,speed=x.boost?10:x.speed){
  if(x.shadow)return '<div class="pa-shadow">'+avatar(x.seat,true,s.players.find(p=>p.seat===x.seat)?.avatar)+'<b>暗影</b><span>速度 '+x.speed+'</span><span>累计吸血 '+x.blood+' 点</span></div>';
  const hp=x.boost?'保底 1 血':x.revived?'复活保护':'生命';
  const armed=x.combat?.strength>x.power;
  const fight=armed?'<span class="pa-fight">'+(x.combat.gun?'持枪战力':'战力')+'<b>'+x.combat.strength+'</b></span>':'';
  return '<div class="metrics'+(armed?' armed':'')+'"><span>'+hp+'<b data-hp>'+x.hp+'</b></span><span>武力<b>'+x.power+'</b></span>'+fight+
-   '<span>速度<b>'+(x.boost?10:x.speed)+'</b></span><span'+(x.over?' class="pa-over"':'')+'>负重<b>'+x.weight+'/'+(x.bag.includes('次元口袋')?'∞':x.load)+'</b></span></div>';
+   '<span>速度<b>'+speed+'</b></span><span'+(x.over?' class="pa-over"':'')+'>负重<b>'+x.weight+'/'+(x.bag.includes('次元口袋')?'∞':x.load)+'</b></span></div>';
 }
 export function dashboard(s){
  const x=s.sheet;if(!x)return '';
@@ -506,7 +510,7 @@ export function panes(act,s,id){
   const previous=x.swapUse?null:x.plan.rocket;
   return ['火箭筒',f('rocket',select('room','袭击房间',[...(previous?['cancel']:[]),...ids],n=>n==='cancel'?'取消袭击':roomText(n),previous),'锁定目标')];
  }
- case 'vote':return ['毒气投票',hint((x.plan.weight>1?x.plan.weight+' 票投给同一层。':'')+'并列最高的楼层都会放毒。')+'<div class="vote-grid">'+floors.map(a=>s.checks.hazards.includes(a)?'<span>'+a+' · 有毒</span>':short('cast',a,a,x.plan.vote===a?'primary':'secondary')).join('')+'</div>'];
+ case 'vote':return ['毒气投票',hint((x.plan.weight>1?x.plan.weight+' 票投给同一层。':'')+'并列最高的楼层都会放毒。')+voteGrid(floors,s.checks.hazards,x.plan.vote)];
  case 'donate':return ['强制交换',giftForm(x.gift)];
  case 'juice':{
   const a=x.plan.juice,total=available(x,'果汁'),choices=drinkTargets(s,a);

@@ -127,3 +127,16 @@ test('房主页和投屏页同步音乐，另一页不重复播放或传输对�
   assert.equal(d.sources.length,1);
   d.controls.close();
 });
+
+test('双塔同阶段提交和暂停不用行动顺序，公示时才调低音乐',async t=>{
+  const d=setup(t);
+  await d.toggle();
+  const level=d.volume;
+  const choosing={phase:'twins',round:1,twins:{step:2,ready:[]}};
+  d.controls.update({...choosing,twins:{step:2,ready:[1]}},choosing);
+  d.controls.update({...choosing,remaining:1200},choosing);
+  assert.equal(d.volume,level);
+  d.controls.update({...choosing,twins:{step:3,ready:[]}},choosing);
+  assert.ok(d.volume>0&&d.volume<level);
+  d.controls.close();
+});

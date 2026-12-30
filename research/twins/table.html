@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>双塔逃生 · 六轮试玩</title>
+<link rel="stylesheet" href="table.css">
+<header class="top">
+ <div class="topin between">
+  <div class="row">
+   <svg viewBox="0 0 40 40" aria-hidden="true" class="logo"><path fill="#5ce4e8" d="M2 33V9L17 3v6L8 13v15l4-1V16l5-2v17L2 37z"/><path d="M38 7v24l-15 6v-6l9-4V12l-4 1v11l-5 2V9l15-6z" fill="#ffb773"/><path d="M10 19h21" stroke="#e9f3fa" stroke-width="2.4"/></svg>
+   <div><h1>双塔逃生</h1><small class="subtitle">禁闭逃杀 · 六轮试玩</small></div>
+  </div>
+  <nav id="tools" class="tools" aria-label="对局工具"></nav>
+ </div>
+</header>
+<main>
+ <div class="layout">
+  <section class="map" aria-label="双塔路线图">
+   <div class="panorama" aria-hidden="true"></div>
+   <div class="twin roof">
+    <div class="side cyan"><strong>西塔</strong><span>WEST</span></div>
+    <div></div>
+    <div class="side warm"><strong>东塔</strong><span>EAST</span></div>
+   </div>
+   <div id="board"></div>
+   <div id="legend" class="legend"></div>
+  </section>
+  <aside class="panel">
+   <div id="state" class="card status"></div>
+   <div id="action" class="card decision" aria-live="polite"></div>
+   <div id="forecast" class="card peek"></div>
+   <div id="hint"></div>
+  </aside>
+ </div>
+</main>
+<dialog class="dialog" id="dialog" aria-labelledby="modalTitle">
+ <div class="modal-head between"><h2 id="modalTitle"></h2><button class="bare" data-act="close" aria-label="关闭">×</button></div>
+ <div id="contents"></div>
+</dialog>
+<script src="../../public/genes.js"></script>
+<script src="../../public/gas.js"></script>
+<script src="../../public/twins/core.js"></script>
+<script src="scenery.js"></script>
+<script src="table.js"></script>
+</html>

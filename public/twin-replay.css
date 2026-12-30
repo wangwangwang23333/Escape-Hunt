@@ -1,0 +1,161 @@
+/* Use the classic journey controls, with a separate layout for the two towers. */
+#modal[data-kind=twinReplay]{
+  width:min(98vw,1780px);height:min(97dvh,1190px);max-width:100vw;max-height:100dvh;
+  margin:auto;padding:0;overflow:hidden;border-radius:19px;
+  background:radial-gradient(ellipse at 70% 28%,#203959,#0e1c32);
+  --jr-gap:clamp(7px,1.2vh,16px);--jr-label:clamp(14px,1.1vw,20px);--jr-accent:#83eddd;
+  --rp-header:clamp(56px,7dvh,74px)
+}
+#modal[data-kind=twinReplay][open]{
+  display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr)
+}
+#modal[data-kind=twinReplay] .dialog-body{
+  min-height:0;min-width:0;padding:var(--jr-gap) clamp(10px,1.25vw,24px);display:grid;
+  grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)
+}
+#modal[data-kind=twinReplay] .dialog-head{padding-block:4px;height:var(--rp-header);min-height:0}
+.tw-replay{min-width:0;min-height:0;display:flex;flex-direction:column}
+.tw-replay .jr-bar{
+  position:absolute;inset:0 80px auto clamp(140px,11vw,210px);height:var(--rp-header);
+  z-index:7;gap:10px;padding:0;border:none
+}
+.tw-replay :is(.jr-bar,.jr-tools) button,.tw-replay .tw-rp-player{
+  display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:41px;
+  border:1px solid #47607d;border-radius:10px;background:#192f49;color:#dbebff;
+  font-size:var(--jr-label);font-weight:620;white-space:nowrap;padding:6px clamp(6px,1vw,16px)
+}
+.tw-replay .jr-rounds button{gap:3px}
+.tw-replay .jr-bar button[aria-pressed=true]{background:#153f43;border-color:#56c3b4;color:var(--jr-accent)}
+.tw-replay .jr-tools .tw-rp-step{padding:4px 10px;min-height:36px}
+.tw-replay .tw-rp-step:first-child .ico{transform:rotate(180deg)}
+.tw-replay .tw-rp-transfer{font:500 var(--jr-label)/1.4 system-ui;color:var(--jr-accent)}
+.tw-rp-content{
+  flex:1;display:grid;min-width:0;min-height:0;grid-template-columns:minmax(0,1.45fr) minmax(368px,1fr);
+  grid-template-rows:minmax(0,1fr);gap:clamp(12px,1.35vw,28px)
+}
+.tw-rp-map{min-height:0;min-width:0;--tw-map-height:100%}
+.tw-rp-inspector{display:flex;flex-direction:column;gap:var(--jr-gap);min-width:0;min-height:0}
+/* Leave room for all seven rows. Long event lists scroll within the recap. */
+.tw-rp-inspector .jr-focus,.tw-rp-news{
+  min-height:0;max-height:40%;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain
+}
+.tw-replay .jr-focus{flex:0 1 auto;gap:8px;padding:clamp(9px,1.2dvh,16px) clamp(9px,1.2vw,16px)}
+.tw-replay .jr-genes{grid-template-columns:repeat(auto-fit,minmax(21%,1fr))}
+.tw-replay .jr-genes span{flex-basis:auto}
+.tw-replay .jr-tags{gap:5px;line-height:1.4}
+.tw-replay .jr-name .tw-rp-loss,.tw-replay .jr-tags .tw-rp-danger{color:#ffb291}
+.tw-replay .jr-tags .tw-rp-vote{color:#e4ccff;background:#392f59}
+.tw-replay .jr-list{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(41px,1fr);gap:5px}
+.tw-replay .tw-rp-player{
+  padding:3px 8px;line-height:1.2;background:linear-gradient(110deg,#1e3857,#162a44);
+  border-color:#365471;max-height:88px;text-align:left;font-size:clamp(13px,1.1vw,18px)
+}
+.tw-replay .tw-rp-player .avatar{width:clamp(24px,2.2vw,43px)}
+.tw-rp-player[data-jr-shared]{border-color:#b48a54;background:#39333a}
+.tw-rp-player[aria-pressed=true]{
+  border-color:#ffa56e;background:linear-gradient(98deg,#67382a,#352f3c);box-shadow:inset 4px 0 #ff874a
+}
+.tw-rp-news{flex:0 1 auto;display:grid;gap:9px;padding:13px 14px;border-radius:14px;border:1px solid #385373;background:#132640}
+.tw-rp-news .jr-tags span{background:#1d3654}
+.tw-replay .jr-caption .jr-share{color:#ffcf97}
+.tw-replay button:focus-visible{outline:2px solid #9ee4ff;outline-offset:-3px}
+@media(hover:hover){.tw-replay button:hover{filter:brightness(1.16)}}
+@media(max-height:825px),(max-width:1100px){
+  .tw-replay .jr-focus{gap:6px}
+  .tw-replay .jr-tags{font-size:13px;gap:4px}
+  .tw-replay .jr-tags span{padding:3px 7px}
+  .tw-replay .jr-genes>div{padding-block:4px}
+  .tw-replay .jr-list{gap:4px}
+  .tw-replay .jr-route{font-size:17px;gap:4px}
+  .tw-replay .jr-name{font-size:18px}
+  .tw-replay .tw-rp-player{padding-inline:6px;gap:5px}
+}
+@media(max-width:1100px){
+  .tw-rp-player .jr-stop{font-size:0}
+  .tw-rp-player .jr-stop::before{content:attr(data-place);font:700 14px/1.2 var(--num)}
+  .tw-rp-player .jr-stop small{font-size:11px}
+}
+@media(min-height:636px) and (max-height:720px){
+  /* Seven 41px rows plus six 4px gaps. */
+  .tw-replay .jr-list:has(>:nth-child(13)){min-height:calc(7 * 41px + 6 * 4px)}
+  .tw-replay .jr-name .avatar{width:27px}
+  .tw-replay .jr-focus{padding-block:7px;gap:4px}
+  .tw-replay .jr-tags span{padding:2px 6px}
+  .tw-replay .jr-genes>div{padding-block:2px}
+}
+/* The entire two-row mobile selector stays visible, including the selected
+   seat. Its accessible name retains the player's name, room, and HP. */
+@media(max-width:830px) and (orientation:portrait),(max-width:690px),(max-height:635px){
+  .tw-replay .jr-rounds button span,.tw-rp-heading.jr-label,
+  .tw-replay .tw-rp-player :is(.avatar,.jr-person,small){display:none}
+  .tw-replay .jr-list,.tw-replay .jr-list:has(>:nth-child(13)){
+    min-height:0;
+    flex:none;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:clamp(43px,5.4dvh,55px);gap:4px
+  }
+  .tw-replay .tw-rp-player{flex-direction:column;gap:0;padding:2px;border-radius:8px}
+  .tw-replay .tw-rp-player::before{content:attr(data-seat) '号';font-size:12px;color:#bfcee3}
+  .tw-replay .tw-rp-player[aria-pressed=true] .jr-stop,
+  .tw-replay .tw-rp-player[aria-pressed=true]::before{color:#ffe5bb}
+  .tw-replay .jr-focus,.tw-replay .tw-rp-news{
+    flex:1;max-height:none;align-content:start;padding:8px 10px;gap:6px;border-radius:12px
+  }
+  .tw-replay .jr-list .jr-stop{font-size:0}
+  .tw-replay .jr-list .jr-stop::before{content:attr(data-place);font:700 15px/1.25 var(--num)}
+  .tw-replay .jr-name,.tw-replay .jr-route{font-size:16px}
+  .tw-replay .jr-genes>div{font-size:14px;padding:2px;gap:2px 4px}
+  .tw-replay .jr-genes span{font-size:12px}
+  .tw-replay .jr-caption{gap:4px;font-size:12px}
+  .tw-replay .jr-caption b{font-size:14px}
+  .tw-replay .jr-caption span{white-space:nowrap;overflow:auto;scrollbar-width:thin}
+}
+@media(max-width:830px) and (orientation:portrait),(max-width:690px) and (min-height:430px){
+  #modal[data-kind=twinReplay]{
+    width:100vw;height:100dvh;border:0;border-radius:0;--jr-gap:7px;--jr-label:14px;--rp-header:50px;
+    padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)
+  }
+  #modal[data-kind=twinReplay] .dialog-head{padding:3px 8px 3px 13px}
+  #modal[data-kind=twinReplay] .dialog-body{padding:5px 8px 8px}
+  .tw-replay{gap:var(--jr-gap)}
+  .tw-replay .jr-bar{gap:7px;position:static;height:auto}
+  .tw-replay .jr-rounds{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));flex:1;gap:4px}
+  .tw-replay .jr-bar button{min-height:41px;padding:4px 8px}
+  .tw-rp-content{grid-template-columns:minmax(0,1fr);grid-template-rows:56% minmax(0,1fr);gap:7px}
+  .tw-rp-content .jr-board{gap:4px}
+  .tw-rp-content .jr-caption{flex-wrap:nowrap}
+  .tw-rp-content .jr-caption b{white-space:nowrap}
+}
+@media(max-width:830px) and (orientation:portrait) and (min-height:700px){
+  .tw-rp-inspector:has(.tw-rp-news) .jr-list{grid-auto-rows:64px}
+  .tw-rp-news~.jr-list .tw-rp-player .jr-person{
+    display:block;flex:none;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    font-size:13px;line-height:1.5
+  }
+  .tw-rp-news~.jr-list .jr-person b{display:none}
+  .tw-rp-news~.jr-list .jr-person::before{content:attr(data-name)}
+}
+@media(max-height:745px) and (orientation:portrait),(max-height:745px) and (max-width:690px) and (min-height:430px){
+  .tw-rp-content{grid-template-rows:53% minmax(0,1fr)}
+  .tw-replay .jr-focus,.tw-replay .tw-rp-news{gap:4px;padding:6px 7px}
+}
+@media(max-height:680px) and (max-width:690px) and (min-height:430px){
+  #modal[data-kind=twinReplay] .dialog-head h2{position:absolute;clip-path:inset(100%)}
+  #modal[data-kind=twinReplay] .dialog-head{justify-content:flex-end}
+  .tw-replay .jr-bar{position:absolute;inset:env(safe-area-inset-top) 58px auto 8px;height:var(--rp-header)}
+  .tw-replay .tw-rp-all .ico{display:none}
+  .tw-replay .jr-genes{order:1}
+  .tw-replay .jr-tags span{padding:2px 5px}
+}
+@media(max-height:635px) and (min-width:691px),(max-height:429px){
+  #modal[data-kind=twinReplay]{height:100dvh;width:100vw;border-radius:0;--jr-gap:5px;--rp-header:48px}
+  .tw-rp-content{grid-template-columns:minmax(0,1.25fr) minmax(292px,1fr)}
+}
+@media(max-height:429px) and (max-width:690px){
+  .tw-rp-content{grid-template-columns:minmax(0,1fr) minmax(255px,1fr)}
+  .tw-replay .jr-bar{inset-inline:110px 60px}
+  .tw-replay .jr-rounds{gap:4px}
+  .tw-replay .jr-genes{order:1}
+}
+@container (height < 217px){
+  .tw-rp-map .tw-room .sm-name{display:none}
+  .tw-rp-map .tw-room .tw-badges{bottom:-4px}
+}

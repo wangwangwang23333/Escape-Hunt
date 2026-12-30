@@ -12,7 +12,7 @@ export function canCreate(game,config){
 export function cover(game,intro=false){
   const hunt=game.id===ESCAPE_HUNT;
   const art=hunt?'<div class="art"></div><img class="party" src="/team.png" alt="">':'';
-  const ribbon=game.id===FOREST?'6–14 人 · 4 轮生存竞逐':game.id===SPORTS?'2–6 人 · 组队开跑':game.id===STARWAR?'1–9 人 · 4 轮领地争夺':game.lobbyOnly?'1 名主持人 · '+game.maxSeats+' 个座位':'1–'+game.maxSeats+' 人 · 自动结算';
+  const ribbon=game.id===FOREST?'6–14 人 · 4 轮生存竞逐':game.id===SPORTS?'2–6 人 · 组队开跑':game.id===STARWAR?'1–9 人 · 4 轮领地争夺':game.lobbyOnly?'1 名主持人 · '+game.maxSeats+' 个座位':'经典 1–10 人 · 双塔 2–14 人';
   return '<section class="hero box" data-game="'+game.id+'">'+art+'<div class="word">'+
     (intro?'<div class="comic-tag"><i></i>'+esc(game.label)+'</div>':'')+
     '<h1>'+esc(game.name.slice(0,2))+'<span>'+esc(game.name.slice(2))+'</span></h1>'+

@@ -1,0 +1,4057 @@
+{
+  "count": 3000,
+  "offset": 22500001,
+  "games": 94546,
+  "items": [
+    "rope",
+    "cloak",
+    "flask",
+    "whistle"
+  ],
+  "protocol": [
+    "Six players, seat 1 power/speed/load, coin economy, one commemorative coin, mask. Matched seeds and opponents across builds and all six spawns. Each item rotates every six seeds.",
+    "Bots play all turns. Tied champions split 100%. Paired differences in percentage points use approximate unadjusted 95% intervals.",
+    "Natural first rooms are selected by the bot. Each contribution is pick frequency times the win difference from the matched E22 baseline. These are descriptive, not causal.",
+    "Fixed first move for 4/4/2 uses only reachable seeds, with the same equipment and service policy. Baseline uses the identical spawn and seed with free bot choice. Later turns use bot choices."
+  ],
+  "data": [
+    {
+      "key": "442",
+      "games": 58546,
+      "natural": {
+        "W22": {
+          "n": 3000,
+          "winPct": 22.428,
+          "fightPct": 47.733,
+          "hp1": 9.672,
+          "hp2": 9.202,
+          "hpFinal": 6.386,
+          "vsE22": {
+            "pp": -1.9,
+            "ci95": [
+              -3.677,
+              -0.123
+            ]
+          },
+          "first": {
+            "W31": {
+              "name": "西武器库",
+              "n": 878,
+              "winPct": 17.901,
+              "fightPct": 53.759,
+              "hp1": 9.198,
+              "hp2": 8.671,
+              "hpFinal": 5.891,
+              "pickPct": 29.267,
+              "vsE22pp": -4.708,
+              "contributionPP": -1.378
+            },
+            "W23": {
+              "name": "西药房",
+              "n": 629,
+              "winPct": 25.914,
+              "fightPct": 46.741,
+              "hp1": 9.814,
+              "hp2": 9.475,
+              "hpFinal": 6.657,
+              "pickPct": 20.967,
+              "vsE22pp": 0.636,
+              "contributionPP": 0.133
+            },
+            "E31": {
+              "name": "东邮局",
+              "n": 421,
+              "winPct": 25.455,
+              "fightPct": 63.658,
+              "hp1": 9.919,
+              "hp2": 9.808,
+              "hpFinal": 6.836,
+              "pickPct": 14.033,
+              "vsE22pp": -0.238,
+              "contributionPP": -0.033
+            },
+            "W33": {
+              "name": "水站",
+              "n": 377,
+              "winPct": 23.21,
+              "fightPct": 44.297,
+              "hp1": 9.844,
+              "hp2": 9.358,
+              "hpFinal": 6.56,
+              "pickPct": 12.567,
+              "vsE22pp": -0.928,
+              "contributionPP": -0.117
+            },
+            "E23": {
+              "name": "东药房",
+              "n": 301,
+              "winPct": 30.233,
+              "fightPct": 34.884,
+              "hp1": 9.91,
+              "hp2": 9.425,
+              "hpFinal": 7.02,
+              "pickPct": 10.033,
+              "vsE22pp": 2.99,
+              "contributionPP": 0.3
+            },
+            "E11": {
+              "name": "东加速站",
+              "n": 167,
+              "winPct": 19.461,
+              "fightPct": 23.353,
+              "hp1": 9.988,
+              "hp2": 9.12,
+              "hpFinal": 6.132,
+              "pickPct": 5.567,
+              "vsE22pp": -4.092,
+              "contributionPP": -0.228
+            },
+            "E41": {
+              "name": "东码头",
+              "n": 69,
+              "winPct": 13.043,
+              "fightPct": 34.783,
+              "hp1": 10,
+              "hp2": 8.797,
+              "hpFinal": 5.71,
+              "pickPct": 2.3,
+              "vsE22pp": -9.42,
+              "contributionPP": -0.217
+            },
+            "E13": {
+              "name": "东武器库",
+              "n": 60,
+              "winPct": 18.333,
+              "fightPct": 45,
+              "hp1": 9.55,
+              "hp2": 8.617,
+              "hpFinal": 5.783,
+              "pickPct": 2,
+              "vsE22pp": -3.889,
+              "contributionPP": -0.078
+            },
+            "W43": {
+              "name": "西防毒室",
+              "n": 46,
+              "winPct": 18.478,
+              "fightPct": 23.913,
+              "hp1": 9.891,
+              "hp2": 8.978,
+              "hpFinal": 5.848,
+              "pickPct": 1.533,
+              "vsE22pp": -7.609,
+              "contributionPP": -0.117
+            },
+            "W53": {
+              "name": "西码头",
+              "n": 43,
+              "winPct": 11.628,
+              "fightPct": 48.837,
+              "hp1": 9.86,
+              "hp2": 9.163,
+              "hpFinal": 5.791,
+              "pickPct": 1.433,
+              "vsE22pp": -9.302,
+              "contributionPP": -0.133
+            },
+            "E71": {
+              "name": "东仓库",
+              "n": 4,
+              "winPct": 25,
+              "fightPct": 75,
+              "hp1": 9.5,
+              "hp2": 9.75,
+              "hpFinal": 5.25,
+              "pickPct": 0.133,
+              "vsE22pp": 25,
+              "contributionPP": 0.033
+            },
+            "E51": {
+              "name": "东防毒室",
+              "n": 2,
+              "winPct": 0,
+              "fightPct": 50,
+              "hp1": 10,
+              "hp2": 9,
+              "hpFinal": 6,
+              "pickPct": 0.067,
+              "vsE22pp": -50,
+              "contributionPP": -0.033
+            },
+            "E21": {
+              "name": "东机房",
+              "n": 2,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 9.5,
+              "hp2": 9.5,
+              "hpFinal": 5.5,
+              "pickPct": 0.067,
+              "vsE22pp": -50,
+              "contributionPP": -0.033
+            },
+            "W21": {
+              "name": "西夜市",
+              "n": 1,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 8,
+              "hpFinal": 8,
+              "pickPct": 0.033,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            }
+          }
+        },
+        "E22": {
+          "n": 3000,
+          "winPct": 24.328,
+          "fightPct": 42.433,
+          "hp1": 9.73,
+          "hp2": 9.22,
+          "hpFinal": 6.474,
+          "vsE22": {
+            "pp": 0,
+            "ci95": [
+              0,
+              0
+            ]
+          },
+          "first": {
+            "E13": {
+              "name": "东武器库",
+              "n": 789,
+              "winPct": 17.997,
+              "fightPct": 34.728,
+              "hp1": 9.421,
+              "hp2": 8.463,
+              "hpFinal": 5.774,
+              "pickPct": 26.3,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E31": {
+              "name": "东邮局",
+              "n": 738,
+              "winPct": 30.781,
+              "fightPct": 54.878,
+              "hp1": 9.783,
+              "hp2": 9.755,
+              "hpFinal": 6.928,
+              "pickPct": 24.6,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E23": {
+              "name": "东药房",
+              "n": 576,
+              "winPct": 29.803,
+              "fightPct": 32.639,
+              "hp1": 9.851,
+              "hp2": 9.46,
+              "hpFinal": 6.941,
+              "pickPct": 19.2,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W23": {
+              "name": "西药房",
+              "n": 354,
+              "winPct": 28.578,
+              "fightPct": 47.458,
+              "hp1": 9.918,
+              "hp2": 9.486,
+              "hpFinal": 6.963,
+              "pickPct": 11.8,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W33": {
+              "name": "水站",
+              "n": 274,
+              "winPct": 16.606,
+              "fightPct": 47.445,
+              "hp1": 9.989,
+              "hp2": 9.405,
+              "hpFinal": 6.361,
+              "pickPct": 9.133,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E11": {
+              "name": "东加速站",
+              "n": 54,
+              "winPct": 14.815,
+              "fightPct": 35.185,
+              "hp1": 9.926,
+              "hp2": 9.389,
+              "hpFinal": 5.63,
+              "pickPct": 1.8,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W43": {
+              "name": "西防毒室",
+              "n": 52,
+              "winPct": 16.346,
+              "fightPct": 23.077,
+              "hp1": 10,
+              "hp2": 9.077,
+              "hpFinal": 5.923,
+              "pickPct": 1.733,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W31": {
+              "name": "西武器库",
+              "n": 49,
+              "winPct": 12.925,
+              "fightPct": 67.347,
+              "hp1": 8.735,
+              "hp2": 7.694,
+              "hpFinal": 5.367,
+              "pickPct": 1.633,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E41": {
+              "name": "东码头",
+              "n": 45,
+              "winPct": 25.556,
+              "fightPct": 35.556,
+              "hp1": 9.911,
+              "hp2": 8.978,
+              "hpFinal": 6.178,
+              "pickPct": 1.5,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E51": {
+              "name": "东防毒室",
+              "n": 37,
+              "winPct": 10.811,
+              "fightPct": 40.541,
+              "hp1": 9.865,
+              "hp2": 9.216,
+              "hpFinal": 5.568,
+              "pickPct": 1.233,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W63": {
+              "name": "西邮局",
+              "n": 14,
+              "winPct": 14.286,
+              "fightPct": 85.714,
+              "hp1": 10,
+              "hp2": 9.786,
+              "hpFinal": 6.786,
+              "pickPct": 0.467,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W13": {
+              "name": "西医院",
+              "n": 13,
+              "winPct": 15.385,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 9.538,
+              "hpFinal": 5.615,
+              "pickPct": 0.433,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E21": {
+              "name": "东机房",
+              "n": 2,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 5.5,
+              "hpFinal": 2.5,
+              "pickPct": 0.067,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W12": {
+              "name": "走廊",
+              "n": 1,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 8,
+              "hpFinal": 4,
+              "pickPct": 0.033,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W53": {
+              "name": "西码头",
+              "n": 1,
+              "winPct": 0,
+              "fightPct": 100,
+              "hp1": 10,
+              "hp2": 10,
+              "hpFinal": 6,
+              "pickPct": 0.033,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W21": {
+              "name": "西夜市",
+              "n": 1,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 8,
+              "hpFinal": 4,
+              "pickPct": 0.033,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            }
+          }
+        },
+        "W32": {
+          "n": 3000,
+          "winPct": 23.039,
+          "fightPct": 51.6,
+          "hp1": 9.682,
+          "hp2": 9.297,
+          "hpFinal": 6.526,
+          "vsE22": {
+            "pp": -1.289,
+            "ci95": [
+              -3.163,
+              0.585
+            ]
+          },
+          "first": {
+            "W31": {
+              "name": "西武器库",
+              "n": 788,
+              "winPct": 20.41,
+              "fightPct": 55.711,
+              "hp1": 9.232,
+              "hp2": 8.73,
+              "hpFinal": 6.041,
+              "pickPct": 26.267,
+              "vsE22pp": -1.438,
+              "contributionPP": -0.378
+            },
+            "W63": {
+              "name": "西邮局",
+              "n": 498,
+              "winPct": 25.636,
+              "fightPct": 61.044,
+              "hp1": 9.739,
+              "hp2": 9.835,
+              "hpFinal": 7.032,
+              "pickPct": 16.6,
+              "vsE22pp": 2.443,
+              "contributionPP": 0.406
+            },
+            "W23": {
+              "name": "西药房",
+              "n": 477,
+              "winPct": 27.114,
+              "fightPct": 44.444,
+              "hp1": 9.807,
+              "hp2": 9.436,
+              "hpFinal": 6.751,
+              "pickPct": 15.9,
+              "vsE22pp": 0.21,
+              "contributionPP": 0.033
+            },
+            "E31": {
+              "name": "东邮局",
+              "n": 396,
+              "winPct": 26.305,
+              "fightPct": 66.414,
+              "hp1": 9.917,
+              "hp2": 9.811,
+              "hpFinal": 6.924,
+              "pickPct": 13.2,
+              "vsE22pp": 1.768,
+              "contributionPP": 0.233
+            },
+            "W33": {
+              "name": "水站",
+              "n": 379,
+              "winPct": 23.131,
+              "fightPct": 46.438,
+              "hp1": 9.863,
+              "hp2": 9.335,
+              "hpFinal": 6.504,
+              "pickPct": 12.633,
+              "vsE22pp": -2.331,
+              "contributionPP": -0.294
+            },
+            "E11": {
+              "name": "东加速站",
+              "n": 134,
+              "winPct": 20.896,
+              "fightPct": 20.896,
+              "hp1": 9.993,
+              "hp2": 9.157,
+              "hpFinal": 6.067,
+              "pickPct": 4.467,
+              "vsE22pp": -3.483,
+              "contributionPP": -0.156
+            },
+            "W61": {
+              "name": "铸币厂",
+              "n": 97,
+              "winPct": 19.588,
+              "fightPct": 43.299,
+              "hp1": 9.804,
+              "hp2": 8.753,
+              "hpFinal": 6.34,
+              "pickPct": 3.233,
+              "vsE22pp": -4.639,
+              "contributionPP": -0.15
+            },
+            "E41": {
+              "name": "东码头",
+              "n": 51,
+              "winPct": 13.725,
+              "fightPct": 37.255,
+              "hp1": 9.98,
+              "hp2": 9.196,
+              "hpFinal": 6.412,
+              "pickPct": 1.7,
+              "vsE22pp": -18.627,
+              "contributionPP": -0.317
+            },
+            "W53": {
+              "name": "西码头",
+              "n": 42,
+              "winPct": 9.524,
+              "fightPct": 28.571,
+              "hp1": 9.905,
+              "hp2": 9.286,
+              "hpFinal": 5.952,
+              "pickPct": 1.4,
+              "vsE22pp": -7.143,
+              "contributionPP": -0.1
+            },
+            "E51": {
+              "name": "东防毒室",
+              "n": 34,
+              "winPct": 10.294,
+              "fightPct": 29.412,
+              "hp1": 10,
+              "hp2": 9.147,
+              "hpFinal": 6.382,
+              "pickPct": 1.133,
+              "vsE22pp": -13.235,
+              "contributionPP": -0.15
+            },
+            "E13": {
+              "name": "东武器库",
+              "n": 33,
+              "winPct": 15.152,
+              "fightPct": 45.455,
+              "hp1": 9.606,
+              "hp2": 8.485,
+              "hpFinal": 6.152,
+              "pickPct": 1.1,
+              "vsE22pp": -18.182,
+              "contributionPP": -0.2
+            },
+            "W43": {
+              "name": "西防毒室",
+              "n": 32,
+              "winPct": 20.313,
+              "fightPct": 21.875,
+              "hp1": 10,
+              "hp2": 9.125,
+              "hpFinal": 6.813,
+              "pickPct": 1.067,
+              "vsE22pp": -9.375,
+              "contributionPP": -0.1
+            },
+            "E23": {
+              "name": "东药房",
+              "n": 20,
+              "winPct": 27.5,
+              "fightPct": 40,
+              "hp1": 9.75,
+              "hp2": 9.65,
+              "hpFinal": 6.75,
+              "pickPct": 0.667,
+              "vsE22pp": -5,
+              "contributionPP": -0.033
+            },
+            "E81": {
+              "name": "粮仓",
+              "n": 17,
+              "winPct": 17.647,
+              "fightPct": 76.471,
+              "hp1": 10,
+              "hp2": 9.588,
+              "hpFinal": 5.882,
+              "pickPct": 0.567,
+              "vsE22pp": -8.824,
+              "contributionPP": -0.05
+            },
+            "E21": {
+              "name": "东机房",
+              "n": 2,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 8.5,
+              "hpFinal": 6,
+              "pickPct": 0.067,
+              "vsE22pp": -50,
+              "contributionPP": -0.033
+            }
+          }
+        },
+        "E62": {
+          "n": 3000,
+          "winPct": 20.522,
+          "fightPct": 51.667,
+          "hp1": 9.826,
+          "hp2": 9.385,
+          "hpFinal": 6.469,
+          "vsE22": {
+            "pp": -3.806,
+            "ci95": [
+              -5.615,
+              -1.996
+            ]
+          },
+          "first": {
+            "E31": {
+              "name": "东邮局",
+              "n": 910,
+              "winPct": 28.388,
+              "fightPct": 53.407,
+              "hp1": 9.787,
+              "hp2": 9.709,
+              "hpFinal": 6.805,
+              "pickPct": 30.333,
+              "vsE22pp": 3.901,
+              "contributionPP": 1.183
+            },
+            "E81": {
+              "name": "粮仓",
+              "n": 496,
+              "winPct": 15.591,
+              "fightPct": 61.089,
+              "hp1": 9.792,
+              "hp2": 9.349,
+              "hpFinal": 6.375,
+              "pickPct": 16.533,
+              "vsE22pp": -8.905,
+              "contributionPP": -1.472
+            },
+            "W63": {
+              "name": "西邮局",
+              "n": 472,
+              "winPct": 21.716,
+              "fightPct": 73.093,
+              "hp1": 9.934,
+              "hp2": 9.875,
+              "hpFinal": 6.926,
+              "pickPct": 15.733,
+              "vsE22pp": -3.001,
+              "contributionPP": -0.472
+            },
+            "W83": {
+              "name": "西加速站",
+              "n": 207,
+              "winPct": 11.111,
+              "fightPct": 25.604,
+              "hp1": 9.918,
+              "hp2": 9.039,
+              "hpFinal": 5.816,
+              "pickPct": 6.9,
+              "vsE22pp": -15.217,
+              "contributionPP": -1.05
+            },
+            "E71": {
+              "name": "东仓库",
+              "n": 180,
+              "winPct": 19.167,
+              "fightPct": 40.556,
+              "hp1": 9.706,
+              "hp2": 9.322,
+              "hpFinal": 6.6,
+              "pickPct": 6,
+              "vsE22pp": -4.444,
+              "contributionPP": -0.267
+            },
+            "E73": {
+              "name": "金库",
+              "n": 169,
+              "winPct": 14.793,
+              "fightPct": 47.337,
+              "hp1": 9.793,
+              "hp2": 8.781,
+              "hpFinal": 5.852,
+              "pickPct": 5.633,
+              "vsE22pp": -6.805,
+              "contributionPP": -0.383
+            },
+            "W61": {
+              "name": "铸币厂",
+              "n": 109,
+              "winPct": 20.183,
+              "fightPct": 33.028,
+              "hp1": 9.963,
+              "hp2": 8.798,
+              "hpFinal": 6.569,
+              "pickPct": 3.633,
+              "vsE22pp": -1.376,
+              "contributionPP": -0.05
+            },
+            "W53": {
+              "name": "西码头",
+              "n": 103,
+              "winPct": 20.227,
+              "fightPct": 28.155,
+              "hp1": 9.99,
+              "hp2": 9.01,
+              "hpFinal": 5.932,
+              "pickPct": 3.433,
+              "vsE22pp": -4.531,
+              "contributionPP": -0.156
+            },
+            "E51": {
+              "name": "东防毒室",
+              "n": 81,
+              "winPct": 9.877,
+              "fightPct": 25.926,
+              "hp1": 9.914,
+              "hp2": 9.062,
+              "hpFinal": 6.049,
+              "pickPct": 2.7,
+              "vsE22pp": -14.198,
+              "contributionPP": -0.383
+            },
+            "W31": {
+              "name": "西武器库",
+              "n": 75,
+              "winPct": 16.667,
+              "fightPct": 56,
+              "hp1": 9.067,
+              "hp2": 8.16,
+              "hpFinal": 5.56,
+              "pickPct": 2.5,
+              "vsE22pp": -10.444,
+              "contributionPP": -0.261
+            },
+            "E41": {
+              "name": "东码头",
+              "n": 71,
+              "winPct": 12.441,
+              "fightPct": 35.211,
+              "hp1": 9.93,
+              "hp2": 8.845,
+              "hpFinal": 5.324,
+              "pickPct": 2.367,
+              "vsE22pp": -17.84,
+              "contributionPP": -0.422
+            },
+            "W43": {
+              "name": "西防毒室",
+              "n": 68,
+              "winPct": 17.647,
+              "fightPct": 29.412,
+              "hp1": 10,
+              "hp2": 8.809,
+              "hpFinal": 6.294,
+              "pickPct": 2.267,
+              "vsE22pp": -5.147,
+              "contributionPP": -0.117
+            },
+            "W33": {
+              "name": "水站",
+              "n": 30,
+              "winPct": 20,
+              "fightPct": 83.333,
+              "hp1": 10,
+              "hp2": 9,
+              "hpFinal": 5.8,
+              "pickPct": 1,
+              "vsE22pp": 3.333,
+              "contributionPP": 0.033
+            },
+            "W23": {
+              "name": "西药房",
+              "n": 13,
+              "winPct": 21.795,
+              "fightPct": 69.231,
+              "hp1": 9.923,
+              "hp2": 8.769,
+              "hpFinal": 6.769,
+              "pickPct": 0.433,
+              "vsE22pp": -5.128,
+              "contributionPP": -0.022
+            },
+            "W73": {
+              "name": "西机房",
+              "n": 6,
+              "winPct": 16.667,
+              "fightPct": 16.667,
+              "hp1": 10,
+              "hp2": 8.167,
+              "hpFinal": 7.5,
+              "pickPct": 0.2,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W81": {
+              "name": "西仓库",
+              "n": 5,
+              "winPct": 20,
+              "fightPct": 40,
+              "hp1": 10,
+              "hp2": 9.6,
+              "hpFinal": 6.8,
+              "pickPct": 0.167,
+              "vsE22pp": 20,
+              "contributionPP": 0.033
+            },
+            "E43": {
+              "name": "东餐厅",
+              "n": 2,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 9.5,
+              "hpFinal": 5.5,
+              "pickPct": 0.067,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E61": {
+              "name": "东夜市",
+              "n": 2,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 9.5,
+              "hpFinal": 3,
+              "pickPct": 0.067,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W72": {
+              "name": "走廊",
+              "n": 1,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 9,
+              "hpFinal": 4,
+              "pickPct": 0.033,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            }
+          }
+        },
+        "W72": {
+          "n": 3000,
+          "winPct": 18.181,
+          "fightPct": 48.167,
+          "hp1": 9.881,
+          "hp2": 9.486,
+          "hpFinal": 6.542,
+          "vsE22": {
+            "pp": -6.147,
+            "ci95": [
+              -8.074,
+              -4.221
+            ]
+          },
+          "first": {
+            "E81": {
+              "name": "粮仓",
+              "n": 1090,
+              "winPct": 17.592,
+              "fightPct": 53.578,
+              "hp1": 9.988,
+              "hp2": 9.508,
+              "hpFinal": 6.529,
+              "pickPct": 36.333,
+              "vsE22pp": -5.237,
+              "contributionPP": -1.903
+            },
+            "W63": {
+              "name": "西邮局",
+              "n": 981,
+              "winPct": 20.37,
+              "fightPct": 57.187,
+              "hp1": 9.757,
+              "hp2": 9.797,
+              "hpFinal": 6.8,
+              "pickPct": 32.7,
+              "vsE22pp": -4.655,
+              "contributionPP": -1.522
+            },
+            "W61": {
+              "name": "铸币厂",
+              "n": 240,
+              "winPct": 20.139,
+              "fightPct": 30,
+              "hp1": 9.9,
+              "hp2": 8.871,
+              "hpFinal": 6.55,
+              "pickPct": 8,
+              "vsE22pp": -2.361,
+              "contributionPP": -0.189
+            },
+            "W81": {
+              "name": "西仓库",
+              "n": 174,
+              "winPct": 14.08,
+              "fightPct": 20.69,
+              "hp1": 9.828,
+              "hp2": 9.31,
+              "hpFinal": 6.552,
+              "pickPct": 5.8,
+              "vsE22pp": -12.739,
+              "contributionPP": -0.739
+            },
+            "E71": {
+              "name": "东仓库",
+              "n": 133,
+              "winPct": 18.421,
+              "fightPct": 39.098,
+              "hp1": 9.812,
+              "hp2": 9.489,
+              "hpFinal": 6.609,
+              "pickPct": 4.433,
+              "vsE22pp": -9.524,
+              "contributionPP": -0.422
+            },
+            "E73": {
+              "name": "金库",
+              "n": 80,
+              "winPct": 13.75,
+              "fightPct": 42.5,
+              "hp1": 9.975,
+              "hp2": 8.963,
+              "hpFinal": 5.763,
+              "pickPct": 2.667,
+              "vsE22pp": -10.625,
+              "contributionPP": -0.283
+            },
+            "W53": {
+              "name": "西码头",
+              "n": 74,
+              "winPct": 7.432,
+              "fightPct": 28.378,
+              "hp1": 9.919,
+              "hp2": 9.135,
+              "hpFinal": 5.176,
+              "pickPct": 2.467,
+              "vsE22pp": -27.027,
+              "contributionPP": -0.667
+            },
+            "W83": {
+              "name": "西加速站",
+              "n": 70,
+              "winPct": 12.143,
+              "fightPct": 45.714,
+              "hp1": 9.814,
+              "hp2": 8.943,
+              "hpFinal": 6.057,
+              "pickPct": 2.333,
+              "vsE22pp": -7.857,
+              "contributionPP": -0.183
+            },
+            "E51": {
+              "name": "东防毒室",
+              "n": 62,
+              "winPct": 14.516,
+              "fightPct": 24.194,
+              "hp1": 10,
+              "hp2": 9.161,
+              "hpFinal": 5.919,
+              "pickPct": 2.067,
+              "vsE22pp": -10.484,
+              "contributionPP": -0.217
+            },
+            "W43": {
+              "name": "西防毒室",
+              "n": 56,
+              "winPct": 24.107,
+              "fightPct": 25,
+              "hp1": 9.946,
+              "hp2": 8.893,
+              "hpFinal": 6.571,
+              "pickPct": 1.867,
+              "vsE22pp": -1.19,
+              "contributionPP": -0.022
+            },
+            "E31": {
+              "name": "东邮局",
+              "n": 30,
+              "winPct": 30,
+              "fightPct": 70,
+              "hp1": 9.933,
+              "hp2": 9.867,
+              "hpFinal": 6.8,
+              "pickPct": 1,
+              "vsE22pp": 6.667,
+              "contributionPP": 0.067
+            },
+            "E61": {
+              "name": "东夜市",
+              "n": 4,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 9.25,
+              "hpFinal": 5,
+              "pickPct": 0.133,
+              "vsE22pp": -25,
+              "contributionPP": -0.033
+            },
+            "E41": {
+              "name": "东码头",
+              "n": 4,
+              "winPct": 0,
+              "fightPct": 50,
+              "hp1": 10,
+              "hp2": 9.5,
+              "hpFinal": 2.5,
+              "pickPct": 0.133,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E82": {
+              "name": "走廊",
+              "n": 1,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 9,
+              "hpFinal": 7,
+              "pickPct": 0.033,
+              "vsE22pp": -100,
+              "contributionPP": -0.033
+            },
+            "W73": {
+              "name": "西机房",
+              "n": 1,
+              "winPct": 0,
+              "fightPct": 100,
+              "hp1": 10,
+              "hp2": 8,
+              "hpFinal": 3,
+              "pickPct": 0.033,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            }
+          }
+        },
+        "E72": {
+          "n": 3000,
+          "winPct": 16.667,
+          "fightPct": 45.233,
+          "hp1": 9.867,
+          "hp2": 9.304,
+          "hpFinal": 6.261,
+          "vsE22": {
+            "pp": -7.661,
+            "ci95": [
+              -9.572,
+              -5.75
+            ]
+          },
+          "first": {
+            "E81": {
+              "name": "粮仓",
+              "n": 832,
+              "winPct": 17.889,
+              "fightPct": 55.889,
+              "hp1": 9.805,
+              "hp2": 9.344,
+              "hpFinal": 6.374,
+              "pickPct": 27.733,
+              "vsE22pp": -5.689,
+              "contributionPP": -1.578
+            },
+            "W63": {
+              "name": "西邮局",
+              "n": 635,
+              "winPct": 21.417,
+              "fightPct": 67.402,
+              "hp1": 9.937,
+              "hp2": 9.866,
+              "hpFinal": 6.816,
+              "pickPct": 21.167,
+              "vsE22pp": -1.444,
+              "contributionPP": -0.306
+            },
+            "W83": {
+              "name": "西加速站",
+              "n": 382,
+              "winPct": 9.162,
+              "fightPct": 20.681,
+              "hp1": 9.919,
+              "hp2": 8.893,
+              "hpFinal": 5.712,
+              "pickPct": 12.733,
+              "vsE22pp": -13.874,
+              "contributionPP": -1.767
+            },
+            "E71": {
+              "name": "东仓库",
+              "n": 350,
+              "winPct": 19.429,
+              "fightPct": 37.429,
+              "hp1": 9.763,
+              "hp2": 9.434,
+              "hpFinal": 6.514,
+              "pickPct": 11.667,
+              "vsE22pp": -6.714,
+              "contributionPP": -0.783
+            },
+            "E73": {
+              "name": "金库",
+              "n": 303,
+              "winPct": 10.561,
+              "fightPct": 35.974,
+              "hp1": 9.832,
+              "hp2": 8.858,
+              "hpFinal": 5.736,
+              "pickPct": 10.1,
+              "vsE22pp": -14.136,
+              "contributionPP": -1.428
+            },
+            "E41": {
+              "name": "东码头",
+              "n": 128,
+              "winPct": 14.323,
+              "fightPct": 29.688,
+              "hp1": 9.906,
+              "hp2": 8.961,
+              "hpFinal": 5.859,
+              "pickPct": 4.267,
+              "vsE22pp": -13.411,
+              "contributionPP": -0.572
+            },
+            "E51": {
+              "name": "东防毒室",
+              "n": 127,
+              "winPct": 9.318,
+              "fightPct": 28.346,
+              "hp1": 9.906,
+              "hp2": 9.181,
+              "hpFinal": 5.52,
+              "pickPct": 4.233,
+              "vsE22pp": -20.735,
+              "contributionPP": -0.878
+            },
+            "W53": {
+              "name": "西码头",
+              "n": 125,
+              "winPct": 22.533,
+              "fightPct": 26.4,
+              "hp1": 9.984,
+              "hp2": 9,
+              "hpFinal": 5.888,
+              "pickPct": 4.167,
+              "vsE22pp": -3.2,
+              "contributionPP": -0.133
+            },
+            "W61": {
+              "name": "铸币厂",
+              "n": 28,
+              "winPct": 7.143,
+              "fightPct": 25,
+              "hp1": 9.964,
+              "hp2": 8.429,
+              "hpFinal": 5.857,
+              "pickPct": 0.933,
+              "vsE22pp": -12.5,
+              "contributionPP": -0.117
+            },
+            "W23": {
+              "name": "西药房",
+              "n": 21,
+              "winPct": 42.857,
+              "fightPct": 57.143,
+              "hp1": 9.857,
+              "hp2": 9.095,
+              "hpFinal": 7.714,
+              "pickPct": 0.7,
+              "vsE22pp": 16.667,
+              "contributionPP": 0.117
+            },
+            "W73": {
+              "name": "西机房",
+              "n": 17,
+              "winPct": 11.765,
+              "fightPct": 11.765,
+              "hp1": 10,
+              "hp2": 9.235,
+              "hpFinal": 6.588,
+              "pickPct": 0.567,
+              "vsE22pp": -11.765,
+              "contributionPP": -0.067
+            },
+            "W33": {
+              "name": "水站",
+              "n": 15,
+              "winPct": 35.556,
+              "fightPct": 80,
+              "hp1": 10,
+              "hp2": 9,
+              "hpFinal": 7.733,
+              "pickPct": 0.5,
+              "vsE22pp": 10,
+              "contributionPP": 0.05
+            },
+            "W81": {
+              "name": "西仓库",
+              "n": 15,
+              "winPct": 13.333,
+              "fightPct": 26.667,
+              "hp1": 10,
+              "hp2": 9.267,
+              "hpFinal": 5.6,
+              "pickPct": 0.5,
+              "vsE22pp": 3.333,
+              "contributionPP": 0.017
+            },
+            "W43": {
+              "name": "西防毒室",
+              "n": 5,
+              "winPct": 0,
+              "fightPct": 20,
+              "hp1": 10,
+              "hp2": 8.8,
+              "hpFinal": 4.8,
+              "pickPct": 0.167,
+              "vsE22pp": -40,
+              "contributionPP": -0.067
+            },
+            "E61": {
+              "name": "东夜市",
+              "n": 5,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 9.8,
+              "hp2": 8.6,
+              "hpFinal": 5,
+              "pickPct": 0.167,
+              "vsE22pp": -40,
+              "contributionPP": -0.067
+            },
+            "E63": {
+              "name": "东医院",
+              "n": 4,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 9,
+              "hpFinal": 6.5,
+              "pickPct": 0.133,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W72": {
+              "name": "走廊",
+              "n": 3,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 9.667,
+              "hp2": 9,
+              "hpFinal": 6,
+              "pickPct": 0.1,
+              "vsE22pp": -66.667,
+              "contributionPP": -0.067
+            },
+            "E43": {
+              "name": "东餐厅",
+              "n": 2,
+              "winPct": 50,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 9,
+              "hpFinal": 9,
+              "pickPct": 0.067,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W82": {
+              "name": "走廊",
+              "n": 2,
+              "winPct": 25,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 8.5,
+              "hpFinal": 5,
+              "pickPct": 0.067,
+              "vsE22pp": -25,
+              "contributionPP": -0.017
+            },
+            "W71": {
+              "name": "走廊",
+              "n": 1,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 9,
+              "hpFinal": 6,
+              "pickPct": 0.033,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            }
+          }
+        }
+      },
+      "fixedFirst": {
+        "E22": {
+          "E13": {
+            "name": "东武器库",
+            "n": 3000,
+            "winPct": 21.722,
+            "fightPct": 27.933,
+            "hp1": 9.644,
+            "hp2": 8.783,
+            "hpFinal": 6.269,
+            "baselinePct": 24.328,
+            "vsNatural": {
+              "pp": -2.606,
+              "ci95": [
+                -4.267,
+                -0.944
+              ]
+            }
+          },
+          "E23": {
+            "name": "东药房",
+            "n": 3000,
+            "winPct": 28.572,
+            "fightPct": 26.267,
+            "hp1": 9.878,
+            "hp2": 9.474,
+            "hpFinal": 6.849,
+            "baselinePct": 24.328,
+            "vsNatural": {
+              "pp": 4.244,
+              "ci95": [
+                2.449,
+                6.039
+              ]
+            }
+          },
+          "E31": {
+            "name": "东邮局",
+            "n": 3000,
+            "winPct": 26.594,
+            "fightPct": 39.8,
+            "hp1": 9.861,
+            "hp2": 9.735,
+            "hpFinal": 6.752,
+            "baselinePct": 24.328,
+            "vsNatural": {
+              "pp": 2.267,
+              "ci95": [
+                0.587,
+                3.946
+              ]
+            }
+          }
+        },
+        "E72": {
+          "E81": {
+            "name": "粮仓",
+            "n": 3000,
+            "winPct": 16.892,
+            "fightPct": 46.6,
+            "hp1": 9.848,
+            "hp2": 9.394,
+            "hpFinal": 6.374,
+            "baselinePct": 16.667,
+            "vsNatural": {
+              "pp": 0.225,
+              "ci95": [
+                -1.202,
+                1.652
+              ]
+            }
+          },
+          "E71": {
+            "name": "东仓库",
+            "n": 3000,
+            "winPct": 19.061,
+            "fightPct": 19.3,
+            "hp1": 9.84,
+            "hp2": 9.399,
+            "hpFinal": 6.635,
+            "baselinePct": 16.667,
+            "vsNatural": {
+              "pp": 2.394,
+              "ci95": [
+                0.763,
+                4.026
+              ]
+            }
+          },
+          "E73": {
+            "name": "金库",
+            "n": 3000,
+            "winPct": 11.867,
+            "fightPct": 16.467,
+            "hp1": 9.868,
+            "hp2": 8.977,
+            "hpFinal": 5.816,
+            "baselinePct": 16.667,
+            "vsNatural": {
+              "pp": -4.8,
+              "ci95": [
+                -6.309,
+                -3.291
+              ]
+            }
+          },
+          "W83": {
+            "name": "西加速站",
+            "n": 3000,
+            "winPct": 11.622,
+            "fightPct": 11.133,
+            "hp1": 9.93,
+            "hp2": 9.018,
+            "hpFinal": 5.811,
+            "baselinePct": 16.667,
+            "vsNatural": {
+              "pp": -5.044,
+              "ci95": [
+                -6.534,
+                -3.555
+              ]
+            }
+          },
+          "W63": {
+            "name": "西邮局",
+            "n": 1546,
+            "winPct": 20.806,
+            "fightPct": 53.364,
+            "hp1": 9.95,
+            "hp2": 9.873,
+            "hpFinal": 6.827,
+            "baselinePct": 18.984,
+            "vsNatural": {
+              "pp": 1.822,
+              "ci95": [
+                -0.036,
+                3.68
+              ]
+            }
+          },
+          "E51": {
+            "name": "东防毒室",
+            "n": 3000,
+            "winPct": 14.8,
+            "fightPct": 7.367,
+            "hp1": 9.975,
+            "hp2": 9.164,
+            "hpFinal": 5.962,
+            "baselinePct": 16.667,
+            "vsNatural": {
+              "pp": -1.867,
+              "ci95": [
+                -3.524,
+                -0.209
+              ]
+            }
+          }
+        },
+        "W72": {
+          "E81": {
+            "name": "粮仓",
+            "n": 3000,
+            "winPct": 18.092,
+            "fightPct": 46.6,
+            "hp1": 9.989,
+            "hp2": 9.506,
+            "hpFinal": 6.47,
+            "baselinePct": 18.181,
+            "vsNatural": {
+              "pp": -0.089,
+              "ci95": [
+                -1.497,
+                1.32
+              ]
+            }
+          },
+          "W63": {
+            "name": "西邮局",
+            "n": 3000,
+            "winPct": 22.031,
+            "fightPct": 44.533,
+            "hp1": 9.842,
+            "hp2": 9.809,
+            "hpFinal": 6.805,
+            "baselinePct": 18.181,
+            "vsNatural": {
+              "pp": 3.85,
+              "ci95": [
+                2.393,
+                5.307
+              ]
+            }
+          },
+          "W81": {
+            "name": "西仓库",
+            "n": 3000,
+            "winPct": 19.533,
+            "fightPct": 6.133,
+            "hp1": 9.905,
+            "hp2": 9.422,
+            "hpFinal": 6.666,
+            "baselinePct": 18.181,
+            "vsNatural": {
+              "pp": 1.353,
+              "ci95": [
+                -0.361,
+                3.066
+              ]
+            }
+          },
+          "W61": {
+            "name": "铸币厂",
+            "n": 3000,
+            "winPct": 20.344,
+            "fightPct": 10.933,
+            "hp1": 9.912,
+            "hp2": 8.919,
+            "hpFinal": 6.56,
+            "baselinePct": 18.181,
+            "vsNatural": {
+              "pp": 2.164,
+              "ci95": [
+                0.464,
+                3.864
+              ]
+            }
+          },
+          "W83": {
+            "name": "西加速站",
+            "n": 3000,
+            "winPct": 11.472,
+            "fightPct": 11.133,
+            "hp1": 9.899,
+            "hp2": 8.992,
+            "hpFinal": 5.793,
+            "baselinePct": 18.181,
+            "vsNatural": {
+              "pp": -6.708,
+              "ci95": [
+                -8.26,
+                -5.157
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "532",
+      "games": 18000,
+      "natural": {
+        "W22": {
+          "n": 3000,
+          "winPct": 22.828,
+          "fightPct": 47.633,
+          "hp1": 9.815,
+          "hp2": 9.272,
+          "hpFinal": 6.139,
+          "vsE22": {
+            "pp": -3.244,
+            "ci95": [
+              -5.106,
+              -1.383
+            ]
+          },
+          "first": {
+            "W31": {
+              "name": "西武器库",
+              "n": 1099,
+              "winPct": 18.244,
+              "fightPct": 54.322,
+              "hp1": 9.606,
+              "hp2": 9.127,
+              "hpFinal": 5.662,
+              "pickPct": 36.633,
+              "vsE22pp": -5.763,
+              "contributionPP": -2.111
+            },
+            "W23": {
+              "name": "西药房",
+              "n": 802,
+              "winPct": 29.011,
+              "fightPct": 44.015,
+              "hp1": 9.914,
+              "hp2": 9.449,
+              "hpFinal": 6.668,
+              "pickPct": 26.733,
+              "vsE22pp": 1.06,
+              "contributionPP": 0.283
+            },
+            "W33": {
+              "name": "水站",
+              "n": 484,
+              "winPct": 23.554,
+              "fightPct": 41.942,
+              "hp1": 9.99,
+              "hp2": 9.089,
+              "hpFinal": 6.318,
+              "pickPct": 16.133,
+              "vsE22pp": -7.645,
+              "contributionPP": -1.233
+            },
+            "E31": {
+              "name": "东邮局",
+              "n": 326,
+              "winPct": 25.818,
+              "fightPct": 62.577,
+              "hp1": 9.908,
+              "hp2": 9.736,
+              "hpFinal": 6.583,
+              "pickPct": 10.867,
+              "vsE22pp": 1.074,
+              "contributionPP": 0.117
+            },
+            "E11": {
+              "name": "东加速站",
+              "n": 166,
+              "winPct": 16.566,
+              "fightPct": 19.88,
+              "hp1": 9.988,
+              "hp2": 9.108,
+              "hpFinal": 5.633,
+              "pickPct": 5.533,
+              "vsE22pp": -4.819,
+              "contributionPP": -0.267
+            },
+            "W43": {
+              "name": "西防毒室",
+              "n": 49,
+              "winPct": 23.469,
+              "fightPct": 30.612,
+              "hp1": 10,
+              "hp2": 9.224,
+              "hpFinal": 5.408,
+              "pickPct": 1.633,
+              "vsE22pp": 11.224,
+              "contributionPP": 0.183
+            },
+            "E13": {
+              "name": "东武器库",
+              "n": 33,
+              "winPct": 16.667,
+              "fightPct": 42.424,
+              "hp1": 9.727,
+              "hp2": 8.879,
+              "hpFinal": 5.667,
+              "pickPct": 1.1,
+              "vsE22pp": -16.667,
+              "contributionPP": -0.183
+            },
+            "E23": {
+              "name": "东药房",
+              "n": 28,
+              "winPct": 17.857,
+              "fightPct": 28.571,
+              "hp1": 9.786,
+              "hp2": 9.214,
+              "hpFinal": 6.5,
+              "pickPct": 0.933,
+              "vsE22pp": -1.786,
+              "contributionPP": -0.017
+            },
+            "E21": {
+              "name": "东机房",
+              "n": 6,
+              "winPct": 25,
+              "fightPct": 0,
+              "hp1": 9.833,
+              "hp2": 9.5,
+              "hpFinal": 5.667,
+              "pickPct": 0.2,
+              "vsE22pp": -16.667,
+              "contributionPP": -0.033
+            },
+            "W21": {
+              "name": "西夜市",
+              "n": 3,
+              "winPct": 16.667,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 9,
+              "hpFinal": 4.667,
+              "pickPct": 0.1,
+              "vsE22pp": -16.667,
+              "contributionPP": -0.017
+            },
+            "E41": {
+              "name": "东码头",
+              "n": 2,
+              "winPct": 50,
+              "fightPct": 100,
+              "hp1": 10,
+              "hp2": 9,
+              "hpFinal": 6,
+              "pickPct": 0.067,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W13": {
+              "name": "西医院",
+              "n": 1,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 8,
+              "hpFinal": 5,
+              "pickPct": 0.033,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W41": {
+              "name": "西餐厅",
+              "n": 1,
+              "winPct": 100,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 9,
+              "hpFinal": 10,
+              "pickPct": 0.033,
+              "vsE22pp": 100,
+              "contributionPP": 0.033
+            }
+          }
+        },
+        "E22": {
+          "n": 3000,
+          "winPct": 26.072,
+          "fightPct": 42.267,
+          "hp1": 9.875,
+          "hp2": 9.367,
+          "hpFinal": 6.318,
+          "vsE22": {
+            "pp": 0,
+            "ci95": [
+              0,
+              0
+            ]
+          },
+          "first": {
+            "E31": {
+              "name": "东邮局",
+              "n": 862,
+              "winPct": 27.688,
+              "fightPct": 56.265,
+              "hp1": 9.9,
+              "hp2": 9.723,
+              "hpFinal": 6.613,
+              "pickPct": 28.733,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E13": {
+              "name": "东武器库",
+              "n": 849,
+              "winPct": 21.26,
+              "fightPct": 33.216,
+              "hp1": 9.806,
+              "hp2": 8.931,
+              "hpFinal": 5.812,
+              "pickPct": 28.3,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E23": {
+              "name": "东药房",
+              "n": 718,
+              "winPct": 30.757,
+              "fightPct": 34.262,
+              "hp1": 9.897,
+              "hp2": 9.542,
+              "hpFinal": 6.607,
+              "pickPct": 23.933,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W23": {
+              "name": "西药房",
+              "n": 221,
+              "winPct": 31.373,
+              "fightPct": 47.059,
+              "hp1": 9.914,
+              "hp2": 9.407,
+              "hpFinal": 6.475,
+              "pickPct": 7.367,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W33": {
+              "name": "水站",
+              "n": 195,
+              "winPct": 24.615,
+              "fightPct": 43.077,
+              "hp1": 9.974,
+              "hp2": 9.303,
+              "hpFinal": 6.338,
+              "pickPct": 6.5,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E11": {
+              "name": "东加速站",
+              "n": 75,
+              "winPct": 25.333,
+              "fightPct": 34.667,
+              "hp1": 10,
+              "hp2": 8.96,
+              "hpFinal": 6.28,
+              "pickPct": 2.5,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E41": {
+              "name": "东码头",
+              "n": 44,
+              "winPct": 11.364,
+              "fightPct": 43.182,
+              "hp1": 9.977,
+              "hp2": 9.091,
+              "hpFinal": 5.523,
+              "pickPct": 1.467,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W31": {
+              "name": "西武器库",
+              "n": 16,
+              "winPct": 2.083,
+              "fightPct": 62.5,
+              "hp1": 8.5,
+              "hp2": 8.25,
+              "hpFinal": 4.5,
+              "pickPct": 0.533,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W63": {
+              "name": "西邮局",
+              "n": 12,
+              "winPct": 0,
+              "fightPct": 100,
+              "hp1": 9.917,
+              "hp2": 10,
+              "hpFinal": 6.583,
+              "pickPct": 0.4,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W13": {
+              "name": "西医院",
+              "n": 5,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 8.8,
+              "hpFinal": 4.2,
+              "pickPct": 0.167,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E21": {
+              "name": "东机房",
+              "n": 2,
+              "winPct": 25,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 8.5,
+              "hpFinal": 7,
+              "pickPct": 0.067,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E43": {
+              "name": "东餐厅",
+              "n": 1,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 8,
+              "hpFinal": 8,
+              "pickPct": 0.033,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            }
+          }
+        },
+        "W32": {
+          "n": 3000,
+          "winPct": 21.711,
+          "fightPct": 47.967,
+          "hp1": 9.826,
+          "hp2": 9.266,
+          "hpFinal": 6.054,
+          "vsE22": {
+            "pp": -4.361,
+            "ci95": [
+              -6.253,
+              -2.469
+            ]
+          },
+          "first": {
+            "W31": {
+              "name": "西武器库",
+              "n": 1153,
+              "winPct": 17.202,
+              "fightPct": 52.298,
+              "hp1": 9.636,
+              "hp2": 9.114,
+              "hpFinal": 5.62,
+              "pickPct": 38.433,
+              "vsE22pp": -7.676,
+              "contributionPP": -2.95
+            },
+            "W23": {
+              "name": "西药房",
+              "n": 695,
+              "winPct": 28.417,
+              "fightPct": 46.906,
+              "hp1": 9.927,
+              "hp2": 9.501,
+              "hpFinal": 6.446,
+              "pickPct": 23.167,
+              "vsE22pp": 2.086,
+              "contributionPP": 0.483
+            },
+            "W33": {
+              "name": "水站",
+              "n": 552,
+              "winPct": 22.101,
+              "fightPct": 39.312,
+              "hp1": 9.989,
+              "hp2": 9.063,
+              "hpFinal": 6.27,
+              "pickPct": 18.4,
+              "vsE22pp": -5.374,
+              "contributionPP": -0.989
+            },
+            "E31": {
+              "name": "东邮局",
+              "n": 364,
+              "winPct": 27.244,
+              "fightPct": 60.714,
+              "hp1": 9.901,
+              "hp2": 9.786,
+              "hpFinal": 6.621,
+              "pickPct": 12.133,
+              "vsE22pp": -0.549,
+              "contributionPP": -0.067
+            },
+            "W53": {
+              "name": "西码头",
+              "n": 68,
+              "winPct": 13.235,
+              "fightPct": 32.353,
+              "hp1": 9.985,
+              "hp2": 9.074,
+              "hpFinal": 5.897,
+              "pickPct": 2.267,
+              "vsE22pp": -15.441,
+              "contributionPP": -0.35
+            },
+            "E41": {
+              "name": "东码头",
+              "n": 51,
+              "winPct": 12.745,
+              "fightPct": 31.373,
+              "hp1": 9.98,
+              "hp2": 8.51,
+              "hpFinal": 5.02,
+              "pickPct": 1.7,
+              "vsE22pp": -12.745,
+              "contributionPP": -0.217
+            },
+            "W43": {
+              "name": "西防毒室",
+              "n": 50,
+              "winPct": 10,
+              "fightPct": 18,
+              "hp1": 10,
+              "hp2": 9.18,
+              "hpFinal": 5.44,
+              "pickPct": 1.667,
+              "vsE22pp": -6,
+              "contributionPP": -0.1
+            },
+            "E13": {
+              "name": "东武器库",
+              "n": 38,
+              "winPct": 14.474,
+              "fightPct": 39.474,
+              "hp1": 9.974,
+              "hp2": 8.947,
+              "hpFinal": 5.684,
+              "pickPct": 1.267,
+              "vsE22pp": -14.474,
+              "contributionPP": -0.183
+            },
+            "E23": {
+              "name": "东药房",
+              "n": 17,
+              "winPct": 29.412,
+              "fightPct": 41.176,
+              "hp1": 9.765,
+              "hp2": 9.353,
+              "hpFinal": 6.471,
+              "pickPct": 0.567,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E21": {
+              "name": "东机房",
+              "n": 5,
+              "winPct": 26.667,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 9,
+              "hpFinal": 6,
+              "pickPct": 0.167,
+              "vsE22pp": 26.667,
+              "contributionPP": 0.044
+            },
+            "W21": {
+              "name": "西夜市",
+              "n": 2,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 9,
+              "hpFinal": 6,
+              "pickPct": 0.067,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E71": {
+              "name": "东仓库",
+              "n": 2,
+              "winPct": 0,
+              "fightPct": 100,
+              "hp1": 9.5,
+              "hp2": 10,
+              "hpFinal": 6.5,
+              "pickPct": 0.067,
+              "vsE22pp": -100,
+              "contributionPP": -0.067
+            },
+            "E51": {
+              "name": "东防毒室",
+              "n": 1,
+              "winPct": 0,
+              "fightPct": 100,
+              "hp1": 10,
+              "hp2": 10,
+              "hpFinal": 5,
+              "pickPct": 0.033,
+              "vsE22pp": -100,
+              "contributionPP": -0.033
+            },
+            "W41": {
+              "name": "西餐厅",
+              "n": 1,
+              "winPct": 100,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 9,
+              "hpFinal": 10,
+              "pickPct": 0.033,
+              "vsE22pp": 100,
+              "contributionPP": 0.033
+            },
+            "E11": {
+              "name": "东加速站",
+              "n": 1,
+              "winPct": 100,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 10,
+              "hpFinal": 6,
+              "pickPct": 0.033,
+              "vsE22pp": 100,
+              "contributionPP": 0.033
+            }
+          }
+        },
+        "E62": {
+          "n": 3000,
+          "winPct": 15.022,
+          "fightPct": 48.233,
+          "hp1": 9.957,
+          "hp2": 9.414,
+          "hpFinal": 5.941,
+          "vsE22": {
+            "pp": -11.05,
+            "ci95": [
+              -12.975,
+              -9.125
+            ]
+          },
+          "first": {
+            "E81": {
+              "name": "粮仓",
+              "n": 1006,
+              "winPct": 17.28,
+              "fightPct": 56.163,
+              "hp1": 9.989,
+              "hp2": 9.465,
+              "hpFinal": 6.062,
+              "pickPct": 33.533,
+              "vsE22pp": -8.681,
+              "contributionPP": -2.911
+            },
+            "W63": {
+              "name": "西邮局",
+              "n": 642,
+              "winPct": 16.329,
+              "fightPct": 68.692,
+              "hp1": 9.944,
+              "hp2": 9.816,
+              "hpFinal": 6.427,
+              "pickPct": 21.4,
+              "vsE22pp": -11.111,
+              "contributionPP": -2.378
+            },
+            "E71": {
+              "name": "东仓库",
+              "n": 418,
+              "winPct": 13.357,
+              "fightPct": 39.234,
+              "hp1": 9.864,
+              "hp2": 9.411,
+              "hpFinal": 5.794,
+              "pickPct": 13.933,
+              "vsE22pp": -14.354,
+              "contributionPP": -2
+            },
+            "E73": {
+              "name": "金库",
+              "n": 377,
+              "winPct": 9.682,
+              "fightPct": 34.218,
+              "hp1": 9.958,
+              "hp2": 9.093,
+              "hpFinal": 5.316,
+              "pickPct": 12.567,
+              "vsE22pp": -14.456,
+              "contributionPP": -1.817
+            },
+            "E41": {
+              "name": "东码头",
+              "n": 192,
+              "winPct": 11.632,
+              "fightPct": 26.563,
+              "hp1": 9.99,
+              "hp2": 8.724,
+              "hpFinal": 5.214,
+              "pickPct": 6.4,
+              "vsE22pp": -13.108,
+              "contributionPP": -0.839
+            },
+            "E51": {
+              "name": "东防毒室",
+              "n": 147,
+              "winPct": 13.605,
+              "fightPct": 26.531,
+              "hp1": 10,
+              "hp2": 9.524,
+              "hpFinal": 5.769,
+              "pickPct": 4.9,
+              "vsE22pp": -10.544,
+              "contributionPP": -0.517
+            },
+            "W53": {
+              "name": "西码头",
+              "n": 113,
+              "winPct": 13.127,
+              "fightPct": 23.894,
+              "hp1": 9.991,
+              "hp2": 9.097,
+              "hpFinal": 5.85,
+              "pickPct": 3.767,
+              "vsE22pp": -9.882,
+              "contributionPP": -0.372
+            },
+            "W33": {
+              "name": "水站",
+              "n": 18,
+              "winPct": 13.889,
+              "fightPct": 55.556,
+              "hp1": 10,
+              "hp2": 9.444,
+              "hpFinal": 5.5,
+              "pickPct": 0.6,
+              "vsE22pp": -25,
+              "contributionPP": -0.15
+            },
+            "W23": {
+              "name": "西药房",
+              "n": 15,
+              "winPct": 60,
+              "fightPct": 60,
+              "hp1": 9.8,
+              "hp2": 9.467,
+              "hpFinal": 8.4,
+              "pickPct": 0.5,
+              "vsE22pp": 16.667,
+              "contributionPP": 0.083
+            },
+            "W73": {
+              "name": "西机房",
+              "n": 15,
+              "winPct": 30,
+              "fightPct": 20,
+              "hp1": 10,
+              "hp2": 9,
+              "hpFinal": 6.4,
+              "pickPct": 0.5,
+              "vsE22pp": 23.333,
+              "contributionPP": 0.117
+            },
+            "W61": {
+              "name": "铸币厂",
+              "n": 12,
+              "winPct": 20.833,
+              "fightPct": 41.667,
+              "hp1": 10,
+              "hp2": 8.75,
+              "hpFinal": 6.917,
+              "pickPct": 0.4,
+              "vsE22pp": 8.333,
+              "contributionPP": 0.033
+            },
+            "W81": {
+              "name": "西仓库",
+              "n": 11,
+              "winPct": 18.182,
+              "fightPct": 18.182,
+              "hp1": 10,
+              "hp2": 9.636,
+              "hpFinal": 6.455,
+              "pickPct": 0.367,
+              "vsE22pp": -50,
+              "contributionPP": -0.183
+            },
+            "E61": {
+              "name": "东夜市",
+              "n": 10,
+              "winPct": 10,
+              "fightPct": 10,
+              "hp1": 9.8,
+              "hp2": 8.4,
+              "hpFinal": 5.1,
+              "pickPct": 0.333,
+              "vsE22pp": -5,
+              "contributionPP": -0.017
+            },
+            "E43": {
+              "name": "东餐厅",
+              "n": 10,
+              "winPct": 10,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 8.6,
+              "hpFinal": 7,
+              "pickPct": 0.333,
+              "vsE22pp": -20,
+              "contributionPP": -0.067
+            },
+            "E63": {
+              "name": "东医院",
+              "n": 8,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 9.125,
+              "hpFinal": 5.25,
+              "pickPct": 0.267,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W83": {
+              "name": "西加速站",
+              "n": 4,
+              "winPct": 0,
+              "fightPct": 25,
+              "hp1": 10,
+              "hp2": 9.25,
+              "hpFinal": 4.75,
+              "pickPct": 0.133,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W43": {
+              "name": "西防毒室",
+              "n": 1,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 4,
+              "hpFinal": 0,
+              "pickPct": 0.033,
+              "vsE22pp": -100,
+              "contributionPP": -0.033
+            },
+            "E42": {
+              "name": "走廊",
+              "n": 1,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 10,
+              "hpFinal": 7,
+              "pickPct": 0.033,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            }
+          }
+        },
+        "W72": {
+          "n": 3000,
+          "winPct": 18.083,
+          "fightPct": 48.9,
+          "hp1": 9.933,
+          "hp2": 9.549,
+          "hpFinal": 6.27,
+          "vsE22": {
+            "pp": -7.989,
+            "ci95": [
+              -9.954,
+              -6.024
+            ]
+          },
+          "first": {
+            "W63": {
+              "name": "西邮局",
+              "n": 1343,
+              "winPct": 19.583,
+              "fightPct": 53.835,
+              "hp1": 9.916,
+              "hp2": 9.841,
+              "hpFinal": 6.449,
+              "pickPct": 44.767,
+              "vsE22pp": -5.795,
+              "contributionPP": -2.594
+            },
+            "E81": {
+              "name": "粮仓",
+              "n": 860,
+              "winPct": 15.988,
+              "fightPct": 56.977,
+              "hp1": 9.988,
+              "hp2": 9.508,
+              "hpFinal": 6.058,
+              "pickPct": 28.667,
+              "vsE22pp": -9.438,
+              "contributionPP": -2.706
+            },
+            "W61": {
+              "name": "铸币厂",
+              "n": 266,
+              "winPct": 23.496,
+              "fightPct": 31.955,
+              "hp1": 9.985,
+              "hp2": 8.605,
+              "hpFinal": 6.549,
+              "pickPct": 8.867,
+              "vsE22pp": -3.133,
+              "contributionPP": -0.278
+            },
+            "W81": {
+              "name": "西仓库",
+              "n": 197,
+              "winPct": 16.751,
+              "fightPct": 19.289,
+              "hp1": 9.822,
+              "hp2": 9.503,
+              "hpFinal": 6.152,
+              "pickPct": 6.567,
+              "vsE22pp": -10.914,
+              "contributionPP": -0.717
+            },
+            "E71": {
+              "name": "东仓库",
+              "n": 114,
+              "winPct": 19.298,
+              "fightPct": 46.491,
+              "hp1": 9.781,
+              "hp2": 9.509,
+              "hpFinal": 6.351,
+              "pickPct": 3.8,
+              "vsE22pp": -3.07,
+              "contributionPP": -0.117
+            },
+            "W83": {
+              "name": "西加速站",
+              "n": 113,
+              "winPct": 6.195,
+              "fightPct": 34.513,
+              "hp1": 9.92,
+              "hp2": 8.929,
+              "hpFinal": 5.168,
+              "pickPct": 3.767,
+              "vsE22pp": -22.861,
+              "contributionPP": -0.861
+            },
+            "W53": {
+              "name": "西码头",
+              "n": 77,
+              "winPct": 12.338,
+              "fightPct": 27.273,
+              "hp1": 10,
+              "hp2": 9.26,
+              "hpFinal": 6.104,
+              "pickPct": 2.567,
+              "vsE22pp": -20.13,
+              "contributionPP": -0.517
+            },
+            "E31": {
+              "name": "东邮局",
+              "n": 18,
+              "winPct": 33.333,
+              "fightPct": 77.778,
+              "hp1": 9.833,
+              "hp2": 9.944,
+              "hpFinal": 7.556,
+              "pickPct": 0.6,
+              "vsE22pp": -19.444,
+              "contributionPP": -0.117
+            },
+            "E61": {
+              "name": "东夜市",
+              "n": 5,
+              "winPct": 20,
+              "fightPct": 20,
+              "hp1": 10,
+              "hp2": 9.2,
+              "hpFinal": 5.2,
+              "pickPct": 0.167,
+              "vsE22pp": -20,
+              "contributionPP": -0.033
+            },
+            "E73": {
+              "name": "金库",
+              "n": 2,
+              "winPct": 0,
+              "fightPct": 50,
+              "hp1": 9.5,
+              "hp2": 8,
+              "hpFinal": 4,
+              "pickPct": 0.067,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E41": {
+              "name": "东码头",
+              "n": 2,
+              "winPct": 50,
+              "fightPct": 100,
+              "hp1": 10,
+              "hp2": 9.5,
+              "hpFinal": 8,
+              "pickPct": 0.067,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E51": {
+              "name": "东防毒室",
+              "n": 2,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 9.5,
+              "hpFinal": 7.5,
+              "pickPct": 0.067,
+              "vsE22pp": -50,
+              "contributionPP": -0.033
+            },
+            "W73": {
+              "name": "西机房",
+              "n": 1,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 8,
+              "hpFinal": 7,
+              "pickPct": 0.033,
+              "vsE22pp": -50,
+              "contributionPP": -0.017
+            }
+          }
+        },
+        "E72": {
+          "n": 3000,
+          "winPct": 15.389,
+          "fightPct": 48.133,
+          "hp1": 9.95,
+          "hp2": 9.424,
+          "hpFinal": 5.964,
+          "vsE22": {
+            "pp": -10.683,
+            "ci95": [
+              -12.604,
+              -8.763
+            ]
+          },
+          "first": {
+            "E81": {
+              "name": "粮仓",
+              "n": 1075,
+              "winPct": 18.186,
+              "fightPct": 56.744,
+              "hp1": 9.992,
+              "hp2": 9.501,
+              "hpFinal": 6.232,
+              "pickPct": 35.833,
+              "vsE22pp": -6.93,
+              "contributionPP": -2.483
+            },
+            "W63": {
+              "name": "西邮局",
+              "n": 545,
+              "winPct": 16.024,
+              "fightPct": 71.56,
+              "hp1": 9.939,
+              "hp2": 9.785,
+              "hpFinal": 6.339,
+              "pickPct": 18.167,
+              "vsE22pp": -9.725,
+              "contributionPP": -1.767
+            },
+            "E73": {
+              "name": "金库",
+              "n": 443,
+              "winPct": 8.916,
+              "fightPct": 35.44,
+              "hp1": 9.948,
+              "hp2": 9.086,
+              "hpFinal": 5.257,
+              "pickPct": 14.767,
+              "vsE22pp": -17.231,
+              "contributionPP": -2.544
+            },
+            "E71": {
+              "name": "东仓库",
+              "n": 437,
+              "winPct": 17.468,
+              "fightPct": 37.529,
+              "hp1": 9.872,
+              "hp2": 9.503,
+              "hpFinal": 6.014,
+              "pickPct": 14.567,
+              "vsE22pp": -10.641,
+              "contributionPP": -1.55
+            },
+            "W83": {
+              "name": "西加速站",
+              "n": 298,
+              "winPct": 11.074,
+              "fightPct": 22.483,
+              "hp1": 9.913,
+              "hp2": 8.926,
+              "hpFinal": 5.463,
+              "pickPct": 9.933,
+              "vsE22pp": -15.492,
+              "contributionPP": -1.539
+            },
+            "E51": {
+              "name": "东防毒室",
+              "n": 130,
+              "winPct": 12.308,
+              "fightPct": 23.846,
+              "hp1": 10,
+              "hp2": 9.546,
+              "hpFinal": 5.646,
+              "pickPct": 4.333,
+              "vsE22pp": -11.154,
+              "contributionPP": -0.483
+            },
+            "W33": {
+              "name": "水站",
+              "n": 14,
+              "winPct": 10.714,
+              "fightPct": 50,
+              "hp1": 10,
+              "hp2": 9,
+              "hpFinal": 6,
+              "pickPct": 0.467,
+              "vsE22pp": -35.714,
+              "contributionPP": -0.167
+            },
+            "W61": {
+              "name": "铸币厂",
+              "n": 13,
+              "winPct": 42.308,
+              "fightPct": 30.769,
+              "hp1": 9.923,
+              "hp2": 8.538,
+              "hpFinal": 7.154,
+              "pickPct": 0.433,
+              "vsE22pp": 7.692,
+              "contributionPP": 0.033
+            },
+            "W81": {
+              "name": "西仓库",
+              "n": 13,
+              "winPct": 23.077,
+              "fightPct": 30.769,
+              "hp1": 10,
+              "hp2": 9.538,
+              "hpFinal": 5.231,
+              "pickPct": 0.433,
+              "vsE22pp": -15.385,
+              "contributionPP": -0.067
+            },
+            "W53": {
+              "name": "西码头",
+              "n": 11,
+              "winPct": 18.182,
+              "fightPct": 54.545,
+              "hp1": 10,
+              "hp2": 8.909,
+              "hpFinal": 6.182,
+              "pickPct": 0.367,
+              "vsE22pp": -9.091,
+              "contributionPP": -0.033
+            },
+            "W73": {
+              "name": "西机房",
+              "n": 11,
+              "winPct": 18.182,
+              "fightPct": 27.273,
+              "hp1": 10,
+              "hp2": 8.818,
+              "hpFinal": 5.545,
+              "pickPct": 0.367,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E61": {
+              "name": "东夜市",
+              "n": 8,
+              "winPct": 0,
+              "fightPct": 12.5,
+              "hp1": 9.625,
+              "hp2": 9,
+              "hpFinal": 4.25,
+              "pickPct": 0.267,
+              "vsE22pp": -18.75,
+              "contributionPP": -0.05
+            },
+            "E63": {
+              "name": "东医院",
+              "n": 1,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 9,
+              "hpFinal": 6,
+              "pickPct": 0.033,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W43": {
+              "name": "西防毒室",
+              "n": 1,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 10,
+              "hpFinal": 4,
+              "pickPct": 0.033,
+              "vsE22pp": -100,
+              "contributionPP": -0.033
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "352",
+      "games": 18000,
+      "natural": {
+        "W22": {
+          "n": 3000,
+          "winPct": 19.706,
+          "fightPct": 49.667,
+          "hp1": 9.639,
+          "hp2": 9.215,
+          "hpFinal": 6.634,
+          "vsE22": {
+            "pp": -0.464,
+            "ci95": [
+              -1.936,
+              1.009
+            ]
+          },
+          "first": {
+            "E13": {
+              "name": "东武器库",
+              "n": 637,
+              "winPct": 17.268,
+              "fightPct": 36.892,
+              "hp1": 9.576,
+              "hp2": 8.848,
+              "hpFinal": 6.19,
+              "pickPct": 21.233,
+              "vsE22pp": 0.078,
+              "contributionPP": 0.017
+            },
+            "E31": {
+              "name": "东邮局",
+              "n": 521,
+              "winPct": 20.761,
+              "fightPct": 57.198,
+              "hp1": 9.906,
+              "hp2": 9.839,
+              "hpFinal": 7.119,
+              "pickPct": 17.367,
+              "vsE22pp": -0.272,
+              "contributionPP": -0.047
+            },
+            "W31": {
+              "name": "西武器库",
+              "n": 504,
+              "winPct": 13.492,
+              "fightPct": 57.738,
+              "hp1": 9.008,
+              "hp2": 8.359,
+              "hpFinal": 5.669,
+              "pickPct": 16.8,
+              "vsE22pp": -3.671,
+              "contributionPP": -0.617
+            },
+            "W23": {
+              "name": "西药房",
+              "n": 346,
+              "winPct": 25.385,
+              "fightPct": 46.532,
+              "hp1": 9.789,
+              "hp2": 9.468,
+              "hpFinal": 6.988,
+              "pickPct": 11.533,
+              "vsE22pp": 2.457,
+              "contributionPP": 0.283
+            },
+            "W63": {
+              "name": "西邮局",
+              "n": 342,
+              "winPct": 19.396,
+              "fightPct": 64.912,
+              "hp1": 9.675,
+              "hp2": 9.851,
+              "hpFinal": 7.307,
+              "pickPct": 11.4,
+              "vsE22pp": -2.534,
+              "contributionPP": -0.289
+            },
+            "W33": {
+              "name": "水站",
+              "n": 241,
+              "winPct": 19.71,
+              "fightPct": 50.207,
+              "hp1": 9.842,
+              "hp2": 9.199,
+              "hpFinal": 6.846,
+              "pickPct": 8.033,
+              "vsE22pp": -3.25,
+              "contributionPP": -0.261
+            },
+            "E23": {
+              "name": "东药房",
+              "n": 190,
+              "winPct": 31.754,
+              "fightPct": 41.053,
+              "hp1": 9.853,
+              "hp2": 9.553,
+              "hpFinal": 7.416,
+              "pickPct": 6.333,
+              "vsE22pp": 8.158,
+              "contributionPP": 0.517
+            },
+            "E11": {
+              "name": "东加速站",
+              "n": 73,
+              "winPct": 17.808,
+              "fightPct": 28.767,
+              "hp1": 10,
+              "hp2": 9.301,
+              "hpFinal": 6.466,
+              "pickPct": 2.433,
+              "vsE22pp": -4.11,
+              "contributionPP": -0.1
+            },
+            "E41": {
+              "name": "东码头",
+              "n": 48,
+              "winPct": 21.875,
+              "fightPct": 27.083,
+              "hp1": 9.979,
+              "hp2": 9,
+              "hpFinal": 6.313,
+              "pickPct": 1.6,
+              "vsE22pp": 6.25,
+              "contributionPP": 0.1
+            },
+            "W61": {
+              "name": "铸币厂",
+              "n": 40,
+              "winPct": 13.75,
+              "fightPct": 57.5,
+              "hp1": 9.725,
+              "hp2": 8.825,
+              "hpFinal": 7.05,
+              "pickPct": 1.333,
+              "vsE22pp": -6.25,
+              "contributionPP": -0.083
+            },
+            "W53": {
+              "name": "西码头",
+              "n": 30,
+              "winPct": 20,
+              "fightPct": 46.667,
+              "hp1": 9.967,
+              "hp2": 9.067,
+              "hpFinal": 6.4,
+              "pickPct": 1,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W43": {
+              "name": "西防毒室",
+              "n": 12,
+              "winPct": 33.333,
+              "fightPct": 33.333,
+              "hp1": 10,
+              "hp2": 9,
+              "hpFinal": 5.75,
+              "pickPct": 0.4,
+              "vsE22pp": 12.5,
+              "contributionPP": 0.05
+            },
+            "E51": {
+              "name": "东防毒室",
+              "n": 7,
+              "winPct": 28.571,
+              "fightPct": 57.143,
+              "hp1": 10,
+              "hp2": 8.857,
+              "hpFinal": 6.571,
+              "pickPct": 0.233,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E81": {
+              "name": "粮仓",
+              "n": 7,
+              "winPct": 28.571,
+              "fightPct": 57.143,
+              "hp1": 10,
+              "hp2": 9.429,
+              "hpFinal": 6.714,
+              "pickPct": 0.233,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E21": {
+              "name": "东机房",
+              "n": 1,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 10,
+              "hpFinal": 0,
+              "pickPct": 0.033,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E71": {
+              "name": "东仓库",
+              "n": 1,
+              "winPct": 0,
+              "fightPct": 100,
+              "hp1": 9,
+              "hp2": 10,
+              "hpFinal": 6,
+              "pickPct": 0.033,
+              "vsE22pp": -100,
+              "contributionPP": -0.033
+            }
+          }
+        },
+        "E22": {
+          "n": 3000,
+          "winPct": 20.169,
+          "fightPct": 45.567,
+          "hp1": 9.669,
+          "hp2": 9.166,
+          "hpFinal": 6.658,
+          "vsE22": {
+            "pp": 0,
+            "ci95": [
+              0,
+              0
+            ]
+          },
+          "first": {
+            "E31": {
+              "name": "东邮局",
+              "n": 607,
+              "winPct": 24.753,
+              "fightPct": 55.189,
+              "hp1": 9.776,
+              "hp2": 9.753,
+              "hpFinal": 7.176,
+              "pickPct": 20.233,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E13": {
+              "name": "东武器库",
+              "n": 562,
+              "winPct": 15.866,
+              "fightPct": 37.011,
+              "hp1": 9.368,
+              "hp2": 8.717,
+              "hpFinal": 5.98,
+              "pickPct": 18.733,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W31": {
+              "name": "西武器库",
+              "n": 562,
+              "winPct": 14.828,
+              "fightPct": 55.516,
+              "hp1": 9.322,
+              "hp2": 8.587,
+              "hpFinal": 5.966,
+              "pickPct": 18.733,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E23": {
+              "name": "东药房",
+              "n": 500,
+              "winPct": 24.5,
+              "fightPct": 36.4,
+              "hp1": 9.838,
+              "hp2": 9.474,
+              "hpFinal": 7.21,
+              "pickPct": 16.667,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W33": {
+              "name": "水站",
+              "n": 327,
+              "winPct": 24.567,
+              "fightPct": 40.061,
+              "hp1": 9.982,
+              "hp2": 9.245,
+              "hpFinal": 7.18,
+              "pickPct": 10.9,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W23": {
+              "name": "西药房",
+              "n": 204,
+              "winPct": 24.51,
+              "fightPct": 53.922,
+              "hp1": 9.922,
+              "hp2": 9.515,
+              "hpFinal": 7.005,
+              "pickPct": 6.8,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W53": {
+              "name": "西码头",
+              "n": 48,
+              "winPct": 5.208,
+              "fightPct": 29.167,
+              "hp1": 9.979,
+              "hp2": 8.854,
+              "hpFinal": 6.354,
+              "pickPct": 1.6,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W43": {
+              "name": "西防毒室",
+              "n": 47,
+              "winPct": 12.766,
+              "fightPct": 17.021,
+              "hp1": 10,
+              "hp2": 8.553,
+              "hpFinal": 5.936,
+              "pickPct": 1.567,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E41": {
+              "name": "东码头",
+              "n": 43,
+              "winPct": 15.116,
+              "fightPct": 48.837,
+              "hp1": 9.86,
+              "hp2": 9.116,
+              "hpFinal": 6.581,
+              "pickPct": 1.433,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W63": {
+              "name": "西邮局",
+              "n": 31,
+              "winPct": 6.452,
+              "fightPct": 64.516,
+              "hp1": 9.935,
+              "hp2": 9.871,
+              "hpFinal": 6.806,
+              "pickPct": 1.033,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E51": {
+              "name": "东防毒室",
+              "n": 30,
+              "winPct": 20,
+              "fightPct": 40,
+              "hp1": 9.833,
+              "hp2": 9.267,
+              "hpFinal": 7.133,
+              "pickPct": 1,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E11": {
+              "name": "东加速站",
+              "n": 29,
+              "winPct": 15.517,
+              "fightPct": 44.828,
+              "hp1": 9.897,
+              "hp2": 9.069,
+              "hpFinal": 6.034,
+              "pickPct": 0.967,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W13": {
+              "name": "西医院",
+              "n": 5,
+              "winPct": 20,
+              "fightPct": 0,
+              "hp1": 9.8,
+              "hp2": 8.4,
+              "hpFinal": 4.4,
+              "pickPct": 0.167,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W61": {
+              "name": "铸币厂",
+              "n": 2,
+              "winPct": 0,
+              "fightPct": 50,
+              "hp1": 10,
+              "hp2": 8,
+              "hpFinal": 6.5,
+              "pickPct": 0.067,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E21": {
+              "name": "东机房",
+              "n": 1,
+              "winPct": 100,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 9,
+              "hpFinal": 9,
+              "pickPct": 0.033,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W83": {
+              "name": "西加速站",
+              "n": 1,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 10,
+              "hpFinal": 4,
+              "pickPct": 0.033,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W21": {
+              "name": "西夜市",
+              "n": 1,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 10,
+              "hpFinal": 7,
+              "pickPct": 0.033,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            }
+          }
+        },
+        "W32": {
+          "n": 3000,
+          "winPct": 20.261,
+          "fightPct": 51.933,
+          "hp1": 9.641,
+          "hp2": 9.171,
+          "hpFinal": 6.7,
+          "vsE22": {
+            "pp": 0.092,
+            "ci95": [
+              -1.568,
+              1.751
+            ]
+          },
+          "first": {
+            "W31": {
+              "name": "西武器库",
+              "n": 780,
+              "winPct": 13.825,
+              "fightPct": 56.667,
+              "hp1": 9.046,
+              "hp2": 8.314,
+              "hpFinal": 5.749,
+              "pickPct": 26,
+              "vsE22pp": -4.808,
+              "contributionPP": -1.25
+            },
+            "W63": {
+              "name": "西邮局",
+              "n": 446,
+              "winPct": 19.806,
+              "fightPct": 65.247,
+              "hp1": 9.762,
+              "hp2": 9.83,
+              "hpFinal": 7.276,
+              "pickPct": 14.867,
+              "vsE22pp": 0.168,
+              "contributionPP": 0.025
+            },
+            "E23": {
+              "name": "东药房",
+              "n": 413,
+              "winPct": 27.28,
+              "fightPct": 37.046,
+              "hp1": 9.898,
+              "hp2": 9.499,
+              "hpFinal": 7.317,
+              "pickPct": 13.767,
+              "vsE22pp": 6.497,
+              "contributionPP": 0.894
+            },
+            "W23": {
+              "name": "西药房",
+              "n": 355,
+              "winPct": 29.014,
+              "fightPct": 49.859,
+              "hp1": 9.772,
+              "hp2": 9.434,
+              "hpFinal": 7.107,
+              "pickPct": 11.833,
+              "vsE22pp": 6.667,
+              "contributionPP": 0.789
+            },
+            "W33": {
+              "name": "水站",
+              "n": 331,
+              "winPct": 20.242,
+              "fightPct": 44.109,
+              "hp1": 9.858,
+              "hp2": 9.1,
+              "hpFinal": 6.882,
+              "pickPct": 11.033,
+              "vsE22pp": -2.165,
+              "contributionPP": -0.239
+            },
+            "E31": {
+              "name": "东邮局",
+              "n": 315,
+              "winPct": 22.381,
+              "fightPct": 67.619,
+              "hp1": 9.908,
+              "hp2": 9.844,
+              "hpFinal": 7.073,
+              "pickPct": 10.5,
+              "vsE22pp": 4.18,
+              "contributionPP": 0.439
+            },
+            "E11": {
+              "name": "东加速站",
+              "n": 90,
+              "winPct": 23.889,
+              "fightPct": 28.889,
+              "hp1": 9.978,
+              "hp2": 9.278,
+              "hpFinal": 6.356,
+              "pickPct": 3,
+              "vsE22pp": 3.333,
+              "contributionPP": 0.1
+            },
+            "E41": {
+              "name": "东码头",
+              "n": 73,
+              "winPct": 9.589,
+              "fightPct": 30.137,
+              "hp1": 9.986,
+              "hp2": 8.89,
+              "hpFinal": 6.11,
+              "pickPct": 2.433,
+              "vsE22pp": -4.11,
+              "contributionPP": -0.1
+            },
+            "W61": {
+              "name": "铸币厂",
+              "n": 57,
+              "winPct": 22.807,
+              "fightPct": 57.895,
+              "hp1": 9.789,
+              "hp2": 8.702,
+              "hpFinal": 6.965,
+              "pickPct": 1.9,
+              "vsE22pp": -4.386,
+              "contributionPP": -0.083
+            },
+            "W53": {
+              "name": "西码头",
+              "n": 45,
+              "winPct": 4.444,
+              "fightPct": 33.333,
+              "hp1": 9.911,
+              "hp2": 9.089,
+              "hpFinal": 6.356,
+              "pickPct": 1.5,
+              "vsE22pp": -14.444,
+              "contributionPP": -0.217
+            },
+            "E51": {
+              "name": "东防毒室",
+              "n": 30,
+              "winPct": 21.667,
+              "fightPct": 43.333,
+              "hp1": 10,
+              "hp2": 9.067,
+              "hpFinal": 7.3,
+              "pickPct": 1,
+              "vsE22pp": -16.667,
+              "contributionPP": -0.167
+            },
+            "E13": {
+              "name": "东武器库",
+              "n": 24,
+              "winPct": 16.667,
+              "fightPct": 45.833,
+              "hp1": 9.583,
+              "hp2": 9.208,
+              "hpFinal": 6.083,
+              "pickPct": 0.8,
+              "vsE22pp": 2.083,
+              "contributionPP": 0.017
+            },
+            "W43": {
+              "name": "西防毒室",
+              "n": 20,
+              "winPct": 17.5,
+              "fightPct": 20,
+              "hp1": 10,
+              "hp2": 9.45,
+              "hpFinal": 6.65,
+              "pickPct": 0.667,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E81": {
+              "name": "粮仓",
+              "n": 12,
+              "winPct": 8.333,
+              "fightPct": 83.333,
+              "hp1": 10,
+              "hp2": 9,
+              "hpFinal": 6.5,
+              "pickPct": 0.4,
+              "vsE22pp": -12.5,
+              "contributionPP": -0.05
+            },
+            "E43": {
+              "name": "东餐厅",
+              "n": 3,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 8.667,
+              "hpFinal": 2.333,
+              "pickPct": 0.1,
+              "vsE22pp": -33.333,
+              "contributionPP": -0.033
+            },
+            "E73": {
+              "name": "金库",
+              "n": 3,
+              "winPct": 0,
+              "fightPct": 66.667,
+              "hp1": 10,
+              "hp2": 9,
+              "hpFinal": 6.667,
+              "pickPct": 0.1,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E71": {
+              "name": "东仓库",
+              "n": 1,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 10,
+              "hpFinal": 5,
+              "pickPct": 0.033,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W21": {
+              "name": "西夜市",
+              "n": 1,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 8,
+              "hpFinal": 6,
+              "pickPct": 0.033,
+              "vsE22pp": -100,
+              "contributionPP": -0.033
+            },
+            "E21": {
+              "name": "东机房",
+              "n": 1,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 10,
+              "hpFinal": 6,
+              "pickPct": 0.033,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            }
+          }
+        },
+        "E62": {
+          "n": 3000,
+          "winPct": 19.244,
+          "fightPct": 51.8,
+          "hp1": 9.835,
+          "hp2": 9.396,
+          "hpFinal": 6.815,
+          "vsE22": {
+            "pp": -0.925,
+            "ci95": [
+              -2.579,
+              0.729
+            ]
+          },
+          "first": {
+            "E31": {
+              "name": "东邮局",
+              "n": 694,
+              "winPct": 21.854,
+              "fightPct": 55.908,
+              "hp1": 9.79,
+              "hp2": 9.729,
+              "hpFinal": 7.134,
+              "pickPct": 23.133,
+              "vsE22pp": -0.096,
+              "contributionPP": -0.022
+            },
+            "E23": {
+              "name": "东药房",
+              "n": 436,
+              "winPct": 26.223,
+              "fightPct": 40.826,
+              "hp1": 9.842,
+              "hp2": 9.436,
+              "hpFinal": 7.046,
+              "pickPct": 14.533,
+              "vsE22pp": 7.072,
+              "contributionPP": 1.028
+            },
+            "W63": {
+              "name": "西邮局",
+              "n": 432,
+              "winPct": 17.091,
+              "fightPct": 74.306,
+              "hp1": 9.919,
+              "hp2": 9.861,
+              "hpFinal": 7.174,
+              "pickPct": 14.4,
+              "vsE22pp": -1.119,
+              "contributionPP": -0.161
+            },
+            "E81": {
+              "name": "粮仓",
+              "n": 374,
+              "winPct": 16.488,
+              "fightPct": 60.428,
+              "hp1": 9.775,
+              "hp2": 9.19,
+              "hpFinal": 6.671,
+              "pickPct": 12.467,
+              "vsE22pp": -2.05,
+              "contributionPP": -0.256
+            },
+            "W33": {
+              "name": "水站",
+              "n": 223,
+              "winPct": 21.973,
+              "fightPct": 47.085,
+              "hp1": 9.978,
+              "hp2": 9.224,
+              "hpFinal": 6.83,
+              "pickPct": 7.433,
+              "vsE22pp": -0.224,
+              "contributionPP": -0.017
+            },
+            "W83": {
+              "name": "西加速站",
+              "n": 141,
+              "winPct": 12.648,
+              "fightPct": 32.624,
+              "hp1": 9.908,
+              "hp2": 9.099,
+              "hpFinal": 5.908,
+              "pickPct": 4.7,
+              "vsE22pp": -6.738,
+              "contributionPP": -0.317
+            },
+            "W53": {
+              "name": "西码头",
+              "n": 124,
+              "winPct": 12.5,
+              "fightPct": 29.032,
+              "hp1": 9.984,
+              "hp2": 9.016,
+              "hpFinal": 5.927,
+              "pickPct": 4.133,
+              "vsE22pp": -4.301,
+              "contributionPP": -0.178
+            },
+            "E71": {
+              "name": "东仓库",
+              "n": 107,
+              "winPct": 15.421,
+              "fightPct": 48.598,
+              "hp1": 9.664,
+              "hp2": 9.458,
+              "hpFinal": 6.85,
+              "pickPct": 3.567,
+              "vsE22pp": -4.206,
+              "contributionPP": -0.15
+            },
+            "E73": {
+              "name": "金库",
+              "n": 104,
+              "winPct": 12.019,
+              "fightPct": 48.077,
+              "hp1": 9.769,
+              "hp2": 8.99,
+              "hpFinal": 6.308,
+              "pickPct": 3.467,
+              "vsE22pp": -14.183,
+              "contributionPP": -0.492
+            },
+            "W61": {
+              "name": "铸币厂",
+              "n": 75,
+              "winPct": 24.667,
+              "fightPct": 42.667,
+              "hp1": 9.987,
+              "hp2": 8.907,
+              "hpFinal": 7.133,
+              "pickPct": 2.5,
+              "vsE22pp": 2,
+              "contributionPP": 0.05
+            },
+            "E41": {
+              "name": "东码头",
+              "n": 73,
+              "winPct": 13.014,
+              "fightPct": 34.247,
+              "hp1": 9.904,
+              "hp2": 8.959,
+              "hpFinal": 6.178,
+              "pickPct": 2.433,
+              "vsE22pp": -8.904,
+              "contributionPP": -0.217
+            },
+            "W31": {
+              "name": "西武器库",
+              "n": 70,
+              "winPct": 7.857,
+              "fightPct": 55.714,
+              "hp1": 9.086,
+              "hp2": 8,
+              "hpFinal": 5.386,
+              "pickPct": 2.333,
+              "vsE22pp": -9.762,
+              "contributionPP": -0.228
+            },
+            "E51": {
+              "name": "东防毒室",
+              "n": 61,
+              "winPct": 18.852,
+              "fightPct": 39.344,
+              "hp1": 9.869,
+              "hp2": 9.311,
+              "hpFinal": 6.672,
+              "pickPct": 2.033,
+              "vsE22pp": -5.738,
+              "contributionPP": -0.117
+            },
+            "W43": {
+              "name": "西防毒室",
+              "n": 53,
+              "winPct": 15.094,
+              "fightPct": 28.302,
+              "hp1": 10,
+              "hp2": 8.698,
+              "hpFinal": 6.245,
+              "pickPct": 1.767,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "W23": {
+              "name": "西药房",
+              "n": 24,
+              "winPct": 37.5,
+              "fightPct": 62.5,
+              "hp1": 9.958,
+              "hp2": 9.333,
+              "hpFinal": 7.583,
+              "pickPct": 0.8,
+              "vsE22pp": 16.667,
+              "contributionPP": 0.133
+            },
+            "W73": {
+              "name": "西机房",
+              "n": 7,
+              "winPct": 28.571,
+              "fightPct": 28.571,
+              "hp1": 10,
+              "hp2": 9.286,
+              "hpFinal": 6.429,
+              "pickPct": 0.233,
+              "vsE22pp": 21.429,
+              "contributionPP": 0.05
+            },
+            "W81": {
+              "name": "西仓库",
+              "n": 1,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 10,
+              "hpFinal": 9,
+              "pickPct": 0.033,
+              "vsE22pp": -100,
+              "contributionPP": -0.033
+            },
+            "E63": {
+              "name": "东医院",
+              "n": 1,
+              "winPct": 50,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 9,
+              "hpFinal": 10,
+              "pickPct": 0.033,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            }
+          }
+        },
+        "W72": {
+          "n": 3000,
+          "winPct": 17.722,
+          "fightPct": 51.667,
+          "hp1": 9.712,
+          "hp2": 9.184,
+          "hpFinal": 6.633,
+          "vsE22": {
+            "pp": -2.447,
+            "ci95": [
+              -4.165,
+              -0.729
+            ]
+          },
+          "first": {
+            "E81": {
+              "name": "粮仓",
+              "n": 795,
+              "winPct": 19.958,
+              "fightPct": 53.836,
+              "hp1": 9.99,
+              "hp2": 9.346,
+              "hpFinal": 6.947,
+              "pickPct": 26.5,
+              "vsE22pp": -1.897,
+              "contributionPP": -0.503
+            },
+            "W31": {
+              "name": "西武器库",
+              "n": 689,
+              "winPct": 12.7,
+              "fightPct": 53.556,
+              "hp1": 9.145,
+              "hp2": 8.425,
+              "hpFinal": 5.688,
+              "pickPct": 22.967,
+              "vsE22pp": -5.322,
+              "contributionPP": -1.222
+            },
+            "W63": {
+              "name": "西邮局",
+              "n": 654,
+              "winPct": 19.419,
+              "fightPct": 60.092,
+              "hp1": 9.757,
+              "hp2": 9.815,
+              "hpFinal": 7.159,
+              "pickPct": 21.8,
+              "vsE22pp": -0.459,
+              "contributionPP": -0.1
+            },
+            "W33": {
+              "name": "水站",
+              "n": 264,
+              "winPct": 22.854,
+              "fightPct": 48.485,
+              "hp1": 9.86,
+              "hp2": 9.174,
+              "hpFinal": 7,
+              "pickPct": 8.8,
+              "vsE22pp": 1.389,
+              "contributionPP": 0.122
+            },
+            "W61": {
+              "name": "铸币厂",
+              "n": 111,
+              "winPct": 18.919,
+              "fightPct": 44.144,
+              "hp1": 9.829,
+              "hp2": 8.757,
+              "hpFinal": 6.874,
+              "pickPct": 3.7,
+              "vsE22pp": -3.153,
+              "contributionPP": -0.117
+            },
+            "E71": {
+              "name": "东仓库",
+              "n": 93,
+              "winPct": 19.892,
+              "fightPct": 44.086,
+              "hp1": 9.806,
+              "hp2": 9.591,
+              "hpFinal": 6.914,
+              "pickPct": 3.1,
+              "vsE22pp": -2.688,
+              "contributionPP": -0.083
+            },
+            "W81": {
+              "name": "西仓库",
+              "n": 74,
+              "winPct": 12.613,
+              "fightPct": 25.676,
+              "hp1": 9.838,
+              "hp2": 9.176,
+              "hpFinal": 6.986,
+              "pickPct": 2.467,
+              "vsE22pp": -10.36,
+              "contributionPP": -0.256
+            },
+            "W53": {
+              "name": "西码头",
+              "n": 57,
+              "winPct": 14.912,
+              "fightPct": 33.333,
+              "hp1": 9.912,
+              "hp2": 9.228,
+              "hpFinal": 6.702,
+              "pickPct": 1.9,
+              "vsE22pp": -1.754,
+              "contributionPP": -0.033
+            },
+            "E73": {
+              "name": "金库",
+              "n": 51,
+              "winPct": 17.647,
+              "fightPct": 41.176,
+              "hp1": 10,
+              "hp2": 8.98,
+              "hpFinal": 6.294,
+              "pickPct": 1.7,
+              "vsE22pp": 5.882,
+              "contributionPP": 0.1
+            },
+            "E41": {
+              "name": "东码头",
+              "n": 48,
+              "winPct": 17.708,
+              "fightPct": 41.667,
+              "hp1": 10,
+              "hp2": 8.979,
+              "hpFinal": 6.438,
+              "pickPct": 1.6,
+              "vsE22pp": 1.042,
+              "contributionPP": 0.017
+            },
+            "E51": {
+              "name": "东防毒室",
+              "n": 47,
+              "winPct": 20.213,
+              "fightPct": 17.021,
+              "hp1": 10,
+              "hp2": 9.043,
+              "hpFinal": 6.128,
+              "pickPct": 1.567,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E31": {
+              "name": "东邮局",
+              "n": 42,
+              "winPct": 19.048,
+              "fightPct": 66.667,
+              "hp1": 9.833,
+              "hp2": 9.929,
+              "hpFinal": 7.333,
+              "pickPct": 1.4,
+              "vsE22pp": 3.571,
+              "contributionPP": 0.05
+            },
+            "W83": {
+              "name": "西加速站",
+              "n": 37,
+              "winPct": 6.757,
+              "fightPct": 54.054,
+              "hp1": 9.757,
+              "hp2": 8.838,
+              "hpFinal": 5.378,
+              "pickPct": 1.233,
+              "vsE22pp": -18.919,
+              "contributionPP": -0.233
+            },
+            "W43": {
+              "name": "西防毒室",
+              "n": 30,
+              "winPct": 7.778,
+              "fightPct": 20,
+              "hp1": 9.933,
+              "hp2": 9.267,
+              "hpFinal": 5.133,
+              "pickPct": 1,
+              "vsE22pp": -17.222,
+              "contributionPP": -0.172
+            },
+            "E61": {
+              "name": "东夜市",
+              "n": 5,
+              "winPct": 0,
+              "fightPct": 20,
+              "hp1": 10,
+              "hp2": 8.8,
+              "hpFinal": 3.8,
+              "pickPct": 0.167,
+              "vsE22pp": -10,
+              "contributionPP": -0.017
+            },
+            "W73": {
+              "name": "西机房",
+              "n": 2,
+              "winPct": 50,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 9.5,
+              "hpFinal": 8,
+              "pickPct": 0.067,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E63": {
+              "name": "东医院",
+              "n": 1,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 9,
+              "hpFinal": 7,
+              "pickPct": 0.033,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            }
+          }
+        },
+        "E72": {
+          "n": 3000,
+          "winPct": 18.878,
+          "fightPct": 51.1,
+          "hp1": 9.83,
+          "hp2": 9.437,
+          "hpFinal": 6.799,
+          "vsE22": {
+            "pp": -1.292,
+            "ci95": [
+              -3.046,
+              0.462
+            ]
+          },
+          "first": {
+            "W63": {
+              "name": "西邮局",
+              "n": 787,
+              "winPct": 19.907,
+              "fightPct": 61.753,
+              "hp1": 9.91,
+              "hp2": 9.858,
+              "hpFinal": 7.161,
+              "pickPct": 26.233,
+              "vsE22pp": 1.207,
+              "contributionPP": 0.317
+            },
+            "E31": {
+              "name": "东邮局",
+              "n": 666,
+              "winPct": 21.146,
+              "fightPct": 55.405,
+              "hp1": 9.776,
+              "hp2": 9.749,
+              "hpFinal": 6.929,
+              "pickPct": 22.2,
+              "vsE22pp": 0.976,
+              "contributionPP": 0.217
+            },
+            "E81": {
+              "name": "粮仓",
+              "n": 481,
+              "winPct": 18.226,
+              "fightPct": 58.836,
+              "hp1": 9.798,
+              "hp2": 9.237,
+              "hpFinal": 6.549,
+              "pickPct": 16.033,
+              "vsE22pp": -3.188,
+              "contributionPP": -0.511
+            },
+            "W81": {
+              "name": "西仓库",
+              "n": 184,
+              "winPct": 15.127,
+              "fightPct": 20.109,
+              "hp1": 9.832,
+              "hp2": 9.315,
+              "hpFinal": 6.989,
+              "pickPct": 6.133,
+              "vsE22pp": -4.438,
+              "contributionPP": -0.272
+            },
+            "W61": {
+              "name": "铸币厂",
+              "n": 167,
+              "winPct": 23.952,
+              "fightPct": 34.132,
+              "hp1": 9.976,
+              "hp2": 8.892,
+              "hpFinal": 7.042,
+              "pickPct": 5.567,
+              "vsE22pp": 3.293,
+              "contributionPP": 0.183
+            },
+            "E71": {
+              "name": "东仓库",
+              "n": 150,
+              "winPct": 22.111,
+              "fightPct": 44,
+              "hp1": 9.687,
+              "hp2": 9.407,
+              "hpFinal": 7.3,
+              "pickPct": 5,
+              "vsE22pp": -1.556,
+              "contributionPP": -0.078
+            },
+            "W83": {
+              "name": "西加速站",
+              "n": 113,
+              "winPct": 8.85,
+              "fightPct": 40.708,
+              "hp1": 9.938,
+              "hp2": 9.027,
+              "hpFinal": 5.823,
+              "pickPct": 3.767,
+              "vsE22pp": -15.044,
+              "contributionPP": -0.567
+            },
+            "E73": {
+              "name": "金库",
+              "n": 107,
+              "winPct": 14.798,
+              "fightPct": 52.336,
+              "hp1": 9.776,
+              "hp2": 8.822,
+              "hpFinal": 6.393,
+              "pickPct": 3.567,
+              "vsE22pp": -7.399,
+              "contributionPP": -0.264
+            },
+            "W53": {
+              "name": "西码头",
+              "n": 104,
+              "winPct": 11.538,
+              "fightPct": 30.769,
+              "hp1": 9.99,
+              "hp2": 9.067,
+              "hpFinal": 5.875,
+              "pickPct": 3.467,
+              "vsE22pp": -4.647,
+              "contributionPP": -0.161
+            },
+            "W31": {
+              "name": "西武器库",
+              "n": 76,
+              "winPct": 9.868,
+              "fightPct": 52.632,
+              "hp1": 9.092,
+              "hp2": 7.934,
+              "hpFinal": 5.303,
+              "pickPct": 2.533,
+              "vsE22pp": -9.211,
+              "contributionPP": -0.233
+            },
+            "E41": {
+              "name": "东码头",
+              "n": 51,
+              "winPct": 9.804,
+              "fightPct": 31.373,
+              "hp1": 9.902,
+              "hp2": 9.196,
+              "hpFinal": 6.412,
+              "pickPct": 1.7,
+              "vsE22pp": -5.882,
+              "contributionPP": -0.1
+            },
+            "E51": {
+              "name": "东防毒室",
+              "n": 42,
+              "winPct": 34.524,
+              "fightPct": 35.714,
+              "hp1": 9.905,
+              "hp2": 9.381,
+              "hpFinal": 6.881,
+              "pickPct": 1.4,
+              "vsE22pp": 11.905,
+              "contributionPP": 0.167
+            },
+            "W43": {
+              "name": "西防毒室",
+              "n": 40,
+              "winPct": 22.083,
+              "fightPct": 20,
+              "hp1": 10,
+              "hp2": 8.575,
+              "hpFinal": 6.725,
+              "pickPct": 1.333,
+              "vsE22pp": -1.667,
+              "contributionPP": -0.022
+            },
+            "W33": {
+              "name": "水站",
+              "n": 20,
+              "winPct": 27.5,
+              "fightPct": 75,
+              "hp1": 10,
+              "hp2": 9.1,
+              "hpFinal": 6.4,
+              "pickPct": 0.667,
+              "vsE22pp": 2.5,
+              "contributionPP": 0.017
+            },
+            "W23": {
+              "name": "西药房",
+              "n": 7,
+              "winPct": 7.143,
+              "fightPct": 71.429,
+              "hp1": 9.857,
+              "hp2": 9.714,
+              "hpFinal": 6.143,
+              "pickPct": 0.233,
+              "vsE22pp": 7.143,
+              "contributionPP": 0.017
+            },
+            "W73": {
+              "name": "西机房",
+              "n": 2,
+              "winPct": 25,
+              "fightPct": 50,
+              "hp1": 10,
+              "hp2": 8.5,
+              "hpFinal": 9,
+              "pickPct": 0.067,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E43": {
+              "name": "东餐厅",
+              "n": 2,
+              "winPct": 0,
+              "fightPct": 50,
+              "hp1": 10,
+              "hp2": 9.5,
+              "hpFinal": 4,
+              "pickPct": 0.067,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            },
+            "E61": {
+              "name": "东夜市",
+              "n": 1,
+              "winPct": 0,
+              "fightPct": 0,
+              "hp1": 10,
+              "hp2": 4,
+              "hpFinal": 0,
+              "pickPct": 0.033,
+              "vsE22pp": 0,
+              "contributionPP": 0
+            }
+          }
+        }
+      }
+    }
+  ]
+}

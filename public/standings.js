@@ -72,17 +72,46 @@ function frameState(s,hp){
     adrenaline:{active:seats('active'),pending:seats('pending')},ended:false};
   return {players,checks,phase:s.phase,round:s.round,order:s.order,guided:s.guided,publicJobs:s.publicJobs};
 }
+// Twin engine IDs are contiguous even when lobby seats are not. Only the
+// final server ranking can resolve equal HP or a round with no survivors.
+export function twinState(s){
+  const v=s.twins, shadows=[];
+  const players=v.seats.map(p=>{
+    const row=v.players.find(x=>x.id===p.id);
+    const result=v.ranks.find(x=>x.id===p.id);
+    if(row.shadow)shadows.push(p.seat);
+    return {...p,score:result?.lastHp??row.hp,job:v.engineer===p.id?'工程师':'',result};
+  });
+  // Adapt the public turn state to the classic roster. Seats can have gaps.
+  const number=id=>players.find(p=>p.id===id)?.seat;
+  const order=(v.turnOrder??[]).map(number),ready=v.ready.map(number);
+  const phase=v.stage==='talk'?'talk':v.stage==='move'?'turn':s.phase;
+  const humans=players.filter(p=>!p.bot);
+  const discussion=phase==='talk'?{total:humans.length,confirmed:humans.filter(p=>ready.includes(p.seat)).map(p=>p.seat)}:null;
+  const sheet=v.self?{seat:number(v.self)}:null;
+  return {...s,players,phase,discussion,sheet,checks:{shadows,ready:order},order,
+    current:number(v.current),finished:ready,guided:true,publicJobs:v.engineer?['工程师']:[]};
+}
 export function leaderboard(s,host,frame){
+  if(s.twins)s=twinState(s);
   if(frame?.hp)s=frameState(s,frame.hp);
   const rows=standings(s),card=s.initiative?.pending, prep=s.checks?.openingPending;
+  const choosing=s.twins?.stage==='build',final=s.twins?.ended;
+  if(final){
+    for(const row of rows)row.rank=row.p.result.rank;
+    rows.sort((a,b)=>a.rank-b.rank||a.p.seat-b.p.seat);
+  }
   const ordered=!card&&!prep&&['talk','turn'].includes(s.phase);
   const confirm=['rations','items'].includes(s.phase);
   const rankColor=rows.at(-1)?.rank>1;
-  const label=frame?.hp?esc(frame.title)+' · 生命':s.guided?'生命排行':'分数排行';
+  const label=final?'最终排名':frame?.hp?esc(frame.title)+' · 生命':s.guided?'生命排行':'分数排行';
+  const progressText=choosing?'已提交 '+s.twins.ready.length+' / '+s.players.length:progress(s);
+  const valueLabel=final&&s.twins.ranks[0]?.lastHp!=null?'轮初生命':s.guided?'生命':'分数';
   const rowHTML=rows.map(({p,rank,order,shadow,delta})=>{
     const n=p.seat, current=s.phase==='turn'&&s.current===n&&!done(s);
     if(frame?.hp)delta=frame.hp.find(row=>row.seat===n).delta;
-    const [state,status]=stateFor(s,n,shadow);
+    const [state,status]=choosing?(s.twins.ready.includes(p.id)?['ok','已提交']:['wait','待提交']):
+      final?['',p.result.power]:stateFor(s,n,shadow);
     const human=p.bot?p.name.replace(/^人机[·\s]+/,''):p.name;
     const bot=p.bot?'<small class="df-bot">人机</small>':'';
     const job=publicJobTag(s,p);
@@ -95,14 +124,14 @@ export function leaderboard(s,host,frame){
         label+'</span></span>'+
       life(p,shadow,delta,s.guided)+
       (ordered?'<span class="lb-order">'+num(order)+'</span>':'')+
-      '<span class="lb-state">'+(shadow?'<span class="sh-label">暗影</span>':'')+status+'</span></li>';
+      '<span class="lb-state">'+(shadow&&!final?'<span class="sh-label">暗影</span>':'')+status+'</span></li>';
   }).join('');
-  const waiting=s.phase==='talk'&&s.guided&&s.checks.ready.length<s.players.length;
-  const hideState=!card&&!waiting&&!['turn','items','rations','dice'].includes(s.phase)&&!rows.some(r=>r.shadow);
+  const waiting=s.phase==='talk'&&s.guided&&(s.twins||s.checks.ready.length<s.players.length);
+  const hideState=!choosing&&!final&&!card&&!waiting&&!['turn','items','rations','dice'].includes(s.phase)&&!rows.some(r=>r.shadow);
   return '<section class="box line-up lb-panel'+(ordered?' ordered':'')+(hideState?' df-no-state':'')+'">'+
-    '<div class="lb-title"><h2>'+icon('people')+label+'</h2><span class="df-progress">'+progress(s)+'</span>'+
-    (host&&s.phase==='talk'&&!card&&!prep?btn('order','调整顺位','text','sort'):'')+'</div>'+
-    '<div class="lb-columns"><span>排名</span><span>玩家</span><span>'+(s.guided?'生命':'分数')+'</span>'+
-    (ordered?'<span>顺位</span>':'')+'<span>'+(card?'抽卡':confirm?'确认':'状态')+'</span></div>'+
+    '<div class="lb-title"><h2>'+icon('people')+label+'</h2><span class="df-progress">'+progressText+'</span>'+
+    (host&&!s.twins&&s.phase==='talk'&&!card&&!prep?btn('order','调整顺位','text','sort'):'')+'</div>'+
+    '<div class="lb-columns"><span>排名</span><span>玩家</span><span>'+valueLabel+'</span>'+
+    (ordered?'<span>顺位</span>':'')+'<span>'+(final?'基础武力':card?'抽卡':confirm?'确认':'状态')+'</span></div>'+
     '<ol class="line-items'+(confirm?' rt-roster':'')+'">'+rowHTML+'</ol>'+publicJobs(s)+'</section>';
 }

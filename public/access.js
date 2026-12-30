@@ -1,4 +1,4 @@
-import {getGame,FOREST} from './games.js';
+import {getGame,FOREST,ESCAPE_HUNT} from './games.js';
 import {btn,esc,icon} from './shared.js';
 
 export function passwordField(kind,locked=false){
@@ -16,7 +16,7 @@ export function roomField(code=''){
     'autocomplete="off" required enterkeyhint="next" value="'+esc(code)+'"></label>';
 }
 export function createForm(game=getGame()){
-  const note=game.id===FOREST?'<p>默认 '+game.defaultCapacity+' 人，可在房间设置调为 '+game.minPlayers+'～'+game.maxSeats+' 人。人数不足时可添加人机，房主也能扫码入座。</p>':game.lobbyOnly?'<p>最多 '+game.maxSeats+' 人入座，目前仅开放大厅。</p>':'';
+  const note=game.id===ESCAPE_HUNT?'<p>默认使用经典地图。建房后可在「房间设置」切换到双塔逃生，支持 2～14 人。</p>':game.id===FOREST?'<p>默认 '+game.defaultCapacity+' 人，可在房间设置调为 '+game.minPlayers+'～'+game.maxSeats+' 人。人数不足时可添加人机，房主也能扫码入座。</p>':game.lobbyOnly?'<p>最多 '+game.maxSeats+' 人入座，目前仅开放大厅。</p>':'';
   return '<form id="new-room" method="post"><input type="hidden" name="gameId" value="'+game.id+'">'+note+passwordField('create')+
     '<button class="primary">创建房间'+icon('next')+'</button></form>';
 }

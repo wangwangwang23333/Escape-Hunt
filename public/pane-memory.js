@@ -4,7 +4,8 @@ export function paneMemory(panel){
   const saved=new Map();
   let signature,current;
   const tag=(act,id)=>[act,id||''].join('/');
-  const snapshot=s=>s?.sheet?JSON.stringify([s.code,s.me,s.round,s.phase,s.current,s.finished,s.order,
+  const snapshot=s=>s?.twins?JSON.stringify([s.twins.match,s.twins.step,s.me,s.twins.ready.includes(s.twins.self),s.twins.me]):
+    s?.sheet?JSON.stringify([s.code,s.me,s.round,s.phase,s.current,s.finished,s.order,
     s.initiative?.pending,s.checks?.openingPending,s.flags,s.checks?.hazards,s.sheet]):'';
   function clear(){saved.clear();current=null}
   function sync(s){

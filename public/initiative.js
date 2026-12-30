@@ -2,13 +2,14 @@ import {icon,num,btn} from './shared.js';
 import {isShadow,ghost,orderSeat} from './avatars.js';
 
 export function myCard(s){
-  return s.initiative?.revealed.find(c=>c.seat===s.sheet?.seat);
+  const mine=s.twins?s.twins.seats.find(p=>p.id===s.twins.self):s.sheet;
+  return s.initiative?.revealed.find(c=>c.seat===mine?.seat);
 }
 
 export function dealPanel(s){
   if(!s.initiative?.pending||!s.sheet)return '';
   const {revealed}=s.initiative, mine=myCard(s),n=s.players.length;
-  const columns=n===10?5:n===4?2:Math.min(n,3);
+  const columns=n>=10?5:n===4?2:Math.min(n,3);
   const cards=s.players.map((_,i)=>{
     const card=revealed.find(c=>c.back===i);
     const attrs='data-id="'+i+'" '+(mine||card?'disabled ':'');

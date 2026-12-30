@@ -1,0 +1,1885 @@
+{
+  "N": 1500,
+  "offset": 8160001,
+  "protocol": [
+    "Matched seeds, humans and engineer off, masks and scouting on. Legacy starts at 10 with funding and inspections. Current starts at 6 with bounties and services. Unless specified only seat 1 adopts the test strategy.",
+    "First-place ties share one win. Leader group includes ALL seats tied at maximum HP after R2. Low seats are living players at <=5 HP after R2. Group membership may differ across arms. Speed and low-seat percentages are descriptive per seat.",
+    "Current reruns each living R1–5 choice without current/forecast bounties, preserving all prior state and random preference. Changed counts compare final targets, including replanning after inspections. noBounty instead removes these opportunities from the full game.",
+    "Earned and purchases count actual awards and charges. paid counts successful bridge payments. Percentage denominators are seats unless otherwise indicated. Bids and pledges include rejected offers. Ledger checked every seat and round.",
+    "vsLegacy and vsCurrent are test arm minus named control. Changes in champion share in percentage points, HP in points. Approximate paired 95% intervals, not adjusted for multiple comparisons. Human negotiation is not simulated."
+  ],
+  "strategies": {
+    "noWallet": "All seats, no bridge funding, shopping or cash.",
+    "noBounty": "All seats, remove current and forecast bounty targets before every round. Keep all other prices and rewards.",
+    "ignoreBounty": "Only seat 1 plans without seeing bounties. Accidental awards count as usual.",
+    "chase": "Before earning the bounty, divert to the nearest reachable bounty room when safe. No other spending or scouting on forced moves.",
+    "courier": "Before the delivery reward, seek a reachable post office in R1–4, then a safe landing on the other tower by R5. No other spending or scouting on forced moves.",
+    "penny": "Bid exactly one coin on a bridge the normal planner supports, to try to earn the two-coin sponsor reward.",
+    "free": "Abstain from all bridge funding. Inspections and services are unchanged.",
+    "save": "Retain at least three coins if possible until R5, with no services or scouting through R4.",
+    "allIn": "In R2 and R4 bid the entire balance when the planner suggests a useful level. No paid inspection or service in bidding rounds.",
+    "rush": "Always request priority on an eligible planned landing if affordable, ahead of other services and bridge bids.",
+    "order": "Order a market item at the first affordable opportunity on the planned route. Prefer cloak, flask, whistle, rope in that order, even if replacing an item."
+  },
+  "result": {
+    "6": {
+      "legacy": {
+        "mode": "legacy",
+        "n": 6,
+        "all": {
+          "seats": 9000,
+          "meanHP": 6.3503,
+          "shadowPct": 6.3222,
+          "meanStart": 10,
+          "meanIncome": 0,
+          "meanSpend": 4.457,
+          "meanBalance": 5.543,
+          "earnedPct": 0,
+          "spentPct": 73.3667,
+          "bothPct": 0,
+          "earned": {
+            "bounty": 0,
+            "delivery": 0,
+            "bridge": 0
+          },
+          "purchases": {
+            "paid": 5804,
+            "scout": 2950,
+            "rush": 0,
+            "boat": 0,
+            "order": 0
+          },
+          "serviceUsersPct": 0,
+          "bidderPct": 83.0667,
+          "payerPct": 58.2778,
+          "bidsPerSeat": 1.1169,
+          "meanPledge": 5.1909,
+          "bridgeSpendPerSeat": 3.4737
+        },
+        "seat1": {
+          "seats": 1500,
+          "meanHP": 6.3907,
+          "shadowPct": 5.0667,
+          "meanStart": 10,
+          "meanIncome": 0,
+          "meanSpend": 4.3927,
+          "meanBalance": 5.6073,
+          "earnedPct": 0,
+          "spentPct": 72.8,
+          "bothPct": 0,
+          "earned": {
+            "bounty": 0,
+            "delivery": 0,
+            "bridge": 0
+          },
+          "purchases": {
+            "paid": 963,
+            "scout": 502,
+            "rush": 0,
+            "boat": 0,
+            "order": 0
+          },
+          "serviceUsersPct": 0,
+          "bidderPct": 82.1333,
+          "payerPct": 57.1333,
+          "bidsPerSeat": 1.1193,
+          "meanPledge": 5.1547,
+          "bridgeSpendPerSeat": 3.3887,
+          "winPct": 15.9667
+        },
+        "speedWinPct": {
+          "3": 17.4667,
+          "4": 16.5333,
+          "5": 16
+        },
+        "leaderWinPct": 66.0667,
+        "meanLeaders": 3.504,
+        "lowSeats": 135,
+        "lowWinPct": 0.7407,
+        "combatPct": 35.4213,
+        "bridge": {
+          "auctions": 3000,
+          "sold": 2946,
+          "tiePct": 6.0421,
+          "meanBids": 3.3507,
+          "opened": 2946,
+          "usedPct": 69.7556
+        },
+        "orders": {
+          "rope": 0,
+          "cloak": 0,
+          "flask": 0,
+          "whistle": 0
+        }
+      },
+      "current": {
+        "mode": "current",
+        "n": 6,
+        "all": {
+          "seats": 9000,
+          "meanHP": 6.3419,
+          "shadowPct": 7.0222,
+          "meanStart": 6,
+          "meanIncome": 3.7698,
+          "meanSpend": 6.0174,
+          "meanBalance": 3.7523,
+          "earnedPct": 90.2667,
+          "spentPct": 93.0111,
+          "bothPct": 84.8556,
+          "earned": {
+            "bounty": 6734,
+            "delivery": 3963,
+            "bridge": 2900
+          },
+          "purchases": {
+            "paid": 5927,
+            "scout": 2541,
+            "rush": 6056,
+            "boat": 324,
+            "order": 3488
+          },
+          "serviceUsersPct": 72.3778,
+          "bidderPct": 81.8111,
+          "payerPct": 55.1222,
+          "bidsPerSeat": 1.1603,
+          "meanPledge": 3.2881,
+          "bridgeSpendPerSeat": 2.1664
+        },
+        "seat1": {
+          "seats": 1500,
+          "meanHP": 6.27,
+          "shadowPct": 7.5333,
+          "meanStart": 6,
+          "meanIncome": 3.8033,
+          "meanSpend": 6.1247,
+          "meanBalance": 3.6787,
+          "earnedPct": 90.2667,
+          "spentPct": 93.3333,
+          "bothPct": 85.1333,
+          "earned": {
+            "bounty": 1111,
+            "delivery": 684,
+            "bridge": 502
+          },
+          "purchases": {
+            "paid": 1007,
+            "scout": 406,
+            "rush": 1043,
+            "boat": 56,
+            "order": 572
+          },
+          "serviceUsersPct": 73.6667,
+          "bidderPct": 82.4,
+          "payerPct": 56.5333,
+          "bidsPerSeat": 1.17,
+          "meanPledge": 3.3647,
+          "bridgeSpendPerSeat": 2.2847,
+          "winPct": 15.0333
+        },
+        "speedWinPct": {
+          "3": 17.5,
+          "4": 16.3,
+          "5": 16.2
+        },
+        "leaderWinPct": 65.7,
+        "meanLeaders": 3.3627,
+        "lowSeats": 174,
+        "lowWinPct": 0,
+        "combatPct": 36.8179,
+        "bridge": {
+          "auctions": 3000,
+          "sold": 2960,
+          "tiePct": 9.7973,
+          "meanBids": 3.481,
+          "opened": 2960,
+          "usedPct": 67.3649
+        },
+        "orders": {
+          "rope": 430,
+          "cloak": 879,
+          "flask": 746,
+          "whistle": 1433
+        },
+        "bounty": {
+          "choices": 44805,
+          "changed": 4877,
+          "changedPct": 10.8849,
+          "changedToBounty": 4877
+        },
+        "vsLegacy": {
+          "seat1": {
+            "delta": -0.9333,
+            "paired95": [
+              -3.3091,
+              1.4425
+            ]
+          },
+          "leader": {
+            "delta": -0.3667,
+            "paired95": [
+              -3.3018,
+              2.5684
+            ]
+          },
+          "hp": {
+            "delta": -0.1207,
+            "paired95": [
+              -0.2962,
+              0.0549
+            ]
+          }
+        }
+      }
+    },
+    "10": {
+      "legacy": {
+        "mode": "legacy",
+        "n": 10,
+        "all": {
+          "seats": 15000,
+          "meanHP": 4.9993,
+          "shadowPct": 16.2467,
+          "meanStart": 10,
+          "meanIncome": 0,
+          "meanSpend": 3.8669,
+          "meanBalance": 6.1331,
+          "earnedPct": 0,
+          "spentPct": 66.1867,
+          "bothPct": 0,
+          "earned": {
+            "bounty": 0,
+            "delivery": 0,
+            "bridge": 0
+          },
+          "purchases": {
+            "paid": 8896,
+            "scout": 3388,
+            "rush": 0,
+            "boat": 0,
+            "order": 0
+          },
+          "serviceUsersPct": 0,
+          "bidderPct": 82.8,
+          "payerPct": 54,
+          "bidsPerSeat": 1.1119,
+          "meanPledge": 5.1971,
+          "bridgeSpendPerSeat": 3.1893
+        },
+        "seat1": {
+          "seats": 1500,
+          "meanHP": 4.954,
+          "shadowPct": 16.8,
+          "meanStart": 10,
+          "meanIncome": 0,
+          "meanSpend": 3.8247,
+          "meanBalance": 6.1753,
+          "earnedPct": 0,
+          "spentPct": 65.1333,
+          "bothPct": 0,
+          "earned": {
+            "bounty": 0,
+            "delivery": 0,
+            "bridge": 0
+          },
+          "purchases": {
+            "paid": 882,
+            "scout": 346,
+            "rush": 0,
+            "boat": 0,
+            "order": 0
+          },
+          "serviceUsersPct": 0,
+          "bidderPct": 82.5333,
+          "payerPct": 52.8,
+          "bidsPerSeat": 1.1133,
+          "meanPledge": 5.192,
+          "bridgeSpendPerSeat": 3.1327,
+          "winPct": 10.4556
+        },
+        "speedWinPct": {
+          "3": 10.7042,
+          "4": 9.2016,
+          "5": 10.0996
+        },
+        "leaderWinPct": 68.4,
+        "meanLeaders": 5.5567,
+        "lowSeats": 521,
+        "lowWinPct": 0,
+        "combatPct": 53.5265,
+        "bridge": {
+          "auctions": 3000,
+          "sold": 2993,
+          "tiePct": 3.9759,
+          "meanBids": 5.5593,
+          "opened": 2993,
+          "usedPct": 81.6238
+        },
+        "orders": {
+          "rope": 0,
+          "cloak": 0,
+          "flask": 0,
+          "whistle": 0
+        }
+      },
+      "current": {
+        "mode": "current",
+        "n": 10,
+        "all": {
+          "seats": 15000,
+          "meanHP": 5.0148,
+          "shadowPct": 15.7533,
+          "meanStart": 6,
+          "meanIncome": 3.8511,
+          "meanSpend": 5.9887,
+          "meanBalance": 3.8624,
+          "earnedPct": 90.1,
+          "spentPct": 93.8933,
+          "bothPct": 85.5467,
+          "earned": {
+            "bounty": 11153,
+            "delivery": 6550,
+            "bridge": 5604
+          },
+          "purchases": {
+            "paid": 9081,
+            "scout": 2874,
+            "rush": 12255,
+            "boat": 548,
+            "order": 6565
+          },
+          "serviceUsersPct": 79.54,
+          "bidderPct": 80.9467,
+          "payerPct": 51.46,
+          "bidsPerSeat": 1.1387,
+          "meanPledge": 3.1723,
+          "bridgeSpendPerSeat": 1.9197
+        },
+        "seat1": {
+          "seats": 1500,
+          "meanHP": 4.8587,
+          "shadowPct": 17.2,
+          "meanStart": 6,
+          "meanIncome": 3.9293,
+          "meanSpend": 6.1713,
+          "meanBalance": 3.758,
+          "earnedPct": 90.4667,
+          "spentPct": 94.4667,
+          "bothPct": 86.2,
+          "earned": {
+            "bounty": 1120,
+            "delivery": 695,
+            "bridge": 572
+          },
+          "purchases": {
+            "paid": 944,
+            "scout": 288,
+            "rush": 1239,
+            "boat": 60,
+            "order": 664
+          },
+          "serviceUsersPct": 81.2,
+          "bidderPct": 81.6,
+          "payerPct": 53.4667,
+          "bidsPerSeat": 1.1473,
+          "meanPledge": 3.2913,
+          "bridgeSpendPerSeat": 2.0527,
+          "winPct": 8.5111
+        },
+        "speedWinPct": {
+          "3": 11.1469,
+          "4": 9.1816,
+          "5": 9.6813
+        },
+        "leaderWinPct": 65.1889,
+        "meanLeaders": 5.1453,
+        "lowSeats": 643,
+        "lowWinPct": 0.1037,
+        "combatPct": 54.8904,
+        "bridge": {
+          "auctions": 3000,
+          "sold": 2992,
+          "tiePct": 7.6537,
+          "meanBids": 5.6937,
+          "opened": 2992,
+          "usedPct": 78.7433
+        },
+        "orders": {
+          "rope": 750,
+          "cloak": 1666,
+          "flask": 1500,
+          "whistle": 2649
+        },
+        "bounty": {
+          "choices": 74145,
+          "changed": 8108,
+          "changedPct": 10.9353,
+          "changedToBounty": 8108
+        },
+        "vsLegacy": {
+          "seat1": {
+            "delta": -1.9444,
+            "paired95": [
+              -3.8604,
+              -0.0285
+            ]
+          },
+          "leader": {
+            "delta": -3.2111,
+            "paired95": [
+              -6.2574,
+              -0.1648
+            ]
+          },
+          "hp": {
+            "delta": -0.0953,
+            "paired95": [
+              -0.2996,
+              0.1089
+            ]
+          }
+        }
+      },
+      "noWallet": {
+        "mode": "noWallet",
+        "n": 10,
+        "all": {
+          "seats": 15000,
+          "meanHP": 5.0363,
+          "shadowPct": 15.9067,
+          "meanStart": 0,
+          "meanIncome": 0,
+          "meanSpend": 0,
+          "meanBalance": 0,
+          "earnedPct": 0,
+          "spentPct": 0,
+          "bothPct": 0,
+          "earned": {
+            "bounty": 0,
+            "delivery": 0,
+            "bridge": 0
+          },
+          "purchases": {
+            "paid": 0,
+            "scout": 0,
+            "rush": 0,
+            "boat": 0,
+            "order": 0
+          },
+          "serviceUsersPct": 0,
+          "bidderPct": 0,
+          "payerPct": 0,
+          "bidsPerSeat": 0,
+          "meanPledge": 0,
+          "bridgeSpendPerSeat": 0
+        },
+        "seat1": {
+          "seats": 1500,
+          "meanHP": 5.058,
+          "shadowPct": 16.4667,
+          "meanStart": 0,
+          "meanIncome": 0,
+          "meanSpend": 0,
+          "meanBalance": 0,
+          "earnedPct": 0,
+          "spentPct": 0,
+          "bothPct": 0,
+          "earned": {
+            "bounty": 0,
+            "delivery": 0,
+            "bridge": 0
+          },
+          "purchases": {
+            "paid": 0,
+            "scout": 0,
+            "rush": 0,
+            "boat": 0,
+            "order": 0
+          },
+          "serviceUsersPct": 0,
+          "bidderPct": 0,
+          "payerPct": 0,
+          "bidsPerSeat": 0,
+          "meanPledge": 0,
+          "bridgeSpendPerSeat": 0,
+          "winPct": 10.8944
+        },
+        "speedWinPct": {
+          "3": 11.0463,
+          "4": 8.982,
+          "5": 9.9801
+        },
+        "leaderWinPct": 67.3889,
+        "meanLeaders": 5.5567,
+        "lowSeats": 521,
+        "lowWinPct": 0.4798,
+        "combatPct": 52.8243,
+        "bridge": {
+          "auctions": 0,
+          "sold": 0,
+          "tiePct": null,
+          "meanBids": null,
+          "opened": 0,
+          "usedPct": null
+        },
+        "orders": {
+          "rope": 0,
+          "cloak": 0,
+          "flask": 0,
+          "whistle": 0
+        },
+        "vsCurrent": {
+          "seat1": {
+            "delta": 2.3833,
+            "paired95": [
+              0.3935,
+              4.3731
+            ]
+          },
+          "leader": {
+            "delta": 2.2,
+            "paired95": [
+              -0.9175,
+              5.3175
+            ]
+          },
+          "hp": {
+            "delta": 0.1993,
+            "paired95": [
+              -0.0055,
+              0.4042
+            ]
+          }
+        }
+      },
+      "noBounty": {
+        "mode": "noBounty",
+        "n": 10,
+        "all": {
+          "seats": 15000,
+          "meanHP": 5.1518,
+          "shadowPct": 14.68,
+          "meanStart": 6,
+          "meanIncome": 1.6888,
+          "meanSpend": 5.0115,
+          "meanBalance": 2.6773,
+          "earnedPct": 64.0267,
+          "spentPct": 92.4867,
+          "bothPct": 61.06,
+          "earned": {
+            "bounty": 0,
+            "delivery": 6981,
+            "bridge": 5685
+          },
+          "purchases": {
+            "paid": 8881,
+            "scout": 2151,
+            "rush": 9526,
+            "boat": 472,
+            "order": 5927
+          },
+          "serviceUsersPct": 73.6533,
+          "bidderPct": 79.5933,
+          "payerPct": 50.5133,
+          "bidsPerSeat": 1.1134,
+          "meanPledge": 2.7163,
+          "bridgeSpendPerSeat": 1.6362
+        },
+        "seat1": {
+          "seats": 1500,
+          "meanHP": 5.106,
+          "shadowPct": 15.1333,
+          "meanStart": 6,
+          "meanIncome": 1.6947,
+          "meanSpend": 5.0233,
+          "meanBalance": 2.6713,
+          "earnedPct": 64.5333,
+          "spentPct": 92.2,
+          "bothPct": 61.2667,
+          "earned": {
+            "bounty": 0,
+            "delivery": 696,
+            "bridge": 575
+          },
+          "purchases": {
+            "paid": 906,
+            "scout": 213,
+            "rush": 925,
+            "boat": 48,
+            "order": 595
+          },
+          "serviceUsersPct": 73.3333,
+          "bidderPct": 80,
+          "payerPct": 51.3333,
+          "bidsPerSeat": 1.1133,
+          "meanPledge": 2.734,
+          "bridgeSpendPerSeat": 1.6813,
+          "winPct": 8.8889
+        },
+        "speedWinPct": {
+          "3": 11.7304,
+          "4": 9.3413,
+          "5": 8.9442
+        },
+        "leaderWinPct": 67.7778,
+        "meanLeaders": 5.5507,
+        "lowSeats": 527,
+        "lowWinPct": 0,
+        "combatPct": 53.4342,
+        "bridge": {
+          "auctions": 3000,
+          "sold": 2992,
+          "tiePct": 8.4559,
+          "meanBids": 5.567,
+          "opened": 2992,
+          "usedPct": 80.9158
+        },
+        "orders": {
+          "rope": 745,
+          "cloak": 1549,
+          "flask": 1273,
+          "whistle": 2360
+        },
+        "vsCurrent": {
+          "seat1": {
+            "delta": 0.3778,
+            "paired95": [
+              -1.4435,
+              2.199
+            ]
+          },
+          "leader": {
+            "delta": 2.5889,
+            "paired95": [
+              -0.4075,
+              5.5853
+            ]
+          },
+          "hp": {
+            "delta": 0.2473,
+            "paired95": [
+              0.0469,
+              0.4478
+            ]
+          }
+        }
+      },
+      "ignoreBounty": {
+        "mode": "ignoreBounty",
+        "n": 10,
+        "all": {
+          "seats": 15000,
+          "meanHP": 5.0292,
+          "shadowPct": 15.5,
+          "meanStart": 6,
+          "meanIncome": 3.7069,
+          "meanSpend": 5.8896,
+          "meanBalance": 3.8173,
+          "earnedPct": 88.2867,
+          "spentPct": 93.5867,
+          "bothPct": 83.64,
+          "earned": {
+            "bounty": 10425,
+            "delivery": 6565,
+            "bridge": 5599
+          },
+          "purchases": {
+            "paid": 8994,
+            "scout": 2837,
+            "rush": 11895,
+            "boat": 538,
+            "order": 6508
+          },
+          "serviceUsersPct": 78.7533,
+          "bidderPct": 80.68,
+          "payerPct": 51.06,
+          "bidsPerSeat": 1.1369,
+          "meanPledge": 3.1383,
+          "bridgeSpendPerSeat": 1.8931
+        },
+        "seat1": {
+          "seats": 1500,
+          "meanHP": 5.15,
+          "shadowPct": 14.9333,
+          "meanStart": 6,
+          "meanIncome": 2.5293,
+          "meanSpend": 5.2207,
+          "meanBalance": 3.3087,
+          "earnedPct": 73.9333,
+          "spentPct": 92.4,
+          "bothPct": 69.4,
+          "earned": {
+            "bounty": 432,
+            "delivery": 703,
+            "bridge": 546
+          },
+          "purchases": {
+            "paid": 870,
+            "scout": 253,
+            "rush": 943,
+            "boat": 48,
+            "order": 623
+          },
+          "serviceUsersPct": 75.2667,
+          "bidderPct": 80.4,
+          "payerPct": 50.1333,
+          "bidsPerSeat": 1.1293,
+          "meanPledge": 2.9253,
+          "bridgeSpendPerSeat": 1.7,
+          "winPct": 9.8833
+        },
+        "speedWinPct": {
+          "3": 11.2676,
+          "4": 9.4411,
+          "5": 9.3028
+        },
+        "leaderWinPct": 65.7778,
+        "meanLeaders": 5.2113,
+        "lowSeats": 618,
+        "lowWinPct": 0,
+        "combatPct": 54.3877,
+        "bridge": {
+          "auctions": 3000,
+          "sold": 2991,
+          "tiePct": 7.9572,
+          "meanBids": 5.6843,
+          "opened": 2991,
+          "usedPct": 79.4383
+        },
+        "orders": {
+          "rope": 740,
+          "cloak": 1644,
+          "flask": 1495,
+          "whistle": 2629
+        },
+        "vsCurrent": {
+          "seat1": {
+            "delta": 1.3722,
+            "paired95": [
+              -0.0352,
+              2.7797
+            ]
+          },
+          "leader": {
+            "delta": 0.5889,
+            "paired95": [
+              -1.2605,
+              2.4383
+            ]
+          },
+          "hp": {
+            "delta": 0.2913,
+            "paired95": [
+              0.1433,
+              0.4393
+            ]
+          }
+        }
+      },
+      "chase": {
+        "mode": "chase",
+        "n": 10,
+        "all": {
+          "seats": 15000,
+          "meanHP": 5.002,
+          "shadowPct": 15.6533,
+          "meanStart": 6,
+          "meanIncome": 3.8891,
+          "meanSpend": 5.9998,
+          "meanBalance": 3.8893,
+          "earnedPct": 90.8467,
+          "spentPct": 93.4467,
+          "bothPct": 85.8133,
+          "earned": {
+            "bounty": 11505,
+            "delivery": 6303,
+            "bridge": 5608
+          },
+          "purchases": {
+            "paid": 8983,
+            "scout": 2951,
+            "rush": 12003,
+            "boat": 505,
+            "order": 6575
+          },
+          "serviceUsersPct": 78.6933,
+          "bidderPct": 80.86,
+          "payerPct": 51.1933,
+          "bidsPerSeat": 1.1348,
+          "meanPledge": 3.2349,
+          "bridgeSpendPerSeat": 1.9549
+        },
+        "seat1": {
+          "seats": 1500,
+          "meanHP": 4.508,
+          "shadowPct": 18.2,
+          "meanStart": 6,
+          "meanIncome": 4.296,
+          "meanSpend": 6.2633,
+          "meanBalance": 4.0327,
+          "earnedPct": 98.8667,
+          "spentPct": 92.6,
+          "bothPct": 91.6,
+          "earned": {
+            "bounty": 1472,
+            "delivery": 447,
+            "bridge": 567
+          },
+          "purchases": {
+            "paid": 918,
+            "scout": 303,
+            "rush": 929,
+            "boat": 20,
+            "order": 705
+          },
+          "serviceUsersPct": 75.7333,
+          "bidderPct": 80.2,
+          "payerPct": 53.8667,
+          "bidsPerSeat": 1.1107,
+          "meanPledge": 3.8013,
+          "bridgeSpendPerSeat": 2.4987,
+          "winPct": 7.4222
+        },
+        "speedWinPct": {
+          "3": 11.5091,
+          "4": 9.0619,
+          "5": 9.4422
+        },
+        "leaderWinPct": 63.8556,
+        "meanLeaders": 5.0593,
+        "lowSeats": 594,
+        "lowWinPct": 0.6734,
+        "combatPct": 54.47,
+        "bridge": {
+          "auctions": 3000,
+          "sold": 2993,
+          "tiePct": 7.8182,
+          "meanBids": 5.674,
+          "opened": 2993,
+          "usedPct": 78.8507
+        },
+        "orders": {
+          "rope": 745,
+          "cloak": 1679,
+          "flask": 1485,
+          "whistle": 2666
+        },
+        "vsCurrent": {
+          "seat1": {
+            "delta": -1.0889,
+            "paired95": [
+              -2.6218,
+              0.4441
+            ]
+          },
+          "leader": {
+            "delta": -1.3333,
+            "paired95": [
+              -3.5841,
+              0.9174
+            ]
+          },
+          "hp": {
+            "delta": -0.3507,
+            "paired95": [
+              -0.5274,
+              -0.174
+            ]
+          }
+        }
+      },
+      "courier": {
+        "mode": "courier",
+        "n": 10,
+        "all": {
+          "seats": 15000,
+          "meanHP": 5.0752,
+          "shadowPct": 14.7267,
+          "meanStart": 6,
+          "meanIncome": 3.8825,
+          "meanSpend": 5.8834,
+          "meanBalance": 3.9991,
+          "earnedPct": 90.7733,
+          "spentPct": 93.08,
+          "bothPct": 85.2933,
+          "earned": {
+            "bounty": 10933,
+            "delivery": 7270,
+            "bridge": 5449
+          },
+          "purchases": {
+            "paid": 8694,
+            "scout": 3041,
+            "rush": 11890,
+            "boat": 527,
+            "order": 6434
+          },
+          "serviceUsersPct": 78.1933,
+          "bidderPct": 79.0467,
+          "payerPct": 49.82,
+          "bidsPerSeat": 1.0875,
+          "meanPledge": 3.0664,
+          "bridgeSpendPerSeat": 1.8687
+        },
+        "seat1": {
+          "seats": 1500,
+          "meanHP": 4.9307,
+          "shadowPct": 15.6667,
+          "meanStart": 6,
+          "meanIncome": 4.2073,
+          "meanSpend": 4.8587,
+          "meanBalance": 5.3487,
+          "earnedPct": 98.4,
+          "spentPct": 85.8,
+          "bothPct": 84.4667,
+          "earned": {
+            "bounty": 923,
+            "delivery": 1427,
+            "bridge": 344
+          },
+          "purchases": {
+            "paid": 548,
+            "scout": 334,
+            "rush": 860,
+            "boat": 28,
+            "order": 583
+          },
+          "serviceUsersPct": 69.5333,
+          "bidderPct": 61.4,
+          "payerPct": 36.4,
+          "bidsPerSeat": 0.6253,
+          "meanPledge": 2.1307,
+          "bridgeSpendPerSeat": 1.4333,
+          "winPct": 8.3611
+        },
+        "speedWinPct": {
+          "3": 11.2877,
+          "4": 9.022,
+          "5": 9.7012
+        },
+        "leaderWinPct": 65.5389,
+        "meanLeaders": 5.3813,
+        "lowSeats": 551,
+        "lowWinPct": 0,
+        "combatPct": 54.4676,
+        "bridge": {
+          "auctions": 3000,
+          "sold": 2993,
+          "tiePct": 8.0187,
+          "meanBids": 5.4373,
+          "opened": 2993,
+          "usedPct": 79.0845
+        },
+        "orders": {
+          "rope": 735,
+          "cloak": 1623,
+          "flask": 1460,
+          "whistle": 2616
+        },
+        "vsCurrent": {
+          "seat1": {
+            "delta": -0.15,
+            "paired95": [
+              -1.8499,
+              1.5499
+            ]
+          },
+          "leader": {
+            "delta": 0.35,
+            "paired95": [
+              -2.0152,
+              2.7152
+            ]
+          },
+          "hp": {
+            "delta": 0.072,
+            "paired95": [
+              -0.1248,
+              0.2688
+            ]
+          }
+        }
+      },
+      "penny": {
+        "mode": "penny",
+        "n": 10,
+        "all": {
+          "seats": 15000,
+          "meanHP": 5.0059,
+          "shadowPct": 15.7133,
+          "meanStart": 6,
+          "meanIncome": 3.8403,
+          "meanSpend": 5.8991,
+          "meanBalance": 3.9412,
+          "earnedPct": 89.9867,
+          "spentPct": 93.7867,
+          "bothPct": 85.38,
+          "earned": {
+            "bounty": 11128,
+            "delivery": 6551,
+            "bridge": 5559
+          },
+          "purchases": {
+            "paid": 9040,
+            "scout": 2928,
+            "rush": 12290,
+            "boat": 542,
+            "order": 6624
+          },
+          "serviceUsersPct": 79.5533,
+          "bidderPct": 80.94,
+          "payerPct": 51.18,
+          "bidsPerSeat": 1.142,
+          "meanPledge": 2.9621,
+          "bridgeSpendPerSeat": 1.8
+        },
+        "seat1": {
+          "seats": 1500,
+          "meanHP": 4.916,
+          "shadowPct": 16.3333,
+          "meanStart": 6,
+          "meanIncome": 3.7913,
+          "meanSpend": 4.9713,
+          "meanBalance": 4.82,
+          "earnedPct": 90.0667,
+          "spentPct": 93.2,
+          "bothPct": 84.8667,
+          "earned": {
+            "bounty": 1101,
+            "delivery": 696,
+            "bridge": 496
+          },
+          "purchases": {
+            "paid": 781,
+            "scout": 324,
+            "rush": 1286,
+            "boat": 60,
+            "order": 738
+          },
+          "serviceUsersPct": 83.0667,
+          "bidderPct": 81.6,
+          "payerPct": 44.8,
+          "bidsPerSeat": 1.1733,
+          "meanPledge": 1.1733,
+          "bridgeSpendPerSeat": 0.5207,
+          "winPct": 8.5056
+        },
+        "speedWinPct": {
+          "3": 11.006,
+          "4": 9.2615,
+          "5": 9.741
+        },
+        "leaderWinPct": 65.3222,
+        "meanLeaders": 5.1453,
+        "lowSeats": 643,
+        "lowWinPct": 0.1555,
+        "combatPct": 54.9207,
+        "bridge": {
+          "auctions": 3000,
+          "sold": 2991,
+          "tiePct": 8.1578,
+          "meanBids": 5.71,
+          "opened": 2991,
+          "usedPct": 78.4019
+        },
+        "orders": {
+          "rope": 752,
+          "cloak": 1679,
+          "flask": 1530,
+          "whistle": 2663
+        },
+        "vsCurrent": {
+          "seat1": {
+            "delta": -0.0056,
+            "paired95": [
+              -0.8031,
+              0.792
+            ]
+          },
+          "leader": {
+            "delta": 0.1333,
+            "paired95": [
+              -0.6933,
+              0.96
+            ]
+          },
+          "hp": {
+            "delta": 0.0573,
+            "paired95": [
+              -0.0105,
+              0.1251
+            ]
+          }
+        }
+      },
+      "free": {
+        "mode": "free",
+        "n": 10,
+        "all": {
+          "seats": 15000,
+          "meanHP": 5.0121,
+          "shadowPct": 15.64,
+          "meanStart": 6,
+          "meanIncome": 3.7722,
+          "meanSpend": 5.8493,
+          "meanBalance": 3.9229,
+          "earnedPct": 89.68,
+          "spentPct": 93.0533,
+          "bothPct": 84.4533,
+          "earned": {
+            "bounty": 11135,
+            "delivery": 6559,
+            "bridge": 5030
+          },
+          "purchases": {
+            "paid": 8247,
+            "scout": 2936,
+            "rush": 12266,
+            "boat": 541,
+            "order": 6638
+          },
+          "serviceUsersPct": 79.4733,
+          "bidderPct": 72.7467,
+          "payerPct": 46.5667,
+          "bidsPerSeat": 1.0233,
+          "meanPledge": 2.8405,
+          "bridgeSpendPerSeat": 1.7483
+        },
+        "seat1": {
+          "seats": 1500,
+          "meanHP": 4.9387,
+          "shadowPct": 16.1333,
+          "meanStart": 6,
+          "meanIncome": 3.132,
+          "meanSpend": 4.4767,
+          "meanBalance": 4.6553,
+          "earnedPct": 87.0667,
+          "spentPct": 86.2,
+          "bothPct": 75.9333,
+          "earned": {
+            "bounty": 1098,
+            "delivery": 702,
+            "bridge": 0
+          },
+          "purchases": {
+            "paid": 0,
+            "scout": 323,
+            "rush": 1275,
+            "boat": 60,
+            "order": 754
+          },
+          "serviceUsersPct": 83,
+          "bidderPct": 0,
+          "payerPct": 0,
+          "bidsPerSeat": 0,
+          "meanPledge": 0,
+          "bridgeSpendPerSeat": 0,
+          "winPct": 9.0389
+        },
+        "speedWinPct": {
+          "3": 11.1469,
+          "4": 9.1417,
+          "5": 9.7211
+        },
+        "leaderWinPct": 65.1444,
+        "meanLeaders": 5.1453,
+        "lowSeats": 643,
+        "lowWinPct": 0.311,
+        "combatPct": 54.8212,
+        "bridge": {
+          "auctions": 3000,
+          "sold": 2986,
+          "tiePct": 8.3724,
+          "meanBids": 5.1167,
+          "opened": 2986,
+          "usedPct": 77.7294
+        },
+        "orders": {
+          "rope": 752,
+          "cloak": 1692,
+          "flask": 1525,
+          "whistle": 2669
+        },
+        "vsCurrent": {
+          "seat1": {
+            "delta": 0.5278,
+            "paired95": [
+              -0.3749,
+              1.4304
+            ]
+          },
+          "leader": {
+            "delta": -0.0444,
+            "paired95": [
+              -1.0951,
+              1.0062
+            ]
+          },
+          "hp": {
+            "delta": 0.08,
+            "paired95": [
+              0,
+              0.16
+            ]
+          }
+        }
+      },
+      "save": {
+        "mode": "save",
+        "n": 10,
+        "all": {
+          "seats": 15000,
+          "meanHP": 5.0125,
+          "shadowPct": 15.52,
+          "meanStart": 6,
+          "meanIncome": 3.8443,
+          "meanSpend": 5.8221,
+          "meanBalance": 4.0223,
+          "earnedPct": 89.8533,
+          "spentPct": 92.6467,
+          "bothPct": 84.26,
+          "earned": {
+            "bounty": 11107,
+            "delivery": 6542,
+            "bridge": 5630
+          },
+          "purchases": {
+            "paid": 9131,
+            "scout": 2809,
+            "rush": 11509,
+            "boat": 493,
+            "order": 6315
+          },
+          "serviceUsersPct": 76.54,
+          "bidderPct": 81.1267,
+          "payerPct": 51.74,
+          "bidsPerSeat": 1.1437,
+          "meanPledge": 3.2252,
+          "bridgeSpendPerSeat": 1.9431
+        },
+        "seat1": {
+          "seats": 1500,
+          "meanHP": 4.7033,
+          "shadowPct": 18.2667,
+          "meanStart": 6,
+          "meanIncome": 3.8327,
+          "meanSpend": 4.4087,
+          "meanBalance": 5.424,
+          "earnedPct": 88.9333,
+          "spentPct": 81.8667,
+          "bothPct": 74.3333,
+          "earned": {
+            "bounty": 1069,
+            "delivery": 685,
+            "bridge": 586
+          },
+          "purchases": {
+            "paid": 990,
+            "scout": 205,
+            "rush": 431,
+            "boat": 6,
+            "order": 412
+          },
+          "serviceUsersPct": 50.3333,
+          "bidderPct": 82.8667,
+          "payerPct": 55.1333,
+          "bidsPerSeat": 1.19,
+          "meanPledge": 3.8387,
+          "bridgeSpendPerSeat": 2.3133,
+          "winPct": 8.1333
+        },
+        "speedWinPct": {
+          "3": 11.4286,
+          "4": 9.2615,
+          "5": 9.3227
+        },
+        "leaderWinPct": 65.6556,
+        "meanLeaders": 5.1587,
+        "lowSeats": 625,
+        "lowWinPct": 0.4267,
+        "combatPct": 54.779,
+        "bridge": {
+          "auctions": 3000,
+          "sold": 2989,
+          "tiePct": 7.4272,
+          "meanBids": 5.7183,
+          "opened": 2989,
+          "usedPct": 78.722
+        },
+        "orders": {
+          "rope": 677,
+          "cloak": 1647,
+          "flask": 1548,
+          "whistle": 2443
+        },
+        "vsCurrent": {
+          "seat1": {
+            "delta": -0.3778,
+            "paired95": [
+              -1.4515,
+              0.6959
+            ]
+          },
+          "leader": {
+            "delta": 0.4667,
+            "paired95": [
+              -0.9759,
+              1.9092
+            ]
+          },
+          "hp": {
+            "delta": -0.1553,
+            "paired95": [
+              -0.2691,
+              -0.0416
+            ]
+          }
+        }
+      },
+      "allIn": {
+        "mode": "allIn",
+        "n": 10,
+        "all": {
+          "seats": 15000,
+          "meanHP": 5.0001,
+          "shadowPct": 15.7667,
+          "meanStart": 6,
+          "meanIncome": 3.8494,
+          "meanSpend": 6.0385,
+          "meanBalance": 3.8109,
+          "earnedPct": 90.1733,
+          "spentPct": 93.6667,
+          "bothPct": 85.4467,
+          "earned": {
+            "bounty": 11177,
+            "delivery": 6556,
+            "bridge": 5549
+          },
+          "purchases": {
+            "paid": 8983,
+            "scout": 2761,
+            "rush": 11875,
+            "boat": 525,
+            "order": 6267
+          },
+          "serviceUsersPct": 77.46,
+          "bidderPct": 80.9333,
+          "payerPct": 51.5,
+          "bidsPerSeat": 1.1338,
+          "meanPledge": 3.5091,
+          "bridgeSpendPerSeat": 2.1267
+        },
+        "seat1": {
+          "seats": 1500,
+          "meanHP": 4.692,
+          "shadowPct": 18.8,
+          "meanStart": 6,
+          "meanIncome": 4.114,
+          "meanSpend": 7.194,
+          "meanBalance": 2.92,
+          "earnedPct": 91.4667,
+          "spentPct": 93.6,
+          "bothPct": 86.5333,
+          "earned": {
+            "bounty": 1135,
+            "delivery": 692,
+            "bridge": 691
+          },
+          "purchases": {
+            "paid": 1180,
+            "scout": 120,
+            "rush": 757,
+            "boat": 32,
+            "order": 353
+          },
+          "serviceUsersPct": 58.1333,
+          "bidderPct": 81.8,
+          "payerPct": 67.5333,
+          "bidsPerSeat": 1.094,
+          "meanPledge": 6.5753,
+          "bridgeSpendPerSeat": 4.9393,
+          "winPct": 7.6889
+        },
+        "speedWinPct": {
+          "3": 11.5091,
+          "4": 8.8224,
+          "5": 9.6813
+        },
+        "leaderWinPct": 64.9889,
+        "meanLeaders": 5.1527,
+        "lowSeats": 634,
+        "lowWinPct": 0.1052,
+        "combatPct": 54.8994,
+        "bridge": {
+          "auctions": 3000,
+          "sold": 2991,
+          "tiePct": 6.787,
+          "meanBids": 5.669,
+          "opened": 2991,
+          "usedPct": 78.1678
+        },
+        "orders": {
+          "rope": 710,
+          "cloak": 1606,
+          "flask": 1465,
+          "whistle": 2486
+        },
+        "vsCurrent": {
+          "seat1": {
+            "delta": -0.8222,
+            "paired95": [
+              -1.8101,
+              0.1657
+            ]
+          },
+          "leader": {
+            "delta": -0.2,
+            "paired95": [
+              -1.6282,
+              1.2282
+            ]
+          },
+          "hp": {
+            "delta": -0.1667,
+            "paired95": [
+              -0.2741,
+              -0.0592
+            ]
+          }
+        }
+      },
+      "rush": {
+        "mode": "rush",
+        "n": 10,
+        "all": {
+          "seats": 15000,
+          "meanHP": 4.9981,
+          "shadowPct": 15.94,
+          "meanStart": 6,
+          "meanIncome": 3.8576,
+          "meanSpend": 6.0197,
+          "meanBalance": 3.8379,
+          "earnedPct": 90.18,
+          "spentPct": 94.0067,
+          "bothPct": 85.6533,
+          "earned": {
+            "bounty": 11176,
+            "delivery": 6544,
+            "bridge": 5624
+          },
+          "purchases": {
+            "paid": 9076,
+            "scout": 2863,
+            "rush": 12725,
+            "boat": 543,
+            "order": 6512
+          },
+          "serviceUsersPct": 80.1067,
+          "bidderPct": 80.86,
+          "payerPct": 51.3867,
+          "bidsPerSeat": 1.1374,
+          "meanPledge": 3.1483,
+          "bridgeSpendPerSeat": 1.9053
+        },
+        "seat1": {
+          "seats": 1500,
+          "meanHP": 4.856,
+          "shadowPct": 17.2,
+          "meanStart": 6,
+          "meanIncome": 3.9513,
+          "meanSpend": 6.464,
+          "meanBalance": 3.4873,
+          "earnedPct": 90.8,
+          "spentPct": 95.9333,
+          "bothPct": 87.4,
+          "earned": {
+            "bounty": 1133,
+            "delivery": 692,
+            "bridge": 572
+          },
+          "purchases": {
+            "paid": 923,
+            "scout": 273,
+            "rush": 1733,
+            "boat": 57,
+            "order": 606
+          },
+          "serviceUsersPct": 87.5333,
+          "bidderPct": 80.8667,
+          "payerPct": 52.4,
+          "bidsPerSeat": 1.1393,
+          "meanPledge": 3.0613,
+          "bridgeSpendPerSeat": 1.8773,
+          "winPct": 8.3778
+        },
+        "speedWinPct": {
+          "3": 11.3078,
+          "4": 8.9421,
+          "5": 9.761
+        },
+        "leaderWinPct": 64.1889,
+        "meanLeaders": 5.1507,
+        "lowSeats": 627,
+        "lowWinPct": 0.1063,
+        "combatPct": 54.8604,
+        "bridge": {
+          "auctions": 3000,
+          "sold": 2992,
+          "tiePct": 7.988,
+          "meanBids": 5.687,
+          "opened": 2992,
+          "usedPct": 78.877
+        },
+        "orders": {
+          "rope": 736,
+          "cloak": 1649,
+          "flask": 1503,
+          "whistle": 2624
+        },
+        "vsCurrent": {
+          "seat1": {
+            "delta": -0.1333,
+            "paired95": [
+              -0.8637,
+              0.597
+            ]
+          },
+          "leader": {
+            "delta": -1,
+            "paired95": [
+              -1.8377,
+              -0.1623
+            ]
+          },
+          "hp": {
+            "delta": -0.0027,
+            "paired95": [
+              -0.0771,
+              0.0718
+            ]
+          }
+        }
+      },
+      "order": {
+        "mode": "order",
+        "n": 10,
+        "all": {
+          "seats": 15000,
+          "meanHP": 5.0387,
+          "shadowPct": 15.56,
+          "meanStart": 6,
+          "meanIncome": 3.8533,
+          "meanSpend": 6.0961,
+          "meanBalance": 3.7571,
+          "earnedPct": 90.2267,
+          "spentPct": 94.5667,
+          "bothPct": 86.1533,
+          "earned": {
+            "bounty": 11221,
+            "delivery": 6542,
+            "bridge": 5526
+          },
+          "purchases": {
+            "paid": 8950,
+            "scout": 2891,
+            "rush": 11991,
+            "boat": 488,
+            "order": 7410
+          },
+          "serviceUsersPct": 81.3333,
+          "bidderPct": 80.0467,
+          "payerPct": 50.7133,
+          "bidsPerSeat": 1.1218,
+          "meanPledge": 3.0364,
+          "bridgeSpendPerSeat": 1.8455
+        },
+        "seat1": {
+          "seats": 1500,
+          "meanHP": 4.7447,
+          "shadowPct": 19.2667,
+          "meanStart": 6,
+          "meanIncome": 3.87,
+          "meanSpend": 6.754,
+          "meanBalance": 3.116,
+          "earnedPct": 91.5333,
+          "spentPct": 100,
+          "bothPct": 91.5333,
+          "earned": {
+            "bounty": 1189,
+            "delivery": 678,
+            "bridge": 441
+          },
+          "purchases": {
+            "paid": 714,
+            "scout": 238,
+            "rush": 912,
+            "boat": 12,
+            "order": 1500
+          },
+          "serviceUsersPct": 100,
+          "bidderPct": 72.4667,
+          "payerPct": 41.6,
+          "bidsPerSeat": 0.9787,
+          "meanPledge": 1.9333,
+          "bridgeSpendPerSeat": 1.038,
+          "winPct": 8.7167
+        },
+        "speedWinPct": {
+          "3": 11.2072,
+          "4": 9.002,
+          "5": 9.8008
+        },
+        "leaderWinPct": 64.6111,
+        "meanLeaders": 5.1427,
+        "lowSeats": 627,
+        "lowWinPct": 0.1063,
+        "combatPct": 54.7929,
+        "bridge": {
+          "auctions": 3000,
+          "sold": 2991,
+          "tiePct": 7.5226,
+          "meanBids": 5.609,
+          "opened": 2991,
+          "usedPct": 78.7696
+        },
+        "orders": {
+          "rope": 673,
+          "cloak": 2233,
+          "flask": 1854,
+          "whistle": 2650
+        },
+        "vsCurrent": {
+          "seat1": {
+            "delta": 0.2056,
+            "paired95": [
+              -1.0959,
+              1.507
+            ]
+          },
+          "leader": {
+            "delta": -0.5778,
+            "paired95": [
+              -2.3687,
+              1.2131
+            ]
+          },
+          "hp": {
+            "delta": -0.114,
+            "paired95": [
+              -0.2577,
+              0.0297
+            ]
+          }
+        }
+      }
+    },
+    "14": {
+      "legacy": {
+        "mode": "legacy",
+        "n": 14,
+        "all": {
+          "seats": 21000,
+          "meanHP": 4.0739,
+          "shadowPct": 24.4714,
+          "meanStart": 10,
+          "meanIncome": 0,
+          "meanSpend": 3.5769,
+          "meanBalance": 6.4231,
+          "earnedPct": 0,
+          "spentPct": 62.2857,
+          "bothPct": 0,
+          "earned": {
+            "bounty": 0,
+            "delivery": 0,
+            "bridge": 0
+          },
+          "purchases": {
+            "paid": 12116,
+            "scout": 3491,
+            "rush": 0,
+            "boat": 0,
+            "order": 0
+          },
+          "serviceUsersPct": 0,
+          "bidderPct": 82.8762,
+          "payerPct": 52.5857,
+          "bidsPerSeat": 1.1149,
+          "meanPledge": 5.2162,
+          "bridgeSpendPerSeat": 3.0782
+        },
+        "seat1": {
+          "seats": 1500,
+          "meanHP": 3.952,
+          "shadowPct": 26.9333,
+          "meanStart": 10,
+          "meanIncome": 0,
+          "meanSpend": 3.5633,
+          "meanBalance": 6.4367,
+          "earnedPct": 0,
+          "spentPct": 62.5333,
+          "bothPct": 0,
+          "earned": {
+            "bounty": 0,
+            "delivery": 0,
+            "bridge": 0
+          },
+          "purchases": {
+            "paid": 880,
+            "scout": 251,
+            "rush": 0,
+            "boat": 0,
+            "order": 0
+          },
+          "serviceUsersPct": 0,
+          "bidderPct": 83.6667,
+          "payerPct": 52.8667,
+          "bidsPerSeat": 1.1367,
+          "meanPledge": 5.2973,
+          "bridgeSpendPerSeat": 3.0613,
+          "winPct": 7.5222
+        },
+        "speedWinPct": {
+          "3": 8.8046,
+          "4": 5.8294,
+          "5": 6.7987
+        },
+        "leaderWinPct": 66.0333,
+        "meanLeaders": 7.1253,
+        "lowSeats": 1043,
+        "lowWinPct": 0.3356,
+        "combatPct": 64.3092,
+        "bridge": {
+          "auctions": 3000,
+          "sold": 2999,
+          "tiePct": 3.7012,
+          "meanBids": 7.8043,
+          "opened": 2999,
+          "usedPct": 86.1287
+        },
+        "orders": {
+          "rope": 0,
+          "cloak": 0,
+          "flask": 0,
+          "whistle": 0
+        }
+      },
+      "current": {
+        "mode": "current",
+        "n": 14,
+        "all": {
+          "seats": 21000,
+          "meanHP": 4.1198,
+          "shadowPct": 23.4952,
+          "meanStart": 6,
+          "meanIncome": 3.8269,
+          "meanSpend": 5.8333,
+          "meanBalance": 3.9936,
+          "earnedPct": 89.3095,
+          "spentPct": 93.3524,
+          "bothPct": 84.3619,
+          "earned": {
+            "bounty": 15307,
+            "delivery": 9096,
+            "bridge": 8126
+          },
+          "purchases": {
+            "paid": 12276,
+            "scout": 3028,
+            "rush": 17161,
+            "boat": 783,
+            "order": 9749
+          },
+          "serviceUsersPct": 80.4762,
+          "bidderPct": 80.5095,
+          "payerPct": 49.7095,
+          "bidsPerSeat": 1.1289,
+          "meanPledge": 3.1001,
+          "bridgeSpendPerSeat": 1.7976
+        },
+        "seat1": {
+          "seats": 1500,
+          "meanHP": 4.11,
+          "shadowPct": 23.6667,
+          "meanStart": 6,
+          "meanIncome": 3.9313,
+          "meanSpend": 5.8933,
+          "meanBalance": 4.038,
+          "earnedPct": 90,
+          "spentPct": 93.7333,
+          "bothPct": 85.3333,
+          "earned": {
+            "bounty": 1107,
+            "delivery": 680,
+            "bridge": 608
+          },
+          "purchases": {
+            "paid": 916,
+            "scout": 209,
+            "rush": 1208,
+            "boat": 63,
+            "order": 700
+          },
+          "serviceUsersPct": 80.2667,
+          "bidderPct": 82.4667,
+          "payerPct": 52.1333,
+          "bidsPerSeat": 1.15,
+          "meanPledge": 3.19,
+          "bridgeSpendPerSeat": 1.872,
+          "winPct": 6.7556
+        },
+        "speedWinPct": {
+          "3": 9.1911,
+          "4": 5.5151,
+          "5": 6.7275
+        },
+        "leaderWinPct": 64.05,
+        "meanLeaders": 6.6613,
+        "lowSeats": 1229,
+        "lowWinPct": 0.3662,
+        "combatPct": 64.8922,
+        "bridge": {
+          "auctions": 3000,
+          "sold": 2998,
+          "tiePct": 5.9373,
+          "meanBids": 7.9023,
+          "opened": 2998,
+          "usedPct": 84.1561
+        },
+        "orders": {
+          "rope": 1101,
+          "cloak": 2482,
+          "flask": 2307,
+          "whistle": 3859
+        },
+        "bounty": {
+          "choices": 102847,
+          "changed": 11102,
+          "changedPct": 10.7947,
+          "changedToBounty": 11102
+        },
+        "vsLegacy": {
+          "seat1": {
+            "delta": -0.7667,
+            "paired95": [
+              -2.4853,
+              0.952
+            ]
+          },
+          "leader": {
+            "delta": -1.9833,
+            "paired95": [
+              -5.045,
+              1.0784
+            ]
+          },
+          "hp": {
+            "delta": 0.158,
+            "paired95": [
+              -0.0506,
+              0.3666
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -70,8 +70,17 @@ function supply(item,state) {
 }
 
 export function thumbnail(item) {
+  const gear=gearTiles.get(item);
+  if(gear)return '<span class="fd-thumb fd-gear" aria-hidden="true"><span class="fd-still fd-gear-art" style="--art-x:'+gear[0]+'%;--art-y:'+gear[1]+'%"></span></span>';
   const {tone,illustration}=supply(item);
   return '<span class="fd-thumb fd-'+tone+'" aria-hidden="true">'+illustration+'</span>';
+}
+
+const gearTiles=new Map([['飞钩',[0,0]],['烟雾弹',[100,0]],['罐头',[0,100]],['吸血哨',[100,100]]]);
+
+export function itemChoice(name,value,item,checked){
+  return '<label><input type="radio" name="'+esc(name)+'" required value="'+esc(value)+'"'+
+    (checked?' checked':'')+'><span>'+thumbnail(item)+'<b>'+esc(item)+'</b>'+icon('check')+'</span></label>';
 }
 
 export function inventoryRow(item,quantity,state,actions='',reserve='',planned='',status='') {

@@ -121,7 +121,7 @@ export function screenMusic(notify,build,room) {
   }
   function update(s,old) {
     if(old&&s.phase!=='lobby'&&(old.phase!==s.phase||old.current!==s.current||
-       old.round!==s.round||old.finished.length!==s.finished.length))soften();
+       old.round!==s.round||old.twins?.step!==s.twins?.step||old.finished?.length!==s.finished?.length))soften();
   }
   function timer(s,left) {
     if(left>0||s.remaining!==null||!s.deadline||lastDeadline===s.deadline)return;

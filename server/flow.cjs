@@ -1,5 +1,7 @@
 'use strict';
 
+const twins = require('./twins.cjs');
+const {roster} = require('./roster.cjs');
 const sheets = require('./sheets.cjs');
 const forest = require('./forest.cjs');
 const {remainingAt} = require('../public/match-clock.js');
@@ -29,6 +31,16 @@ function next(room, inventoryBlocker) {
   if (room.remaining!==null || deadline===null) return null;
   const ready = (key,delay=1200,type='advance') => ({key:[round,phase,current,key].join('/'),delay,type});
   const timed = (key=deadline,type='advance') => ready(key,remainingAt(room),type);
+  if (phase==='twins') {
+    if (!room.prefs.autoAdvance) return null;
+    const {match, step, stage, ready:submitted, engine} = g.twins;
+    const key = match + '/' + step;
+    if (stage==='report') return timed(key+'/'+deadline,'twin');
+    if (stage==='talk' && submitted.length<engine.people.length) return timed(key+'/'+deadline,'twin');
+    if (stage==='move' && roster(room)[twins.current(g.twins)-1]?.bot) return ready(key,1800,'twin');
+    // The action clock only reminds humans. Never replace an outstanding choice on timeout.
+    return submitted.length===engine.people.length ? ready(key,1200,'twin') : null;
+  }
   if (phase==='forest') {
     const job=timed(g.forest.match+'/'+g.forest.step+'/'+deadline,'forest');
     const automatic=forest.automatic(room), action=forest.botAction(room);

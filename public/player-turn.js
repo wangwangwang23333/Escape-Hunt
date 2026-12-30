@@ -52,6 +52,9 @@ export function skillCheck(s,choice,skip,label){
     '<div class="actions">'+btn('close','返回','secondary')+btn(skip,label,'secondary')+'</div>';
 }
 // One required action at a time. Loot, abilities and room effects stay optional.
+export function birthAction(act='build'){
+  return '<div class="turn-action">'+btn(act,'选出生地 · 分配 10 点','primary','map')+'</div>';
+}
 export function actionBar(s){
   const x=s.sheet;
   if(!x||!s.guided||s.me==='host'||s.me==='screen'||!s.me)return '';
@@ -59,7 +62,7 @@ export function actionBar(s){
   const key=(act,label,glyph,style='primary')=>btn(act,label,style,glyph);
   const bar=action=>'<div class="turn-action">'+action+'</div>';
   if(s.phase==='talk'&&!s.initiative?.pending){
-    if(s.round===1&&!c.opening&&!x.ready)return bar(key('build','选出生地 · 分配 10 点','map'));
+    if(s.round===1&&!c.opening&&!x.ready)return birthAction();
     if(x.points&&!x.shadow)return bar(key('bonus','分配 '+x.points+' 点奖励','plus'));
     if(x.over&&l?.canDiscard)return bar(key('bag','整理背包 · 超重 '+(x.weight-x.load)+' 点','list'));
   }
@@ -85,6 +88,9 @@ export function actionBar(s){
   const skill=choice?key(choice.act,choice.label,'skill','secondary turn-skill'):'';
   if(!x.shadow&&!p.vote&&c.hazards.length<9)return bar(skill+key('vote',(choice?'毒气票 · ':'选择毒气楼层 · ')+p.weight+' 票','notice'));
   return bar(skill+key('done','我已完成','check'));
+}
+export function turnSummary(values){
+  return '<div class="turn-check">'+values.map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'</div>';
 }
 export function endChoices(s){
   const x=s.sheet, p=x.plan, l=x.loot;
@@ -119,8 +125,7 @@ export function endChoices(s){
     draw?'<p class="caution">'+(stock?stock+'，':'')+'还可抽 '+l.limit+' 张。</p>':'';
   const inspect=full?btn('bag','整理背包','secondary','list'):
     missed?btn('bag',pad?'检查物资':'去抽卡','primary','list'):'';
-  return '<div class="turn-check">'+values.map(([k,v])=>'<div><span>'+k+'</span><b>'+esc(v)+'</b></div>').join('')+
-    '</div>'+(choice?'<div class="turn-skill-check"><b>'+esc(x.job)+'</b><span>'+esc(choice.tip)+'</span></div>':'')+
+  return turnSummary(values)+(choice?'<div class="turn-skill-check"><b>'+esc(x.job)+'</b><span>'+esc(choice.tip)+'</span></div>':'')+
     reminder+
     (choice||inspect?'<div class="turn-optional">'+inspect+
       (choice?btn(choice.act,choice.label,'primary','skill'):'')+'</div>':'')+

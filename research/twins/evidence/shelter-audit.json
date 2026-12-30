@@ -1,0 +1,447 @@
+{
+  "N": 4000,
+  "start": 1310001,
+  "engineer": false,
+  "stats": {
+    "choices": 234473,
+    "visits": 7025,
+    "known": 1895,
+    "powered": 4873,
+    "safe": 7024,
+    "hasFacility": 5730,
+    "choicesOfZone": 38840,
+    "safeSameTower": 5540,
+    "parcel": 2097,
+    "onlyDelivery": 1192
+  },
+  "byRound": {
+    "1": {
+      "n": 17,
+      "known": 0,
+      "newZone": 4,
+      "gas": 4,
+      "protected": 4,
+      "powerUsed": 0,
+      "neither": 13,
+      "fight": 0
+    },
+    "2": {
+      "n": 754,
+      "known": 64,
+      "newZone": 77,
+      "gas": 141,
+      "protected": 141,
+      "powerUsed": 127,
+      "neither": 522,
+      "fight": 205
+    },
+    "3": {
+      "n": 681,
+      "known": 97,
+      "newZone": 157,
+      "gas": 254,
+      "protected": 254,
+      "powerUsed": 406,
+      "neither": 207,
+      "fight": 175
+    },
+    "4": {
+      "n": 1060,
+      "known": 195,
+      "newZone": 208,
+      "gas": 403,
+      "protected": 403,
+      "powerUsed": 657,
+      "neither": 287,
+      "fight": 301
+    },
+    "5": {
+      "n": 1432,
+      "known": 396,
+      "newZone": 245,
+      "gas": 641,
+      "protected": 641,
+      "powerUsed": 883,
+      "neither": 369,
+      "fight": 454
+    },
+    "6": {
+      "n": 3081,
+      "known": 1143,
+      "newZone": 451,
+      "gas": 1594,
+      "protected": 1590,
+      "powerUsed": 2168,
+      "neither": 487,
+      "fight": 1705
+    }
+  },
+  "groups": {
+    "powered": {
+      "n": 4873,
+      "known": 1255,
+      "newZone": 1123,
+      "gas": 2378,
+      "protected": 2375,
+      "powerUsed": 4241,
+      "neither": 391,
+      "fight": 2336
+    },
+    "all": {
+      "n": 7025,
+      "known": 1895,
+      "newZone": 1142,
+      "gas": 3037,
+      "protected": 3033,
+      "powerUsed": 4241,
+      "neither": 1885,
+      "fight": 2840
+    },
+    "normal": {
+      "n": 2152,
+      "known": 640,
+      "newZone": 19,
+      "gas": 659,
+      "protected": 658,
+      "powerUsed": 0,
+      "neither": 1494,
+      "fight": 504
+    }
+  },
+  "alt": {
+    "actual": {
+      "n": 7025,
+      "hp": 6.7562,
+      "death": 0.0495,
+      "gas": 0,
+      "fight": 0.4043,
+      "finalHP": 5.1321,
+      "win": 0.0963
+    },
+    "sameWing": {
+      "n": 5540,
+      "hp": 5.9957,
+      "death": 0.0569,
+      "gas": 0.0809,
+      "fight": 0.1014,
+      "finalHP": 4.6462,
+      "win": 0.0622
+    },
+    "randomSafe": {
+      "n": 7024,
+      "hp": 5.8434,
+      "death": 0.0624,
+      "gas": 0.0765,
+      "fight": 0.0989,
+      "finalHP": 4.2993,
+      "win": 0.048
+    },
+    "plannedSafe": {
+      "n": 7024,
+      "hp": 6.2312,
+      "death": 0.0602,
+      "gas": 0.0679,
+      "fight": 0.3115,
+      "finalHP": 4.7496,
+      "win": 0.0764
+    }
+  },
+  "paired": {
+    "sameWing": {
+      "n": 5540,
+      "games": 2841,
+      "hp": {
+        "delta": 0.4643,
+        "cluster95": [
+          0.4217,
+          0.5068
+        ]
+      },
+      "winPP": {
+        "delta": 2.306,
+        "cluster95": [
+          1.6499,
+          2.962
+        ]
+      }
+    },
+    "randomSafe": {
+      "n": 7024,
+      "games": 3160,
+      "hp": {
+        "delta": 0.9132,
+        "cluster95": [
+          0.8699,
+          0.9564
+        ]
+      },
+      "winPP": {
+        "delta": 4.8334,
+        "cluster95": [
+          4.2048,
+          5.4621
+        ]
+      }
+    },
+    "plannedSafe": {
+      "n": 7024,
+      "games": 3160,
+      "hp": {
+        "delta": 0.5253,
+        "cluster95": [
+          0.4802,
+          0.5705
+        ]
+      },
+      "winPP": {
+        "delta": 1.9979,
+        "cluster95": [
+          1.3043,
+          2.6915
+        ]
+      }
+    },
+    "sameWingNormal": {
+      "n": 1226,
+      "games": 1015,
+      "hp": {
+        "delta": 0.1272,
+        "cluster95": [
+          0.0694,
+          0.1851
+        ]
+      },
+      "winPP": {
+        "delta": -0.8768,
+        "cluster95": [
+          -2.149,
+          0.3954
+        ]
+      }
+    },
+    "randomSafeNormal": {
+      "n": 2151,
+      "games": 1556,
+      "hp": {
+        "delta": 1.3464,
+        "cluster95": [
+          1.2771,
+          1.4156
+        ]
+      },
+      "winPP": {
+        "delta": 5.7338,
+        "cluster95": [
+          4.5503,
+          6.9173
+        ]
+      }
+    },
+    "plannedSafeNormal": {
+      "n": 2151,
+      "games": 1556,
+      "hp": {
+        "delta": 0.7197,
+        "cluster95": [
+          0.6478,
+          0.7915
+        ]
+      },
+      "winPP": {
+        "delta": 2.5531,
+        "cluster95": [
+          1.2502,
+          3.8559
+        ]
+      }
+    },
+    "sameCellNoProtection": {
+      "n": 1512,
+      "games": 1149,
+      "hp": {
+        "delta": 0.0304,
+        "cluster95": [
+          0.0149,
+          0.046
+        ]
+      },
+      "winPP": {
+        "delta": 0.463,
+        "cluster95": [
+          -0.1091,
+          1.0351
+        ]
+      }
+    },
+    "randomSafeNormalClean": {
+      "n": 1512,
+      "games": 1149,
+      "hp": {
+        "delta": 1.4385,
+        "cluster95": [
+          1.3577,
+          1.5193
+        ]
+      },
+      "winPP": {
+        "delta": 6.3382,
+        "cluster95": [
+          4.9165,
+          7.7599
+        ]
+      }
+    },
+    "randomSafeNormalNoHit": {
+      "n": 1493,
+      "games": 1137,
+      "hp": {
+        "delta": 1.4468,
+        "cluster95": [
+          1.3654,
+          1.5281
+        ]
+      },
+      "winPP": {
+        "delta": 6.3854,
+        "cluster95": [
+          4.9463,
+          7.8245
+        ]
+      }
+    },
+    "plannedSafeNormalClean": {
+      "n": 1512,
+      "games": 1149,
+      "hp": {
+        "delta": 0.8016,
+        "cluster95": [
+          0.7168,
+          0.8864
+        ]
+      },
+      "winPP": {
+        "delta": 3.0864,
+        "cluster95": [
+          1.4993,
+          4.6736
+        ]
+      }
+    },
+    "plannedSafeNormalNoHit": {
+      "n": 1493,
+      "games": 1137,
+      "hp": {
+        "delta": 0.8031,
+        "cluster95": [
+          0.7175,
+          0.8887
+        ]
+      },
+      "winPP": {
+        "delta": 3.1257,
+        "cluster95": [
+          1.5206,
+          4.7308
+        ]
+      }
+    },
+    "sameWingNormalClean": {
+      "n": 753,
+      "games": 644,
+      "hp": {
+        "delta": 0.0717,
+        "cluster95": [
+          0.0008,
+          0.1426
+        ]
+      },
+      "winPP": {
+        "delta": -0.4869,
+        "cluster95": [
+          -1.9944,
+          1.0205
+        ]
+      }
+    },
+    "sameWingNormalNoHit": {
+      "n": 741,
+      "games": 634,
+      "hp": {
+        "delta": 0.0526,
+        "cluster95": [
+          -0.0171,
+          0.1223
+        ]
+      },
+      "winPP": {
+        "delta": -0.5623,
+        "cluster95": [
+          -2.0882,
+          0.9636
+        ]
+      }
+    },
+    "sameWingNormalCleanNoDelivery": {
+      "n": 356,
+      "games": 331,
+      "hp": {
+        "delta": 0.1517,
+        "cluster95": [
+          0.0372,
+          0.2662
+        ]
+      },
+      "winPP": {
+        "delta": 0.5618,
+        "cluster95": [
+          -1.342,
+          2.4656
+        ]
+      }
+    },
+    "randomSafeNormalCleanNoDelivery": {
+      "n": 388,
+      "games": 360,
+      "hp": {
+        "delta": 0.2036,
+        "cluster95": [
+          0.0807,
+          0.3265
+        ]
+      },
+      "winPP": {
+        "delta": 0.6443,
+        "cluster95": [
+          -0.8898,
+          2.1785
+        ]
+      }
+    },
+    "plannedSafeNormalCleanNoDelivery": {
+      "n": 388,
+      "games": 360,
+      "hp": {
+        "delta": 0.1675,
+        "cluster95": [
+          0.0444,
+          0.2907
+        ]
+      },
+      "winPP": {
+        "delta": 0.5155,
+        "cluster95": [
+          -1.1581,
+          2.189
+        ]
+      }
+    }
+  },
+  "notes": [
+    "Conditional on a living bot choosing a shelter in a standard game. Known and fresh refer to the zone before and after the vote, not HP saved. Revived players already have gas immunity.",
+    "Each alternative replaces only this move before the reveal. Bots, automatic voting and later actions still follow their own policies. The new destination may change this voter’s automatic vote.",
+    "Random safe samples a distinct reachable known-clean tower/floor uniformly then a non-shelter room uniformly. Planned safe uses the same policy and the same room-level jitter, restricted to those destinations. Includes available grapples.",
+    "NormalClean = no power and not already in gas at selection. NoDelivery also excludes turns satisfying an active delivery. sameWing randomizes a cell on the original target tower. sameCellNoProtection keeps all choices fixed but disables shelter for the room for this settlement only.",
+    "hasFacility counts nonempty facilities, excluding spent tickets, closing markets, inactive docks and last-round parcels. It need not provide an actual benefit. Outcome win is a share, not a percent.",
+    "Paired deltas are shelter minus alternative. Intervals are normal approximations clustered by seed. NormalNoHit is retrospective, not information available before acting."
+  ]
+}

@@ -40,12 +40,13 @@ function plazaEnabled(room) {
   if (room?.prefs?.plaza!==true) return false;
   if (room.gameId===FOREST) return ['lobby','ended'].includes(room.phase) ||
     (room.phase==='forest' && room.game.forest.stage==='free');
+  if (room.phase==='twins') return ['talk','report'].includes(room.game.twins.stage);
   if (room.gameId===SPORTS) return ['lobby','ended'].includes(room.phase);
   return room.gameId!==STARWAR || ['lobby','ended'].includes(room.phase) ||
     (room.phase==='starwar' && isStarDiscussion(room.game.star.stage));
 }
 function group(room,id) {
-  if (room.gameId===FOREST || room.gameId===STARWAR || ['lobby','talk','ended'].includes(room.phase)) return 'square';
+  if (room.gameId===FOREST || room.gameId===STARWAR || ['lobby','talk','ended','twins'].includes(room.phase)) return 'square';
   const seat=room.players.get(id).seat;
   // Ballots are editable until the action is committed. A skipped seat or
   // shadow may finish without a ballot, so both conditions are necessary.

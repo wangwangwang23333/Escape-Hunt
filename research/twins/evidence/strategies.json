@@ -1,0 +1,524 @@
+{
+  "N": 2000,
+  "offset": 7630001,
+  "method": [
+    "Six rounds, 10 bots, masks on, engineer off. Bids restricted to bridges the bot rates as useful. First six arms only vary seat 1. The same seeds and opponents are used for all arms.",
+    "Normal uses game AI. Reserve caps bids to retain 3 until an inspection. Early stakes the whole wallet when interested in R2. Late skips R2 and spends the balance if interested in R4. Free abstains but can inspect. noScout never inspects or reserves money. bridgeOnly disables inspections at all seats. noFunding disables pooled bidding and inspections for everyone.",
+    "An inspection is initiated only for the original target and the same RNG is reused. Switch means a new target after inspecting. Actual crossings of extra bridges count only living seats; a noncontributor did not pay for that bridge. No claims of causality from crossing counts.",
+    "Each game shares one win among tied champions. Leader group includes everyone with tied maximum HP after R2. Intervals are paired approximate 95%, unadjusted. Percentages except counts and means."
+  ],
+  "report": {
+    "normal": {
+      "seat1": {
+        "champion": 10.304,
+        "vsNormal": {
+          "pp": 0,
+          "paired95": [
+            0,
+            0
+          ]
+        },
+        "meanHP": 4.908,
+        "bidsPerGame": 1.0895,
+        "paidPerGame": 0.579,
+        "meanBridgeSpend": 3.105,
+        "under3AfterR4WithoutScout": 9.75,
+        "scoutPct": 22.75,
+        "scoutSwitchPct": 5.055,
+        "usedExtraPerGame": 0.3145
+      },
+      "all": {
+        "bridges": 3995,
+        "usedByLivingPct": 81.026,
+        "usedByNonContributorsPct": 25.031,
+        "paidPct": 54.07,
+        "paidAndCheckedPct": 10,
+        "inspections": 4507,
+        "switched": 180,
+        "switchPct": 3.994,
+        "leaderPct": 67.25,
+        "vsNormal": {
+          "pp": 0,
+          "paired95": [
+            0,
+            0
+          ]
+        }
+      },
+      "examples": [
+        {
+          "seed": 7630143,
+          "round": 6,
+          "to": "W61",
+          "scout": {
+            "round": 6,
+            "to": "W81",
+            "cards": [
+              "肾上腺素",
+              "刀"
+            ]
+          }
+        },
+        {
+          "seed": 7630154,
+          "round": 6,
+          "to": "W73",
+          "scout": {
+            "round": 6,
+            "to": "E71",
+            "cards": [
+              "刀",
+              "肾上腺素"
+            ]
+          }
+        },
+        {
+          "seed": 7630159,
+          "round": 6,
+          "to": "E63",
+          "scout": {
+            "round": 6,
+            "to": "E71",
+            "cards": [
+              "水",
+              "粮"
+            ]
+          }
+        }
+      ]
+    },
+    "reserve": {
+      "seat1": {
+        "champion": 10.254,
+        "vsNormal": {
+          "pp": -0.05,
+          "paired95": [
+            -0.309,
+            0.209
+          ]
+        },
+        "meanHP": 4.908,
+        "bidsPerGame": 1.0815,
+        "paidPerGame": 0.56,
+        "meanBridgeSpend": 2.7665,
+        "under3AfterR4WithoutScout": 0,
+        "scoutPct": 24.3,
+        "scoutSwitchPct": 4.733,
+        "usedExtraPerGame": 0.3065
+      },
+      "all": {
+        "bridges": 3995,
+        "usedByLivingPct": 80.951,
+        "usedByNonContributorsPct": 25.081,
+        "paidPct": 54.12,
+        "paidAndCheckedPct": 10.175,
+        "inspections": 4544,
+        "switched": 182,
+        "switchPct": 4.005,
+        "leaderPct": 67.2,
+        "vsNormal": {
+          "pp": -0.05,
+          "paired95": [
+            -0.309,
+            0.209
+          ]
+        }
+      },
+      "examples": [
+        {
+          "seed": 7630143,
+          "round": 6,
+          "to": "W61",
+          "scout": {
+            "round": 6,
+            "to": "W81",
+            "cards": [
+              "肾上腺素",
+              "刀"
+            ]
+          }
+        },
+        {
+          "seed": 7630154,
+          "round": 6,
+          "to": "W73",
+          "scout": {
+            "round": 6,
+            "to": "E71",
+            "cards": [
+              "刀",
+              "肾上腺素"
+            ]
+          }
+        },
+        {
+          "seed": 7630159,
+          "round": 6,
+          "to": "E63",
+          "scout": {
+            "round": 6,
+            "to": "E71",
+            "cards": [
+              "水",
+              "粮"
+            ]
+          }
+        }
+      ]
+    },
+    "early": {
+      "seat1": {
+        "champion": 10.267,
+        "vsNormal": {
+          "pp": -0.037,
+          "paired95": [
+            -0.509,
+            0.434
+          ]
+        },
+        "meanHP": 4.917,
+        "bidsPerGame": 0.9295,
+        "paidPerGame": 0.5965,
+        "meanBridgeSpend": 5.1185,
+        "under3AfterR4WithoutScout": 43.5,
+        "scoutPct": 13.65,
+        "scoutSwitchPct": 5.495,
+        "usedExtraPerGame": 0.339
+      },
+      "all": {
+        "bridges": 3993,
+        "usedByLivingPct": 80.566,
+        "usedByNonContributorsPct": 26.121,
+        "paidPct": 54.195,
+        "paidAndCheckedPct": 9.375,
+        "inspections": 4394,
+        "switched": 170,
+        "switchPct": 3.869,
+        "leaderPct": 67.492,
+        "vsNormal": {
+          "pp": 0.242,
+          "paired95": [
+            -0.534,
+            1.017
+          ]
+        }
+      },
+      "examples": [
+        {
+          "seed": 7630143,
+          "round": 6,
+          "to": "W61",
+          "scout": {
+            "round": 6,
+            "to": "W81",
+            "cards": [
+              "肾上腺素",
+              "刀"
+            ]
+          }
+        },
+        {
+          "seed": 7630154,
+          "round": 6,
+          "to": "W73",
+          "scout": {
+            "round": 6,
+            "to": "E71",
+            "cards": [
+              "刀",
+              "肾上腺素"
+            ]
+          }
+        },
+        {
+          "seed": 7630205,
+          "round": 6,
+          "to": "W81",
+          "scout": {
+            "round": 6,
+            "to": "E71",
+            "cards": [
+              "粮",
+              "水"
+            ]
+          }
+        }
+      ]
+    },
+    "late": {
+      "seat1": {
+        "champion": 10.533,
+        "vsNormal": {
+          "pp": 0.229,
+          "paired95": [
+            -0.431,
+            0.889
+          ]
+        },
+        "meanHP": 4.948,
+        "bidsPerGame": 0.5625,
+        "paidPerGame": 0.4235,
+        "meanBridgeSpend": 4.112,
+        "under3AfterR4WithoutScout": 38.25,
+        "scoutPct": 19.25,
+        "scoutSwitchPct": 4.675,
+        "usedExtraPerGame": 0.3015
+      },
+      "all": {
+        "bridges": 3995,
+        "usedByLivingPct": 80.651,
+        "usedByNonContributorsPct": 29.487,
+        "paidPct": 52.48,
+        "paidAndCheckedPct": 9.255,
+        "inspections": 4452,
+        "switched": 179,
+        "switchPct": 4.021,
+        "leaderPct": 67.133,
+        "vsNormal": {
+          "pp": -0.117,
+          "paired95": [
+            -1.036,
+            0.802
+          ]
+        }
+      },
+      "examples": [
+        {
+          "seed": 7630143,
+          "round": 6,
+          "to": "W61",
+          "scout": {
+            "round": 6,
+            "to": "W81",
+            "cards": [
+              "肾上腺素",
+              "刀"
+            ]
+          }
+        },
+        {
+          "seed": 7630154,
+          "round": 6,
+          "to": "W73",
+          "scout": {
+            "round": 6,
+            "to": "E71",
+            "cards": [
+              "刀",
+              "肾上腺素"
+            ]
+          }
+        },
+        {
+          "seed": 7630159,
+          "round": 6,
+          "to": "E63",
+          "scout": {
+            "round": 6,
+            "to": "E71",
+            "cards": [
+              "水",
+              "粮"
+            ]
+          }
+        }
+      ]
+    },
+    "free": {
+      "seat1": {
+        "champion": 10.321,
+        "vsNormal": {
+          "pp": 0.017,
+          "paired95": [
+            -0.608,
+            0.641
+          ]
+        },
+        "meanHP": 4.89,
+        "bidsPerGame": 0,
+        "paidPerGame": 0,
+        "meanBridgeSpend": 0,
+        "under3AfterR4WithoutScout": 0,
+        "scoutPct": 23.9,
+        "scoutSwitchPct": 5.021,
+        "usedExtraPerGame": 0.2425
+      },
+      "all": {
+        "bridges": 3994,
+        "usedByLivingPct": 80.946,
+        "usedByNonContributorsPct": 32.023,
+        "paidPct": 49.77,
+        "paidAndCheckedPct": 9.28,
+        "inspections": 4533,
+        "switched": 183,
+        "switchPct": 4.037,
+        "leaderPct": 66.8,
+        "vsNormal": {
+          "pp": -0.45,
+          "paired95": [
+            -1.301,
+            0.401
+          ]
+        }
+      },
+      "examples": [
+        {
+          "seed": 7630143,
+          "round": 6,
+          "to": "W61",
+          "scout": {
+            "round": 6,
+            "to": "W81",
+            "cards": [
+              "肾上腺素",
+              "刀"
+            ]
+          }
+        },
+        {
+          "seed": 7630154,
+          "round": 6,
+          "to": "W73",
+          "scout": {
+            "round": 6,
+            "to": "E71",
+            "cards": [
+              "刀",
+              "肾上腺素"
+            ]
+          }
+        },
+        {
+          "seed": 7630159,
+          "round": 6,
+          "to": "E63",
+          "scout": {
+            "round": 6,
+            "to": "E71",
+            "cards": [
+              "水",
+              "粮"
+            ]
+          }
+        }
+      ]
+    },
+    "noScout": {
+      "seat1": {
+        "champion": 10.137,
+        "vsNormal": {
+          "pp": -0.167,
+          "paired95": [
+            -0.399,
+            0.065
+          ]
+        },
+        "meanHP": 4.925,
+        "bidsPerGame": 1.1015,
+        "paidPerGame": 0.6045,
+        "meanBridgeSpend": 3.6735,
+        "under3AfterR4WithoutScout": 26.75,
+        "scoutPct": 0,
+        "scoutSwitchPct": null,
+        "usedExtraPerGame": 0.325
+      },
+      "all": {
+        "bridges": 3995,
+        "usedByLivingPct": 81.026,
+        "usedByNonContributorsPct": 25.006,
+        "paidPct": 54.045,
+        "paidAndCheckedPct": 8.95,
+        "inspections": 4057,
+        "switched": 155,
+        "switchPct": 3.821,
+        "leaderPct": 67.317,
+        "vsNormal": {
+          "pp": 0.067,
+          "paired95": [
+            -0.333,
+            0.466
+          ]
+        }
+      },
+      "examples": []
+    },
+    "bridgeOnly": {
+      "seat1": {
+        "champion": 10.571,
+        "vsNormal": {
+          "pp": 0.267,
+          "paired95": [
+            -0.293,
+            0.826
+          ]
+        },
+        "meanHP": 4.97,
+        "bidsPerGame": 1.102,
+        "paidPerGame": 0.5745,
+        "meanBridgeSpend": 3.4845,
+        "under3AfterR4WithoutScout": 25.3,
+        "scoutPct": 0,
+        "scoutSwitchPct": null,
+        "usedExtraPerGame": 0.313
+      },
+      "all": {
+        "bridges": 3997,
+        "usedByLivingPct": 80.861,
+        "usedByNonContributorsPct": 24.669,
+        "paidPct": 53.52,
+        "paidAndCheckedPct": 0,
+        "inspections": 0,
+        "switched": 0,
+        "switchPct": null,
+        "leaderPct": 67.933,
+        "vsNormal": {
+          "pp": 0.683,
+          "paired95": [
+            -0.123,
+            1.489
+          ]
+        }
+      },
+      "examples": []
+    },
+    "noFunding": {
+      "seat1": {
+        "champion": 10.887,
+        "vsNormal": {
+          "pp": 0.583,
+          "paired95": [
+            -0.943,
+            2.11
+          ]
+        },
+        "meanHP": 5.019,
+        "bidsPerGame": 0,
+        "paidPerGame": 0,
+        "meanBridgeSpend": 0,
+        "under3AfterR4WithoutScout": 100,
+        "scoutPct": 0,
+        "scoutSwitchPct": null,
+        "usedExtraPerGame": 0
+      },
+      "all": {
+        "bridges": 0,
+        "usedByLivingPct": null,
+        "usedByNonContributorsPct": null,
+        "paidPct": 0,
+        "paidAndCheckedPct": 0,
+        "inspections": 0,
+        "switched": 0,
+        "switchPct": null,
+        "leaderPct": 66.583,
+        "vsNormal": {
+          "pp": -0.667,
+          "paired95": [
+            -2.946,
+            1.612
+          ]
+        }
+      },
+      "examples": []
+    }
+  }
+}
